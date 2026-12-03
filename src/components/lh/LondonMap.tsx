@@ -1,0 +1,258 @@
+import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, moonMark, plans, resumeEncounter, streetFrame, travelLabel } from "@/game/engine";
+import { AREA_NAME, LONDON, STATE_LABEL, TYPE_LABEL } from "@/game/labels";
+import { lampOf, moodName, stateEffect, STREET } from "@/game/map-lamps";
+import { ANTAGONISTS, MANIFESTS, SITES } from "@/game/world";
+import { PRESSURES } from "@/game/cards";
+import type { Game } from "@/game/types";
+import { CrowdedWord, CrowdStrip, CrowdStrips, EmptiesMoon, EMPTIES_NOTE, shillings } from "@/components/lh/EvidenceNote";
+
+const NORTH = ["mayfair", "city", "whitechapel"] as const;
+const SOUTH = ["southwark", "docks"] as const;
+
+function sitesIn(game: Game, area: string) {
+  return SITES.filter((s) => s.area === area && (!s.hidden || game.hidden[s.id]));
+}
+
+function firstSite(game: Game, area: string, hereId: string) {
+  const sites = sitesIn(game, area);
+  return (sites.find((s) => s.id === hereId) ?? sites[0])?.id ?? hereId;
+}
+
+export type MapFocus = { kind: "site" | "area"; id: string };
+
+export function LondonMap({
+  game,
+  dusk,
+  focus,
+  onFocus,
+  go,
+}: {
+  game: Game;
+  dusk: boolean;
+  focus: MapFocus | null;
+  onFocus: (next: MapFocus) => void;
+  go: (fn: (g: Game) => Game) => void;
+}) {
+  const player = game.players[game.active];
+  const hours = player?.hours ?? 7;
+  const hereId = player && !player.atSea ? player.site : "";
+  const wanted = focus?.kind === "site" ? focus.id : focus?.kind === "area" ? firstSite(game, focus.id, hereId) : hereId;
+  const siteFocus = SITES.find((s) => s.id === wanted && (!s.hidden || game.hidden[s.id])) ?? SITES.find((s) => s.id === hereId) ?? SITES.find((s) => s.id === "L-WC1")!;
+  const area = LONDON.includes(siteFocus.area as (typeof LONDON)[number]) ? siteFocus.area : "whitechapel";
+  const rt = game.sites[siteFocus.id];
+  const state = rt?.state ?? "normal";
+  const crowded = crowdNow(siteFocus, state, hours);
+  const moon = moonMark(siteFocus, state);
+  const crowdNote = siteFocus.emptiesAfterDark ? EMPTIES_NOTE : undefined;
+  const mood = moodName(state);
+  const effect = stateEffect(state);
+  const street = moon && !crowded ? EMPTY_STREET : streetFrame(STREET[area] ?? "", game.terror);
+  const dread = dreadBand(game.terror);
+  const dayPlans = player ? plans(game, false).filter((pl) => !pl.overnight) : [];
+  const plan = dayPlans.find((pl) => pl.site === siteFocus.id);
+  const siteAction = hereId === siteFocus.id ? actions(game).find((a) => a.id === "site") : undefined;
+  const canRoutes = !!player && game.phase === "day" && !game.modal && player.hours >= 1 && !player.passed;
+
+  return (
+    <CrowdStrips>
+    <div className={`lh-table ${dusk ? "is-dusk" : ""}`} data-london-map="" data-oak="" data-dusk={dusk ? "1" : "0"} data-dread={dread}>
+      <div className="lh-sheet">
+        <div className={`lh-weather is-${game.weather.id}`} data-weather-layer={game.weather.id} aria-hidden="true" />
+        <p className="lh-compass" aria-hidden="true">
+          N
+        </p>
+        <div className="grid items-start gap-3 sm:grid-cols-3">
+          {NORTH.map((id) => (
+            <District key={id} area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} />
+          ))}
+        </div>
+        <svg className="lh-thames" data-thames="" viewBox="0 0 600 72" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 40 C 70 8, 130 64, 210 34 S 340 6, 430 38 S 520 66, 600 28 L 600 52 C 520 78, 430 48, 340 62 S 140 28, 0 58 Z" />
+          <text x="300" y="46">
+            The Thames
+          </text>
+        </svg>
+        <div className="grid items-start gap-3 sm:grid-cols-5">
+          {SOUTH.map((id) => (
+            <div key={id} className={id === "southwark" ? "sm:col-span-3" : "sm:col-span-2"}>
+              <District area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="lh-map-card mt-3 p-3" data-map-card="">
+        <p className="font-display text-xs tracking-[0.18em] text-copper">{AREA_NAME[area]?.toUpperCase()}</p>
+        <h2 className="font-display text-xl leading-tight">{siteFocus.name}</h2>
+        {crowded || moon ? (
+          <p className="mt-1">
+            {crowded ? <CrowdedWord stripId={`card:${siteFocus.id}:crowded`} note={crowdNote} /> : null}
+            {crowded && moon ? " " : null}
+            {moon ? <EmptiesMoon stripId={`card:${siteFocus.id}:moon`} note={crowdNote} /> : null}
+          </p>
+        ) : null}
+        <CrowdStrip place="card" siteId={siteFocus.id} />
+        <p className="mt-2 font-display text-sm" data-mood="">
+          {mood}
+        </p>
+        <p data-effect="">{effect}</p>
+        <p className="italic" data-street="">
+          {street}
+        </p>
+        {siteFocus && rt?.ward ? <p>Warded. The salt is still on the step.</p> : null}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {game.pending?.kind === "roll" && (game.pending.ctx.type === "encounter" || game.pending.ctx.type === "discovery") ? (
+            <>
+              <button type="button" disabled data-travel-blocked="" className="min-h-11 border border-line px-3 py-2 text-left font-display text-sm text-parchment disabled:opacity-70">
+                Finish the encounter first.
+              </button>
+              <button
+                type="button"
+                data-return-encounter=""
+                className="min-h-11 bg-copper px-3 py-2 text-left font-display text-sm text-ink"
+                onClick={() => go(resumeEncounter)}
+              >
+                Return to encounter
+              </button>
+            </>
+          ) : (
+            <>
+          {game.phase === "day" && !game.modal && plan ? (
+            <button
+              type="button"
+              data-travel={siteFocus.id}
+              className="min-h-11 bg-copper px-3 py-2 text-left font-display text-sm text-ink"
+              onClick={() => go((g) => confirmTravel(g, siteFocus.id, false, false, false))}
+            >
+              {travelLabel(plan.hours, plan.legs, game.weather.id, player?.traits ?? [], false, game.season)}
+              {plan.fare ? ` · ${shillings(plan.fare)}` : ""}
+            </button>
+          ) : null}
+          {game.phase === "day" && !game.modal && !plan && canRoutes ? (
+            <button
+              type="button"
+              data-travel="routes"
+              className="min-h-11 bg-copper px-3 py-2 text-left font-display text-sm text-ink"
+              onClick={() => go((g) => doAction(g, "travel"))}
+            >
+              Travel
+            </button>
+          ) : null}
+            </>
+          )}
+          {siteAction ? (
+            <button
+              type="button"
+              data-site-action=""
+              disabled={!siteAction.enabled}
+              className="min-h-11 border border-parchment px-3 py-2 text-left font-display text-sm text-parchment disabled:opacity-40"
+              onClick={() => go((g) => doAction(g, "site"))}
+            >
+              {siteAction.label}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+    </CrowdStrips>
+  );
+}
+
+function District({
+  area,
+  game,
+  hours,
+  focusId,
+  hereId,
+  onFocus,
+}: {
+  area: string;
+  game: Game;
+  hours: number;
+  focusId: string;
+  hereId: string;
+  onFocus: (next: MapFocus) => void;
+}) {
+  const sites = sitesIn(game, area);
+  const picked = sites.some((s) => s.id === focusId);
+  return (
+    <div className={`lh-district ${picked ? "is-on" : ""}`} data-district={area} data-shape={area}>
+      <div>
+        <button
+          type="button"
+          className="lh-district-name"
+          data-area={area}
+          aria-pressed={picked}
+          onClick={() => {
+            const id = firstSite(game, area, hereId);
+            if (id) onFocus({ kind: "site", id });
+          }}
+        >
+          {AREA_NAME[area]}
+        </button>
+      </div>
+      <div className="mt-2 grid gap-2">
+        {sites.map((s) => {
+          const rt = game.sites[s.id];
+          const lamp = lampOf(rt?.state ?? "normal");
+          const on = focusId === s.id;
+          const here = hereId === s.id;
+          const present = game.players.filter((pl) => pl.alive && pl.site === s.id && !pl.atSea);
+          const man = rt?.manifestation ? MANIFESTS.find((m) => m.id === rt.manifestation?.id) : undefined;
+          const foe = game.antagonists.find((a) => a.gone === 0 && a.site === s.id);
+          const crisis = game.pressures.find((pr) => pr.site === s.id || (pr.id === "P1" && pr.area === s.area));
+          const note = [man?.name, foe ? ANTAGONISTS.find((a) => a.id === foe.id)?.name : "", crisis ? PRESSURES.find((x) => x.id === crisis.id)?.name : ""]
+            .filter(Boolean)
+            .join(" · ");
+          const crowdedHere = crowdNow(s, rt?.state, hours);
+          const moonHere = moonMark(s, rt?.state);
+          const crowdNote = s.emptiesAfterDark ? EMPTIES_NOTE : undefined;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              data-site={s.id}
+              data-lamp={lamp}
+              data-state={rt?.state ?? "normal"}
+              aria-pressed={on}
+              className={`lh-site ${on ? "is-on" : ""} ${here ? "is-here" : ""}`}
+              onClick={() => onFocus({ kind: "site", id: s.id })}
+            >
+              <i className="lh-lamp" data-lamp={lamp} aria-hidden="true" />
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block font-display text-sm leading-tight text-parchment">{s.name}</span>
+                <span className="lh-subline block text-xs text-parchment-dim">
+                  {TYPE_LABEL[s.type]} · {STATE_LABEL[rt?.state ?? "normal"]}
+                  {crowdedHere ? (
+                    <>
+                      {" · "}
+                      <CrowdedWord stripId={`tile:${s.id}:crowded`} note={crowdNote} />
+                    </>
+                  ) : null}
+                  {moonHere ? (
+                    <>
+                      {crowdedHere ? " " : " · "}
+                      <EmptiesMoon stripId={`tile:${s.id}:moon`} note={crowdNote} />
+                    </>
+                  ) : null}
+                  {rt?.ward ? " · warded" : ""}
+                  {here ? " · " : ""}
+                  {here ? <span data-you="">You</span> : null}
+                  {!here && present.length ? ` · ${present.map((pl) => pl.name).join(", ")}` : ""}
+                </span>
+                {game.season === "cordon" && area === "docks" ? (
+                  <span data-map-tag="cordon" className="lh-pressure block text-xs leading-tight break-words">Cordon: +1 Hr on foot</span>
+                ) : null}
+                {game.season === "banks" && s.id === "L-TC1" ? (
+                  <span data-map-tag="banks" className="lh-pressure block text-xs leading-tight break-words">Run on the Banks: The City is Fearful</span>
+                ) : null}
+                <CrowdStrip place="tile" siteId={s.id} />
+                {note ? <span className="lh-pressure block text-xs">{note}</span> : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

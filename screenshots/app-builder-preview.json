@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "London Horror v1.323",
+      "hasCanvas": false,
+      "bodyTextLen": 273,
+      "bodyTextHash": "d15fb69c30a9f8508bbe1e16c480236bfb5af700407fb33deafaa96e6604d070",
+      "bodyTextPrefix": "SPRING 1856 London Horror v1.323 The Veil Across the World The f",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "London Horror v1.323",
+      "hasCanvas": false,
+      "bodyTextLen": 273,
+      "bodyTextHash": "d15fb69c30a9f8508bbe1e16c480236bfb5af700407fb33deafaa96e6604d070",
+      "bodyTextPrefix": "SPRING 1856 London Horror v1.323 The Veil Across the World The f",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}

@@ -1,0 +1,406 @@
+import { useEffect, useState } from "react";
+import { AREA_NAME, debugAddUnknownCard, debugCompanion, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugHoursZero, debugJump, debugMove, debugNextRoll, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugScore, debugSeason, debugSite, debugStanding, debugTriggerNight, debugVitals, debugWeather, nextRollArmed } from "@/game/engine";
+import { IMP_BY_ID } from "@/game/cards";
+import { COMPANIONS, TRAITS } from "@/game/people";
+import { SITES } from "@/game/world";
+import type { Game } from "@/game/types";
+
+const PHASES = ["dawn", "day", "night"] as const;
+const SITE_STATES = ["Calm", "Tense", "Blighted", "Infested", "Corrupted"] as const;
+const WEATHERS = [
+  ["fog", "Thick Fog"],
+  ["rain", "Driving Rain"],
+  ["clear", "Clear & Cold"],
+  ["storm", "Lightning Storm"],
+  ["smog", "Yellow Smog"],
+  ["drizzle", "Light Drizzle"],
+] as const;
+
+let pageSeat: string | null = null;
+
+/** The ?seat= value from the first read. Later URL changes do not move saves. */
+export function pageSeatId() {
+  if (pageSeat !== null) return pageSeat;
+  if (typeof window === "undefined") return "";
+  try {
+    const q = new URLSearchParams(window.location.search).get("seat") || "";
+    pageSeat = /^[a-z0-9]{1,16}$/i.test(q) ? q.toLowerCase() : "";
+  } catch {
+    pageSeat = "";
+  }
+  return pageSeat;
+}
+
+export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game: Game | null; go: (fn: (g: Game) => Game) => void; onSaveTest?: (which: string) => void }) {
+  const [seat, setSeat] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [day, setDay] = useState("1");
+  const [phase, setPhase] = useState<(typeof PHASES)[number]>("day");
+  const [health, setHealth] = useState("7");
+  const [sanity, setSanity] = useState("7");
+  const [shillings, setShillings] = useState("0");
+  const [hours, setHours] = useState("0");
+  const [terror, setTerror] = useState("0");
+  const [score, setScore] = useState("0");
+  const [standing, setStanding] = useState("0");
+  const [infamy, setInfamy] = useState("0");
+  const [testimony, setTestimony] = useState("0");
+  const [forensic, setForensic] = useState("0");
+  const [arcane, setArcane] = useState("0");
+  const [chart, setChart] = useState("0");
+  const [armed, setArmed] = useState<string | null>(null);
+  const [companion, setCompanion] = useState("");
+  const [site, setSite] = useState("L-WC1");
+  const [state, setState] = useState<(typeof SITE_STATES)[number]>("Calm");
+  const pins = [
+    ...TRAITS.filter((t) => t.calling === "inspector" || t.calling === "urchin" || t.calling === "officer" || t.calling === "agent" || t.calling === "keeper"),
+    ...TRAITS.filter((t) => t.id === "dl-delicate"),
+  ];
+  const [trait, setTrait] = useState(pins[0]?.id ?? "");
+
+  useEffect(() => {
+    setSeat(pageSeatId() !== "");
+  }, []);
+
+  useEffect(() => {
+    if (!game) return;
+    const p = game.players[game.active];
+    if (!p) return;
+    setHealth(String(p.health));
+    setSanity(String(p.sanity));
+    setShillings(String(p.shillings));
+    setHours(String(p.hours));
+    setTerror(String(game.terror));
+    setScore(String(p.vp));
+    const area = SITES.find((s) => s.id === p.site)?.area ?? "";
+    setStanding(String(game.standing[area]?.[p.id] ?? 0));
+    setInfamy(String(game.infamy[area]?.[p.id] ?? 0));
+    setCompanion(p.companion?.id ?? "");
+    setTestimony(String(p.evidence.T));
+    setForensic(String(p.evidence.F));
+    setArcane(String(p.evidence.A));
+    setChart(String(p.evidence.C));
+    setArmed(nextRollArmed());
+  }, [game]);
+
+  if (!seat) return null;
+  const sites = (game ? SITES.filter((s) => game.sites[s.id]) : SITES.filter((s) => !s.hidden)).slice(0, 80);
+  const field = "min-h-11 w-full border border-line bg-ink px-2 text-parchment";
+  const heart = game ? IMP_BY_ID[game.heartId] : undefined;
+  const abroad = game ? IMP_BY_ID[game.globalId] : undefined;
+
+  return (
+    <div className="lh-seat-debug flex w-[min(20rem,calc(100vw-1.5rem))] flex-col items-end gap-2">
+      <button type="button" className="min-h-11 border border-copper bg-ink px-3 font-display text-sm text-parchment" onClick={() => setOpen((v) => !v)}>
+        {open ? "Close" : "Debug"}
+      </button>
+      {open ? (
+        <div className="plate max-h-[70vh] w-full space-y-3 overflow-y-auto p-3 text-left text-parchment">
+          {!live || !game ? <p className="text-sm text-parchment-dim">Begin an investigation. These controls change the board in front of you.</p> : null}
+          {game ? (
+            <p data-scenario="" className="text-sm text-parchment">
+              {heart?.name ?? game.heartId}. {abroad?.name ?? game.globalId}.
+            </p>
+          ) : null}
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Jump</p>
+            <label className="block text-sm">
+              Day
+              <input className={field} inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value)} />
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {PHASES.map((p) => (
+                <button key={p} type="button" className={`min-h-11 font-display text-sm capitalize ${phase === p ? "bg-copper text-ink" : "border border-line text-parchment"}`} onClick={() => setPhase(p)}>
+                  {p}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="min-h-11 w-full bg-copper font-display text-sm text-ink disabled:opacity-40"
+              disabled={!live}
+              onClick={() => go((g) => debugJump(g, Number(day), phase))}
+            >
+              Jump to day
+            </button>
+            <button type="button" data-end-voyage="" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugEndVoyage)}>
+              End voyage now
+            </button>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Stats</p>
+            {(
+              [
+                ["Health", health, setHealth],
+                ["Sanity", sanity, setSanity],
+                ["Shillings", shillings, setShillings],
+                ["Hours left", hours, setHours],
+                ["Terror", terror, setTerror],
+              ] as const
+            ).map(([label, value, set]) => (
+              <label key={label} className="block text-sm">
+                {label}
+                <input className={field} inputMode="numeric" value={value} onChange={(e) => set(e.target.value)} />
+              </label>
+            ))}
+            <button
+              type="button"
+              className="min-h-11 w-full bg-copper font-display text-sm text-ink disabled:opacity-40"
+              disabled={!live}
+              onClick={() =>
+                go((g) =>
+                  debugVitals(g, {
+                    health: Number(health),
+                    sanity: Number(sanity),
+                    shillings: Number(shillings),
+                    hours: Number(hours),
+                    terror: Number(terror),
+                  }),
+                )
+              }
+            >
+              Set stats
+            </button>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Set Terror</p>
+            <div className="grid grid-cols-4 gap-2">
+              {[0, 4, 8, 12].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  data-set-terror={n}
+                  className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40"
+                  disabled={!live}
+                  onClick={() => {
+                    setTerror(String(n));
+                    go((g) => debugVitals(g, { terror: n }));
+                  }}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugHoursZero)}>
+              Hours to 0
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugTriggerNight)}>
+              Trigger Night
+            </button>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Victory Points</p>
+            <label className="block text-sm">
+              Score
+              <input className={field} inputMode="numeric" aria-label="Victory Points" value={score} onChange={(e) => setScore(e.target.value)} />
+            </label>
+            <button
+              type="button"
+              data-set-score=""
+              className="min-h-11 w-full bg-copper font-display text-sm text-ink disabled:opacity-40"
+              disabled={!live}
+              onClick={() => go((g) => debugScore(g, Number(score)))}
+            >
+              Set score
+            </button>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Set Standing/Infamy</p>
+            <p className="text-sm text-parchment-dim">
+              {AREA_NAME[SITES.find((s) => s.id === game?.players[game.active]?.site)?.area ?? ""] ?? "This district"} only. Other districts stay as they are.
+            </p>
+            <label className="block text-sm">
+              Standing
+              <input className={field} inputMode="numeric" aria-label="Standing" value={standing} onChange={(e) => setStanding(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              Infamy
+              <input className={field} inputMode="numeric" aria-label="Infamy" value={infamy} onChange={(e) => setInfamy(e.target.value)} />
+            </label>
+            <button
+              type="button"
+              data-set-standing=""
+              className="min-h-11 w-full bg-copper font-display text-sm text-ink disabled:opacity-40"
+              disabled={!live}
+              onClick={() => go((g) => debugStanding(g, Number(standing), Number(infamy)))}
+            >
+              Set Standing/Infamy
+            </button>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Evidence</p>
+            {(
+              [
+                ["Testimony", testimony, setTestimony],
+                ["Forensic", forensic, setForensic],
+                ["Arcane", arcane, setArcane],
+                ["Chart", chart, setChart],
+              ] as const
+            ).map(([label, value, set]) => (
+              <label key={label} className="block text-sm">
+                {label}
+                <input className={field} inputMode="numeric" aria-label={label} value={value} onChange={(e) => set(e.target.value)} />
+              </label>
+            ))}
+            <button
+              type="button"
+              data-set-evidence=""
+              className="min-h-11 w-full bg-copper font-display text-sm text-ink disabled:opacity-40"
+              disabled={!live}
+              onClick={() =>
+                go((g) =>
+                  debugEvidence(g, {
+                    T: Number(testimony),
+                    F: Number(forensic),
+                    A: Number(arcane),
+                    C: Number(chart),
+                  }),
+                )
+              }
+            >
+              Set
+            </button>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Next roll</p>
+            <p className="text-sm text-parchment-dim" data-next-roll="">
+              {armed ? `Armed: ${armed === "full" ? "Full" : armed === "complicated" ? "Complicated" : "Fail"}` : "Not armed"}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["full", "Full"],
+                  ["complicated", "Complicated"],
+                  ["failure", "Fail"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-next-roll={id}
+                  className={`min-h-11 font-display text-sm ${armed === id ? "bg-copper text-ink" : "border border-line text-parchment"}`}
+                  disabled={!live}
+                  onClick={() => {
+                    debugNextRoll(id);
+                    setArmed(id);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Companion</p>
+            <select className={field} aria-label="Companion" value={companion} onChange={(e) => setCompanion(e.target.value)}>
+              <option value="">None</option>
+              {COMPANIONS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              data-set-companion=""
+              className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40"
+              disabled={!live}
+              onClick={() => go((g) => debugCompanion(g, companion || null))}
+            >
+              {companion ? "Hire companion" : "Remove companion"}
+            </button>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Site</p>
+            <select className={field} value={site} onChange={(e) => setSite(e.target.value)}>
+              {sites.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              {SITE_STATES.map((s) => (
+                <button key={s} type="button" className={`min-h-11 font-display text-sm ${state === s ? "bg-copper text-ink" : "border border-line text-parchment"}`} onClick={() => setState(s)}>
+                  {s}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSite(g, site, state))}>
+              Set site
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugMove(g, site))}>
+              Move to site
+            </button>
+            <button type="button" data-rearm-site="" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugRearm)}>
+              Re-arm site
+            </button>
+            <button type="button" data-reset-bonus="" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugResetBonus)}>
+              Reset daily bonus
+            </button>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Set Weather</p>
+            <select
+              className={field}
+              aria-label="Set Weather"
+              value={game?.weather.id ?? "fog"}
+              disabled={!live}
+              onChange={(e) => go((g) => debugWeather(g, e.target.value))}
+            >
+              {WEATHERS.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Set Season</p>
+            <select
+              className={field}
+              aria-label="Set Season"
+              value={game?.season ?? ""}
+              disabled={!live}
+              onChange={(e) => go((g) => debugSeason(g, e.target.value))}
+            >
+              <option value="">None</option>
+              <option value="cordon">The Fever Cordon</option>
+              <option value="banks">A Run on the Banks</option>
+            </select>
+          </div>
+          <div className="space-y-2" data-save-tests="">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Save tests</p>
+            <button type="button" data-save-test="break" className="min-h-11 w-full border border-line font-display text-sm text-parchment" onClick={() => onSaveTest?.("break")}>
+              Break Slot 1
+            </button>
+            <button type="button" data-save-test="unknown" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugAddUnknownCard)}>
+              Add unknown card
+            </button>
+            <button type="button" data-save-test="open-unknown" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugOpenUnknownCard)}>
+              Open unknown card
+            </button>
+            <button type="button" data-save-test="empty" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugEmptyDeck)}>
+              Empty this deck
+            </button>
+            <button type="button" data-save-test="fail" className="min-h-11 w-full border border-line font-display text-sm text-parchment" onClick={() => onSaveTest?.("fail")}>
+              Fail next save
+            </button>
+            <button type="button" data-save-test="log" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugFillLog)}>
+              Fill log (310 lines)
+            </button>
+          </div>
+          <div className="space-y-2">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Pin a trait</p>
+            <select className={field} aria-label="Pin a trait" value={trait} onChange={(e) => setTrait(e.target.value)}>
+              {pins.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live || !trait} onClick={() => go((g) => debugPinTrait(g, trait))}>
+              Pin trait
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

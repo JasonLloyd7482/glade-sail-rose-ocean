@@ -1,0 +1,1423 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  beginCreation,
+  confirmInvestigator,
+  debugAddUnknownCard,
+  debugEmptyDeck,
+  debugFillLog,
+  debugOpenUnknownCard,
+  draftAddSkill,
+  draftBack,
+  draftClearTrain,
+  draftName,
+  draftProf,
+  draftStep,
+  draftTrait,
+  fresh,
+  patch,
+  professionXp,
+  repairLoaded,
+  rollScenarios,
+  seasonStamp,
+} from "@/game/engine";
+import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
+import { AREA_NAME, SKILL_NAME, STAT_NAME } from "@/game/labels";
+import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT, bandWord, cabinetNote, cabinetReady, isCabinet, pastEffect } from "@/game/people";
+import { shuffle } from "@/game/rng";
+import { SITE_BY_ID } from "@/game/world";
+import type { Draft, Game, SkillId } from "@/game/types";
+import { Play } from "@/components/lh/Play";
+import { SeatDebug, pageSeatId } from "@/components/lh/SeatDebug";
+import { Instructions } from "@/components/lh/Instructions";
+import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
+
+const LEGACY = "londonhorror.save.v1";
+const CLEARED = "londonhorror.legacy.cleared";
+const SLOTS_KEY = "londonhorror.slots.v1";
+const SEATS_KEY = "londonhorror.seats.v1";
+const VER = "1.324";
+const LAST_SCENARIO = "londonhorror.last.scenario";
+const UNREADABLE = "This save can't be read. Start fresh.";
+const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
+let slotGuard: (string | null)[] = [null, null, null];
+let failSeat = "";
+
+function armSaveFail() {
+  const id = pageSeatId();
+  if (!id) return;
+  failSeat = id;
+}
+function consumeSaveFail(id: string) {
+  if (!id || failSeat !== id) return false;
+  failSeat = "";
+  return true;
+}
+function guardNotes() {
+  return slotGuard.slice();
+}
+
+type SlotRec = { game: Game; savedAt: number; seat?: string } | null;
+type Warn = { kind: "overwrite" | "delete"; index: number } | null;
+
+function emptySlots(): SlotRec[] {
+  return [null, null, null];
+}
+function seatNow() {
+  return pageSeatId();
+}
+function seatAttr() {
+  const id = seatNow();
+  if (typeof document !== "undefined" && id) document.documentElement.setAttribute("data-lh-seat", id);
+  return id;
+}
+function seatKey(id: string) {
+  return `londonhorror.seat.v1.${id}`;
+}
+function activeKey() {
+  const id = seatAttr();
+  return id ? seatKey(id) : SLOTS_KEY;
+}
+function belongsHere(stamp: string | undefined) {
+  const mine = seatNow();
+  if (mine) return stamp === mine;
+  return stamp == null || stamp === "";
+}
+function solid(s: SlotRec): SlotRec {
+  if (!s?.game) return null;
+  if (s.game.screen !== "play" && s.game.screen !== "epilogue") return null;
+  if (Object.keys(s.game.sites ?? {}).length === 0) return null;
+  return s;
+}
+function judgeSlot(s: unknown): "empty" | "bad" | "keep" {
+  if (s == null) return "empty";
+  if (typeof s !== "object") return "bad";
+  const rec = s as Exclude<SlotRec, null>;
+  if (!rec?.game || typeof rec.game !== "object") return "bad";
+  if (!belongsHere(rec.seat)) return "empty";
+  try {
+    if (rec.game.version !== 1 || !loadableVersion(rec.game.displayVersion)) return "bad";
+    if (!solid(rec)) return "bad";
+    return "keep";
+  } catch {
+    return "bad";
+  }
+}
+function guardKey() {
+  return `${activeKey()}.guard`;
+}
+function readGuard(): (string | null)[] {
+  try {
+    const raw = localStorage.getItem(guardKey());
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    if (Array.isArray(parsed)) return [0, 1, 2].map((i) => (typeof parsed[i] === "string" ? parsed[i] : null));
+  } catch {
+    /* a broken note is the same as none */
+  }
+  return [null, null, null];
+}
+function writeGuard(notes: (string | null)[]) {
+  try {
+    if (notes.every((n) => !n)) localStorage.removeItem(guardKey());
+    else localStorage.setItem(guardKey(), JSON.stringify(notes));
+  } catch {
+    /* the words still sit in memory for this visit */
+  }
+  slotGuard = notes.slice();
+}
+function persistSlots(slots: SlotRec[]) {
+  const kept = emptySlots();
+  slots.slice(0, 3).forEach((s, i) => {
+    const keptSlot = solid(s);
+    kept[i] = keptSlot ? { ...keptSlot, seat: seatNow() || keptSlot.seat } : null;
+  });
+  localStorage.setItem(activeKey(), JSON.stringify({ slots: kept }));
+}
+function readStore(): SlotRec[] {
+  const slots = emptySlots();
+  const notes = readGuard();
+  try {
+    const raw = localStorage.getItem(activeKey());
+    if (!raw) {
+      slotGuard = notes;
+      return slots;
+    }
+    let parsed: { slots?: unknown[]; game?: Game; savedAt?: number };
+    try {
+      parsed = JSON.parse(raw) as { slots?: unknown[]; game?: Game; savedAt?: number };
+    } catch {
+      try {
+        localStorage.removeItem(activeKey());
+      } catch {
+        /* still tell them to start fresh */
+      }
+      notes[0] = UNREADABLE;
+      writeGuard(notes);
+      return slots;
+    }
+    const list = Array.isArray(parsed?.slots) ? parsed.slots : parsed?.game ? [parsed] : [];
+    let dirty = false;
+    for (let i = 0; i < 3; i++) {
+      try {
+        const kind = judgeSlot(list[i]);
+        if (kind === "empty") {
+          slots[i] = null;
+          continue;
+        }
+        if (kind === "bad") {
+          slots[i] = null;
+          notes[i] = UNREADABLE;
+          dirty = true;
+          continue;
+        }
+        const kept = solid(list[i] as SlotRec);
+        slots[i] = kept;
+        notes[i] = null;
+      } catch {
+        slots[i] = null;
+        notes[i] = UNREADABLE;
+        dirty = true;
+      }
+    }
+    if (dirty) {
+      try {
+        persistSlots(slots);
+      } catch {
+        /* nothing from the bad slot is loaded */
+      }
+    }
+    writeGuard(notes);
+  } catch {
+    notes[0] = UNREADABLE;
+    writeGuard(notes);
+  }
+  return slots;
+}
+function claimSeat(id: string) {
+  try {
+    const raw = localStorage.getItem(SEATS_KEY);
+    let list: string[] = [];
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) list = parsed.filter((s) => typeof s === "string");
+    }
+    if (list.includes(id)) return true;
+    if (list.length >= 10) return false;
+    list.push(id);
+    localStorage.setItem(SEATS_KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+function writeStore(slots: SlotRec[]) {
+  const id = seatAttr();
+  if (consumeSaveFail(id)) throw new Error("save failed");
+  if (id && !claimSeat(id)) return false;
+  persistSlots(slots);
+  return true;
+}
+type DraftHold = {
+  game: Game;
+  view: "setup" | "table";
+  count: 1 | 2 | 3 | 4;
+  heart: string;
+  global: string;
+  stars: boolean;
+  seat?: string;
+};
+function draftKey() {
+  const id = seatAttr();
+  return id ? `londonhorror.draft.v1.${id}` : "londonhorror.draft.v1";
+}
+function emptyDrafts(): (DraftHold | null)[] {
+  return [null, null, null];
+}
+function validDraft(s: unknown): DraftHold | null {
+  if (!s || typeof s !== "object") return null;
+  const h = s as DraftHold;
+  if (!h.game || (h.view !== "setup" && h.view !== "table")) return null;
+  if (Object.keys(h.game.sites ?? {}).length > 0) return null;
+  if (h.game.screen === "play" || h.game.screen === "epilogue") return null;
+  if (h.view === "table" && (h.game.screen !== "create" || !h.game.draft)) return null;
+  if (h.count !== 1 && h.count !== 2 && h.count !== 3 && h.count !== 4) return null;
+  if (!belongsHere((s as { seat?: string }).seat)) return null;
+  return h;
+}
+function readDrafts(): (DraftHold | null)[] {
+  const slots = emptyDrafts();
+  try {
+    const raw = localStorage.getItem(draftKey());
+    if (!raw) return slots;
+    const parsed = JSON.parse(raw) as { slots?: unknown[] };
+    const list = Array.isArray(parsed?.slots) ? parsed.slots : [];
+    list.slice(0, 3).forEach((s, i) => {
+      slots[i] = validDraft(s);
+    });
+  } catch {
+    /* an unreadable draft is simply absent */
+  }
+  return slots;
+}
+function writeDrafts(slots: (DraftHold | null)[]) {
+  const id = seatAttr();
+  if (id && !claimSeat(id)) return false;
+  const kept = emptyDrafts();
+  slots.slice(0, 3).forEach((s, i) => {
+    kept[i] = s ? validDraft({ ...s, seat: seatNow() }) : null;
+  });
+  if (kept.every((s) => !s)) {
+    localStorage.removeItem(draftKey());
+    return true;
+  }
+  localStorage.setItem(draftKey(), JSON.stringify({ slots: kept }));
+  return true;
+}
+function writeDraftSlot(index: number, hold: DraftHold | null) {
+  const slots = readDrafts();
+  slots[index] = hold;
+  return writeDrafts(slots);
+}
+function investigatorName(hold: DraftHold | null) {
+  const n = hold?.game.draft?.name?.trim();
+  return n || "Unnamed";
+}
+function playable(rec: SlotRec) {
+  const g = rec?.game;
+  return !!g && g.version === 1 && loadableVersion(g.displayVersion) && g.screen === "play" && Array.isArray(g.players) && g.players.length > 0 && !g.result && Object.keys(g.sites ?? {}).length > 0;
+}
+function loadableVersion(v: string | undefined) {
+  try {
+    return v === VER || v === "1." + "323";
+  } catch {
+    return false;
+  }
+}
+function dawnBegun(g: Game) {
+  return g.screen === "play" && Object.keys(g.sites ?? {}).length > 0;
+}
+function legacyOn() {
+  try {
+    if (localStorage.getItem(CLEARED) === "1") {
+      localStorage.removeItem(LEGACY);
+      return false;
+    }
+    return localStorage.getItem(LEGACY) != null;
+  } catch {
+    return false;
+  }
+}
+function stampFlags() {
+  try {
+    const root = document.documentElement;
+    const slots = readStore();
+    if (slots.some(playable)) root.setAttribute("data-lh-save", "1");
+    else root.removeAttribute("data-lh-save");
+    slots.forEach((s, i) => {
+      if (s?.game) root.setAttribute(`data-lh-slot-${i}`, "1");
+      else root.removeAttribute(`data-lh-slot-${i}`);
+    });
+    readDrafts().forEach((d, i) => {
+      if (d) root.setAttribute(`data-lh-draft-${i}`, "1");
+      else root.removeAttribute(`data-lh-draft-${i}`);
+    });
+    if (legacyOn()) root.setAttribute("data-lh-retired", "1");
+    else root.removeAttribute("data-lh-retired");
+  } catch {
+    /* storage may be blocked */
+  }
+}
+function whenPlayed(n: number) {
+  try {
+    return new Date(n).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  } catch {
+    return "a previous hour";
+  }
+}
+
+type Held = {
+  seat: string;
+  view: "title" | "slots" | "setup" | "table";
+  game: Game;
+  slotIndex: number | null;
+  count: 1 | 2 | 3 | 4;
+  heart: string;
+  global: string;
+  stars: boolean;
+};
+let held: Held | null = null;
+function heldForThisSeat() {
+  const seat = seatNow();
+  if (!held || held.seat !== seat) return null;
+  return held;
+}
+
+export function GameApp() {
+  const remembered = heldForThisSeat();
+  const [game, setGame] = useState<Game>(() => remembered?.game ?? fresh(1));
+  const [view, setView] = useState<"title" | "slots" | "setup" | "table">(() => remembered?.view ?? "title");
+  const [count, setCount] = useState<1 | 2 | 3 | 4>(() => remembered?.count ?? 1);
+  const [heart, setHeart] = useState(() => remembered?.heart ?? "H1");
+  const [global, setGlobal] = useState(() => remembered?.global ?? "G1");
+  const [stars, setStars] = useState(() => remembered?.stars ?? false);
+  const [warn, setWarn] = useState<Warn>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [guard, setGuard] = useState<(string | null)[]>(() => [null, null, null]);
+  const [slotIndex, setSlotIndex] = useState<number | null>(() => remembered?.slotIndex ?? null);
+  const [slots, setSlots] = useState<SlotRec[]>([null, null, null]);
+  const [seatFull, setSeatFull] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [drafts, setDrafts] = useState<(DraftHold | null)[]>(() => emptyDrafts());
+  const [tossSlot, setTossSlot] = useState<number | null>(null);
+  const [tossCreate, setTossCreate] = useState(false);
+  const [eraseAsk, setEraseAsk] = useState<number | null>(null);
+  const [manual, setManual] = useState(false);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  if (typeof window !== "undefined") {
+    held = { seat: seatNow(), view, game, slotIndex, count, heart, global, stars };
+  }
+
+  useLayoutEffect(() => {
+    if (view !== "title" && view !== "slots") return;
+    try {
+      const id = seatAttr();
+      const allowed = !id || claimSeat(id);
+      setSeatFull(!!id && !allowed);
+      setSlots(allowed ? readStore() : emptySlots());
+      setGuard(allowed ? guardNotes() : [null, null, null]);
+      setDrafts(allowed ? readDrafts() : emptyDrafts());
+      stampFlags();
+    } catch {
+      /* the title still renders if storage is blocked */
+    }
+  }, [view]);
+
+  useEffect(() => {
+    const key = activeKey();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== key) return;
+      const where = viewRef.current;
+      if (where !== "title" && where !== "slots") return;
+      setSlots(readStore());
+      setGuard(guardNotes());
+      setDrafts(readDrafts());
+      stampFlags();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  useEffect(() => {
+    if (slotIndex === null || slotIndex < 0 || slotIndex > 2) return;
+    const preDawn = Object.keys(game.sites ?? {}).length === 0 && (view === "setup" || (view === "table" && game.screen === "create" && !!game.draft));
+    if (!preDawn) return;
+    try {
+      writeDraftSlot(slotIndex, { game, view: view === "setup" ? "setup" : "table", count, heart, global, stars });
+      stampFlags();
+    } catch {
+      /* the table stays; the draft will try again on the next choice */
+    }
+  }, [game, view, slotIndex, count, heart, global, stars]);
+
+  useEffect(() => {
+    if (view !== "table") return;
+    try {
+      const id = seatAttr();
+      if (id && !claimSeat(id)) {
+        setSeatFull(true);
+        setSaveError("This table is full.");
+        return;
+      }
+      if (game.screen === "epilogue" || game.result) {
+        if (slotIndex !== null) {
+          const next = readStore();
+          next[slotIndex] = null;
+          writeStore(next);
+          writeDraftSlot(slotIndex, null);
+          setSlots(next);
+        }
+        stampFlags();
+        return;
+      }
+      if (!dawnBegun(game) || slotIndex === null) return;
+      const stamped: Game = { ...game, displayVersion: VER, breached: game.breached ?? [] };
+      const next = readStore();
+      next[slotIndex] = { game: stamped, savedAt: Date.now() };
+      if (!writeStore(next)) {
+        setSeatFull(true);
+        setSaveError("This table is full.");
+        return;
+      }
+      writeDraftSlot(slotIndex, null);
+      setSlots(next);
+      const notes = guardNotes();
+      notes[slotIndex] = null;
+      writeGuard(notes);
+      setGuard(guardNotes());
+      document.documentElement.setAttribute("data-lh-save", "1");
+      setSaveError(null);
+      stampFlags();
+    } catch {
+      setSaveError(SAVE_FAILED);
+    }
+  }, [game, view, slotIndex]);
+
+  const go = (fn: (g: Game) => Game) =>
+    setGame((g) => {
+      const next = fn(g);
+      if (slotIndex !== null && !dawnBegun(g) && dawnBegun(next)) {
+        try {
+          writeDraftSlot(slotIndex, null);
+          stampFlags();
+        } catch {
+          /* the dawn save clears it again */
+        }
+      }
+      return next;
+    });
+
+  const start = () => {
+    let seed = (Date.now() ^ 0x9e3779b9) >>> 0;
+    if (!seed) seed = 1;
+    let last: { heartId?: string; globalId?: string } | undefined;
+    try {
+      const raw = localStorage.getItem(LAST_SCENARIO);
+      const parsed = raw ? (JSON.parse(raw) as { heartId?: string; globalId?: string }) : null;
+      if (parsed && typeof parsed === "object") last = { heartId: parsed.heartId, globalId: parsed.globalId };
+    } catch {
+      last = undefined;
+    }
+    const rolled = rollScenarios(seed, heart, global, last);
+    seed = rolled.seed || seed;
+    let g = fresh(seed);
+    g = patch(g, { playerCount: count, heartId: rolled.heartId, globalId: rolled.globalId });
+    try {
+      localStorage.setItem(LAST_SCENARIO, JSON.stringify({ heartId: rolled.heartId, globalId: rolled.globalId }));
+    } catch {
+      /* the next random deal simply has no memory of this one */
+    }
+    g = beginCreation(g);
+    setGame(g);
+    setView("table");
+  };
+
+  const openRec = (rec: SlotRec, index: number | null) => {
+    if (index === null || index < 0 || index > 2 || !playable(rec) || !rec?.game) return;
+    let repaired: Game;
+    try {
+      const parsed = JSON.parse(JSON.stringify(rec.game)) as Game;
+      parsed.notice = null;
+      parsed.breached = parsed.breached ?? [];
+      repaired = repairLoaded(parsed);
+      if (!repaired?.players?.length || repaired.screen !== "play" || Object.keys(repaired.sites ?? {}).length === 0) throw new Error("partial");
+    } catch {
+      try {
+        const next = readStore();
+        next[index] = null;
+        persistSlots(next);
+        const notes = guardNotes();
+        notes[index] = UNREADABLE;
+        writeGuard(notes);
+        setSlots(next);
+        setGuard(guardNotes());
+      } catch {
+        setGuard(guardNotes());
+      }
+      setSaveError(UNREADABLE);
+      return;
+    }
+    setSlotIndex(index);
+    setGame(repaired);
+    setSaveError(null);
+    setView("table");
+  };
+
+  const breakSlot1 = () => {
+    const id = pageSeatId();
+    if (!id) return;
+    try {
+      const key = seatKey(id);
+      let stored: unknown[] = [null, null, null];
+      try {
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? (JSON.parse(raw) as { slots?: unknown[] }) : null;
+        if (parsed && Array.isArray(parsed.slots)) stored = parsed.slots.slice(0, 3);
+      } catch {
+        stored = [null, null, null];
+      }
+      while (stored.length < 3) stored.push(null);
+      stored[0] = { broken: true };
+      localStorage.setItem(key, JSON.stringify({ slots: stored }));
+    } catch {
+      return;
+    }
+    setSlots(readStore());
+    setGuard(guardNotes());
+  };
+
+  const runSaveTest = (which: string) => {
+    if (!pageSeatId()) return;
+    if (which === "break") breakSlot1();
+    else if (which === "fail") armSaveFail();
+  };
+
+  const clearLegacy = () => {
+    try {
+      localStorage.setItem(CLEARED, "1");
+      localStorage.removeItem(LEGACY);
+    } catch {
+      /* still hide the notice */
+    }
+    document.documentElement.removeAttribute("data-lh-retired");
+    stampFlags();
+  };
+
+  const eraseSlot = (index: number) => {
+    const next = readStore();
+    next[index] = null;
+    if (!writeStore(next)) return;
+    writeDraftSlot(index, null);
+    setSlots(next);
+    setGuard(guardNotes());
+    setDrafts(readDrafts());
+    if (tossSlot === index) setTossSlot(null);
+    if (slotIndex === index) setSlotIndex(null);
+    stampFlags();
+  };
+
+  const retire = () => {
+    held = null;
+    if (slotIndex !== null) eraseSlot(slotIndex);
+    const next = fresh(1);
+    held = { seat: seatAttr(), view: "title", game: next, slotIndex: null, count, heart, global, stars };
+    stampFlags();
+    setSlotIndex(null);
+    setGame(next);
+    setView("title");
+  };
+
+  const startNew = () => {
+    held = null;
+    if (slotIndex !== null) eraseSlot(slotIndex);
+    setTossCreate(false);
+    setTossSlot(null);
+    const live = readStore();
+    const empty = live.findIndex((s) => !s);
+    const next = fresh(1);
+    held = { seat: seatAttr(), view: "setup", game: next, slotIndex: empty >= 0 ? empty : 0, count, heart, global, stars };
+    setSlotIndex(empty >= 0 ? empty : 0);
+    setGame(next);
+    setView("setup");
+  };
+
+  const freshSlot = () => {
+    const live = readStore();
+    const empty = live.findIndex((s) => !s);
+    if (empty < 0) {
+      setView("slots");
+      return;
+    }
+    setSlotIndex(empty);
+    setTossCreate(false);
+    setTossSlot(null);
+    setView("setup");
+  };
+
+  const continueSaved = () => {
+    const live = readStore();
+    const filled = live.flatMap((s, i) => (s ? [i] : []));
+    if (filled.length === 1 && playable(live[filled[0]])) {
+      openRec(live[filled[0]] ?? null, filled[0]);
+      return;
+    }
+    setSlots(live);
+    setGuard(guardNotes());
+    setView("slots");
+  };
+
+  const resumeDraft = (index: number) => {
+    const d = readDrafts()[index];
+    if (!d) return;
+    setCount(d.count);
+    setHeart(d.heart);
+    setGlobal(d.global);
+    setStars(!!d.stars);
+    setSlotIndex(index);
+    setTossCreate(false);
+    setTossSlot(null);
+    setGame(d.game);
+    setView(d.view);
+  };
+
+  const discardDraftAt = (index: number) => {
+    writeDraftSlot(index, null);
+    setTossSlot(null);
+    setDrafts(readDrafts());
+    stampFlags();
+  };
+
+  const cancelDraft = () => {
+    held = null;
+    setTossCreate(false);
+    if (slotIndex !== null) writeDraftSlot(slotIndex, null);
+    const next = fresh(1);
+    held = { seat: seatAttr(), view: "title", game: next, slotIndex: null, count, heart, global, stars };
+    setDrafts(readDrafts());
+    stampFlags();
+    setSlotIndex(null);
+    setGame(next);
+    setView("title");
+  };
+
+  const saveAndReturn = () => {
+    try {
+      if (dawnBegun(game)) {
+        const id = seatAttr();
+        if (id && !claimSeat(id)) {
+          setSeatFull(true);
+          setSaveError("This table is full.");
+          return;
+        }
+        const stamped: Game = { ...game, displayVersion: VER, breached: game.breached ?? [] };
+        const next = readStore();
+        let index = slotIndex;
+        if (index === null || index < 0 || index > 2) {
+          index = next.findIndex((s) => !s);
+          if (index < 0) index = 0;
+        }
+        next[index] = { game: stamped, savedAt: Date.now() };
+        if (!writeStore(next)) {
+          setSeatFull(true);
+          setSaveError("This table is full.");
+          return;
+        }
+        const notes = guardNotes();
+        notes[index] = null;
+        writeGuard(notes);
+        setGuard(guardNotes());
+        setSlotIndex(index);
+        setSlots(next);
+        writeDraftSlot(index, null);
+        if (slotIndex !== null && slotIndex !== index) writeDraftSlot(slotIndex, null);
+        setDrafts(readDrafts());
+        document.documentElement.setAttribute("data-lh-save", "1");
+        setSaveError(null);
+        held = { seat: seatAttr(), view: "title", game: stamped, slotIndex: index, count, heart, global, stars };
+        stampFlags();
+      } else {
+        held = null;
+      }
+    } catch {
+      setSaveError(SAVE_FAILED);
+      return;
+    }
+    setTossSlot(null);
+    setTossCreate(false);
+    setView("title");
+  };
+
+  if (view === "title" && manual) {
+    return <Instructions version={VER} onClose={() => setManual(false)} />;
+  }
+
+  if (view === "title" || view === "slots") {
+    return (
+      <main data-damask="" className="lh-damask relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+        <div className="lh-damask-veil" />
+        <div className="fog-band pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-fog/20 to-transparent" />
+        <div className="relative z-10 w-full max-w-xl text-center">
+          <p className="font-display text-xs tracking-[0.42em] text-copper">SPRING 1856</p>
+          <h1 className="mt-4 font-display text-5xl leading-none text-parchment sm:text-6xl">London Horror v{VER}</h1>
+          <p className="mt-3 font-display text-lg tracking-wide text-copper-bright">The Veil Across the World</p>
+          {view === "slots" ? null : (
+            <p className="mx-auto mt-6 max-w-md text-xl italic leading-snug text-parchment-dim">
+              The fog is rising. The stars are wrong. And somewhere in the dark, something is smiling.
+            </p>
+          )}
+          <div className="mx-auto mt-8 h-px w-24 bg-copper" />
+          <div className="lh-retired mt-6 border border-copper p-4 text-left">
+            <p>This save is from an older version of London Horror. It has been retired.</p>
+            <button type="button" className="mt-3 min-h-11 w-full border border-copper px-4 font-display tracking-wide text-parchment" onClick={clearLegacy}>
+              Clear it
+            </button>
+          </div>
+          <div className="lh-player-home">
+            {seatFull ? <p className="mt-6 text-parchment">This table is full.</p> : null}
+            {view === "slots" ? (
+              <SlotBoard
+                slots={slots}
+                notes={guard}
+                warn={warn}
+                viewing={viewing}
+                onView={setViewing}
+                onContinue={(i) => openRec(slots[i] ?? null, i)}
+                onNew={(i) => { setTossCreate(false); setTossSlot(null); setSlotIndex(i); setView("setup"); }}
+                onAsk={(kind, index) => setWarn({ kind, index })}
+                onCancel={() => setWarn(null)}
+                onOverwrite={(i) => {
+                  setWarn(null);
+                  setTossCreate(false);
+                  setTossSlot(null);
+                  const next = readStore();
+                  next[i] = null;
+                  writeStore(next);
+                  setSlots(next);
+                  setGuard(guardNotes());
+                  stampFlags();
+                  setSlotIndex(i);
+                  setView("setup");
+                }}
+                onDelete={(i) => { setWarn(null); eraseSlot(i); setViewing(null); }}
+                onResume={resumeDraft}
+                onDiscardAsk={setTossSlot}
+                onDiscardYes={discardDraftAt}
+                onDiscardNo={() => setTossSlot(null)}
+                drafts={drafts}
+                tossSlot={tossSlot}
+                onBack={() => { setWarn(null); setViewing(null); setTossSlot(null); setView("title"); }}
+              />
+            ) : (
+              <div className="mt-8 flex flex-col items-center gap-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className={`lh-resume lh-resume-${i} w-full max-w-xs`}>
+                    <button type="button" className="min-h-11 w-full border border-copper px-4 font-display tracking-wide text-parchment" onClick={() => resumeDraft(i)}>
+                      {`Resume Slot ${i + 1} · ${investigatorName(drafts[i])}`}
+                    </button>
+                    <button type="button" className="mt-2 min-h-11 w-full border border-line px-4 font-display tracking-wide text-parchment-dim" onClick={() => setTossSlot(i)}>
+                      Discard draft
+                    </button>
+                    {tossSlot === i ? <DiscardAsk onNo={() => setTossSlot(null)} onYes={() => discardDraftAt(i)} /> : null}
+                  </div>
+                ))}
+                <button type="button" className="min-h-11 w-full max-w-xs bg-copper px-4 font-display tracking-wide text-ink" onClick={freshSlot}>
+                  New investigation
+                </button>
+                <button type="button" className="lh-continue min-h-11 w-full max-w-xs border border-copper px-4 font-display tracking-wide text-parchment" onClick={continueSaved}>
+                  Continue
+                </button>
+                <button type="button" className="min-h-11 w-full max-w-xs border border-line px-4 font-display tracking-wide text-parchment" onClick={() => { setTossSlot(null); setView("slots"); }}>
+                  Save slots
+                </button>
+                <button type="button" data-instructions-open="" className="min-h-11 w-full max-w-xs border border-copper px-4 font-display tracking-wide text-parchment" onClick={() => { setEraseAsk(null); setManual(true); }}>
+                  Instructions
+                </button>
+                {[0, 1, 2].map((i) => {
+                  const rec = slots[i];
+                  return (
+                    <div key={i} className={`lh-slot-erase lh-slot-erase-${i} w-full max-w-xs border border-line p-3 text-left`}>
+                      <p className="font-display text-parchment">{rec ? slotLine(rec) : `Slot ${i + 1}`}</p>
+                      {guard[i] ? <p data-unreadable="" className="mt-2 text-parchment">{guard[i]}</p> : null}
+                      {eraseAsk === i ? (
+                        <div className="mt-2 border border-copper p-3">
+                          <p>Erase this slot? The saved investigation will be gone.</p>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={() => setEraseAsk(null)}>
+                              Cancel
+                            </button>
+                            <button type="button" data-erase-slot={i} className="min-h-11 bg-copper px-3 font-display text-ink" onClick={() => { setEraseAsk(null); eraseSlot(i); }}>
+                              Erase
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button type="button" className="mt-2 min-h-11 w-full border border-line px-3 font-display text-parchment-dim" onClick={() => setEraseAsk(i)}>
+                          Erase
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <p className="mt-8 text-sm text-parchment-dim">One to four investigators. A shared doom. One name remembered.</p>
+          <p className="mt-3 font-display text-xs tracking-[0.28em] text-parchment-dim">London Horror v{VER}</p>
+          {saveError ? <p data-save-error="" className="mt-4 text-oxblood">{saveError}</p> : null}
+          <SeatDebug live={false} game={null} go={go} onSaveTest={runSaveTest} />
+        </div>
+      </main>
+    );
+  }
+
+  if (view === "setup") {
+    const hearts = IMPERATIVES.filter((i) => i.kind === "heart");
+    const globals = IMPERATIVES.filter((i) => i.kind === "global");
+    return (
+      <main className="min-h-screen px-3 py-6">
+        <div className="mx-auto max-w-3xl">
+          <button type="button" className="min-h-11 text-sm text-parchment-dim" onClick={() => setTossCreate(true)}>
+            Cancel
+          </button>
+          {tossCreate ? <DiscardAsk onNo={() => setTossCreate(false)} onYes={cancelDraft} /> : null}
+          <p className="font-display text-xs tracking-[0.32em] text-copper">THE DEAL</p>
+          <h1 className="font-display text-4xl text-parchment">Who sits, and what wakes</h1>
+          <p className="mt-4 font-display text-sm tracking-[0.18em] text-copper">INVESTIGATORS</p>
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {([1, 2, 3, 4] as const).map((n) => (
+              <button key={n} type="button" className={`min-h-11 font-display ${count === n ? "bg-copper text-ink" : "border border-line text-parchment"}`} onClick={() => setCount(n)}>
+                {n === 1 ? "Solo" : n}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-sm text-parchment-dim">{count === 1 ? "Seven hours a day. You begin with a companion if one is on the row." : "Six hours a day. You pass the lamp around the table."}</p>
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <DoomCol title="A heart in London" items={hearts} picked={heart} onPick={setHeart} />
+            <DoomCol title="A doom abroad" items={globals} picked={global} onPick={setGlobal} />
+          </div>
+          <button type="button" className="mt-4 min-h-11 w-full border border-copper font-display text-parchment sm:w-auto sm:px-6" onClick={() => { setHeart("random"); setGlobal("random"); }}>
+            Random — heart and doom
+          </button>
+          <button type="button" className="mt-6 min-h-11 w-full bg-copper font-display tracking-wide text-ink sm:w-auto sm:px-8" onClick={start}>
+            Create the investigators
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (game.screen === "create" && game.draft) {
+    return <Create game={game} go={go} stars={stars} setStars={setStars} tossing={tossCreate} onAskCancel={() => setTossCreate(true)} onKeep={() => setTossCreate(false)} onDiscard={cancelDraft} />;
+  }
+
+  if (game.screen === "epilogue" && game.result) {
+    const res = game.result;
+    return (
+      <main className="min-h-screen px-3 py-8">
+        <div className="mx-auto max-w-2xl">
+          <p className="font-display text-xs tracking-[0.32em] text-copper">{res.defeat ? "THE STARS ARE RIGHT" : res.veil ? "THE VEIL HOLDS" : "THE NINTH NIGHT"}</p>
+          <h1 className="mt-2 font-display text-4xl text-parchment">{res.defeat ? "Terror reached 15. London is lost." : "London endures. You have won."}</h1>
+          {res.reason.replace(res.defeat ? "Terror reached 15. London is lost." : "London endures. You have won.", "").trim() ? (
+            <p className="mt-3 italic text-parchment-dim">{res.reason.replace(res.defeat ? "Terror reached 15. London is lost." : "London endures. You have won.", "").trim()}</p>
+          ) : null}
+          <div className="mt-6 space-y-4">
+            {res.scores
+              .slice()
+              .sort((a, b) => b.total - a.total)
+              .map((s) => {
+                const pl = game.players.find((p) => p.id === s.playerId);
+                return (
+                  <article key={s.playerId} className="parchment break-words p-4 text-base leading-snug text-ink">
+                    <h2 className="font-display text-2xl">{pl?.name}</h2>
+                    <p className="mt-3 font-display text-base tracking-[0.16em]">VICTORY POINTS</p>
+                    <ul className="mt-1 text-base leading-snug" data-vp-breakdown="">
+                      {s.rows.length === 0 ? (
+                        <li className="flex justify-between gap-3">
+                          <span>No victory points</span>
+                          <span>0</span>
+                        </li>
+                      ) : null}
+                      {s.rows.map((r) => (
+                        <li key={r.label} className="flex justify-between gap-3">
+                          <span>{r.label}</span>
+                          <span>{r.vp > 0 ? `+${r.vp}` : r.vp < 0 ? `−${Math.abs(r.vp)}` : r.vp}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 border-t border-copper pt-3 font-display text-xl" data-vp-rule="" data-final-vp={String(s.total)}>{s.total} VP</p>
+                    <p className="mt-1 font-display text-3xl italic leading-tight" data-final-rank="">{s.rank}</p>
+                  </article>
+                );
+              })}
+          </div>
+          <aside data-this-run="" className="mt-6 break-words border border-copper/50 p-4 text-base leading-snug">
+            <p className="font-display text-base tracking-[0.22em] text-copper">THIS RUN</p>
+            <p className="mt-2 text-base text-parchment">{IMP_BY_ID[game.heartId]?.name ?? "A heart in London"}. {IMP_BY_ID[game.globalId]?.name ?? "A doom abroad"}.</p>
+            {game.season ? <p data-season-stamp="" className="mt-2 text-base text-parchment">{seasonStamp(game.season)}</p> : null}
+            {game.players.map((pl) => {
+              const calling = PROF_BY_ID[pl.professionId]?.name ?? pl.professionId;
+              const past = BACKSTORIES.find((b) => b.id === pl.pastId)?.name ?? "No past";
+              const named = pl.traits.map((id) => TRAITS.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t);
+              const boons = named.filter((t) => t.kind === "boon").map((t) => t.name);
+              const banes = named.filter((t) => t.kind !== "boon").map((t) => t.name);
+              return (
+                <p key={pl.id} className="mt-2 text-base text-parchment">
+                  {pl.name} · {calling} · {past}
+                  <span className="mt-1 block">Boons: {boons.join(", ") || "none"}. Banes: {banes.join(", ") || "none"}.</span>
+                </p>
+              );
+            })}
+            <p className="mt-2 text-base text-parchment">Day {game.day}. Terror {game.terror}.</p>
+          </aside>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {res.defeat ? (
+              <button type="button" className="min-h-11 bg-copper px-4 font-display text-ink" onClick={startNew}>
+                Start a new game
+              </button>
+            ) : null}
+            <button type="button" className={`min-h-11 px-4 font-display ${res.defeat ? "border border-line text-parchment" : "bg-copper text-ink"}`} onClick={retire}>
+              Leave the table
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  return <Play game={game} go={go} retire={retire} saveAndReturn={saveAndReturn} version={VER} saveNote={saveError} onSaveTest={runSaveTest} />;
+}
+
+function slotLine(rec: SlotRec) {
+  const g = rec?.game;
+  if (!g) return "";
+  const name = g.players.map((p) => p.name).filter(Boolean).join(", ") || "Unnamed";
+  const act = g.act ?? (g.day <= 3 ? 1 : g.day <= 6 ? 2 : 3);
+  return `${name} · Day ${g.day} · Act ${act} · v${g.displayVersion} · ${whenPlayed(rec!.savedAt)}`;
+}
+
+function DiscardAsk({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
+  return (
+    <div className="mt-3 border border-copper p-3 text-left">
+      <p>Discard this investigator?</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={onNo}>No</button>
+        <button type="button" className="min-h-11 bg-copper px-3 font-display text-ink" onClick={onYes}>Yes</button>
+      </div>
+    </div>
+  );
+}
+
+function SlotBoard({
+  slots,
+  notes,
+  drafts,
+  warn,
+  viewing,
+  tossSlot,
+  onView,
+  onContinue,
+  onNew,
+  onAsk,
+  onCancel,
+  onOverwrite,
+  onDelete,
+  onResume,
+  onDiscardAsk,
+  onDiscardYes,
+  onDiscardNo,
+  onBack,
+}: {
+  slots: SlotRec[];
+  notes: (string | null)[];
+  drafts: (DraftHold | null)[];
+  warn: Warn;
+  viewing: number | null;
+  tossSlot: number | null;
+  onView: (n: number | null) => void;
+  onContinue: (n: number) => void;
+  onNew: (n: number) => void;
+  onAsk: (kind: "overwrite" | "delete", index: number) => void;
+  onCancel: () => void;
+  onOverwrite: (n: number) => void;
+  onDelete: (n: number) => void;
+  onResume: (n: number) => void;
+  onDiscardAsk: (n: number) => void;
+  onDiscardYes: (n: number) => void;
+  onDiscardNo: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <div className="mt-8 text-left">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-3xl text-parchment">Save slots</h2>
+        <button type="button" className="min-h-11 text-sm text-parchment-dim" onClick={onBack}>Back</button>
+      </div>
+      <div className="mt-4 grid gap-3">
+        {slots.map((rec, i) => {
+          const old = !!rec && !loadableVersion(rec.game.displayVersion);
+          const asking = warn && warn.index === i ? warn : null;
+          const draft = drafts[i];
+          const draftOnly = !rec && !!draft;
+          return (
+            <article key={i} className="border border-line p-3">
+              <p className="font-display text-lg text-parchment">{rec ? slotLine(rec) : draftOnly ? `Draft · ${investigatorName(draft)}` : `Slot ${i + 1} · empty`}</p>
+              {notes[i] ? <p data-unreadable="" className="mt-2 text-parchment">{notes[i]}</p> : null}
+              {viewing === i && rec ? (
+                <p className="mt-2 text-sm text-parchment-dim">
+                  Terror {rec.game.terror}. {rec.game.phase}. {old ? "This save is from an older version and cannot be continued." : "The lamp is where you left it."}
+                </p>
+              ) : null}
+              {asking?.kind === "overwrite" ? <p className="mt-2">Overwrite this investigation? The one in the slot will be gone.</p> : null}
+              {asking?.kind === "delete" ? <p className="mt-2">Delete this slot? It stays empty, and it will not appear in another slot.</p> : null}
+              {draftOnly && tossSlot === i ? <p className="mt-2">Discard this investigator?</p> : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {asking ? (
+                  <>
+                    <button type="button" className="min-h-11 border border-copper px-3 font-display text-parchment" onClick={onCancel}>Cancel</button>
+                    {asking.kind === "overwrite" ? <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment-dim" onClick={() => onOverwrite(i)}>Overwrite</button> : null}
+                    {asking.kind === "delete" ? <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment-dim" onClick={() => onDelete(i)}>Delete</button> : null}
+                  </>
+                ) : draftOnly && tossSlot === i ? (
+                  <>
+                    <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={onDiscardNo}>No</button>
+                    <button type="button" className="min-h-11 bg-copper px-3 font-display text-ink" onClick={() => onDiscardYes(i)}>Yes</button>
+                  </>
+                ) : rec ? (
+                  <>
+                    <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={() => onView(viewing === i ? null : i)}>View</button>
+                    {old || !playable(rec) ? null : <button type="button" className="min-h-11 bg-copper px-3 font-display text-ink" onClick={() => onContinue(i)}>Continue</button>}
+                    <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment-dim" onClick={() => onAsk("overwrite", i)}>Overwrite</button>
+                    <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment-dim" onClick={() => onAsk("delete", i)}>Delete</button>
+                  </>
+                ) : draftOnly ? (
+                  <>
+                    <button type="button" className="min-h-11 border border-copper px-3 font-display text-parchment" onClick={() => onResume(i)}>Resume</button>
+                    <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment-dim" onClick={() => onDiscardAsk(i)}>Discard</button>
+                  </>
+                ) : (
+                  <button type="button" className="min-h-11 bg-copper px-3 font-display text-ink" onClick={() => onNew(i)}>New</button>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DoomCol({
+  title,
+  items,
+  picked,
+  onPick,
+}: {
+  title: string;
+  items: { id: string; name: string; epithet: string }[];
+  picked: string;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div>
+      <p className="font-display text-sm tracking-[0.18em] text-copper">{title.toUpperCase()}</p>
+      <div className="mt-2 grid gap-2">
+        {items.map((d) => (
+          <button key={d.id} type="button" onClick={() => onPick(d.id)} className={`min-h-11 border px-3 py-2 text-left ${picked === d.id ? "border-copper bg-panel-2" : "border-line"}`}>
+            <span className="font-display text-parchment">{d.name}</span>
+            <span className="mt-0.5 block text-sm text-parchment-dim">{d.epithet}</span>
+          </button>
+        ))}
+        <button type="button" onClick={() => onPick("random")} className={`min-h-11 border px-3 py-2 text-left ${picked === "random" ? "border-copper bg-panel-2" : "border-line"}`}>
+          <span className="font-display text-parchment">Random</span>
+          <span className="mt-0.5 block text-sm text-parchment-dim">A scenario you have not just played, when another remains.</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LockMark() {
+  return (
+    <span title="No Boons for stats you start at 7+ or skills at 3+" className="ml-1 inline-flex align-middle text-copper" aria-label="No Boons for stats you start at 7+ or skills at 3+">
+      <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
+        <rect x="2.2" y="5.2" width="7.6" height="5.2" fill="none" stroke="currentColor" strokeWidth="1" />
+        <path d="M3.6 5.2V3.6a2.4 2.4 0 0 1 4.8 0V5.2" fill="none" stroke="currentColor" strokeWidth="1" />
+      </svg>
+    </span>
+  );
+}
+
+function MourningCard({ id }: { id: string }) {
+  const src = PORTRAIT[id];
+  if (!src) return null;
+  const name = PROF_BY_ID[id]?.name ?? "Investigator";
+  return (
+    <figure className="lh-cabinet lh-cabinet-lg mx-auto mt-4 w-full max-w-[14rem]">
+      <img src={src} alt={`${name}, mourning cabinet card`} />
+    </figure>
+  );
+}
+
+function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDiscard }: { game: Game; go: (fn: (g: Game) => Game) => void; stars: boolean; setStars: (v: boolean) => void; tossing: boolean; onAskCancel: () => void; onKeep: () => void; onDiscard: () => void }) {
+  const d = game.draft as Draft;
+  const prof = d.professionId ? PROF_BY_ID[d.professionId] : undefined;
+  const taken = new Set(game.players.map((p) => p.professionId));
+  const pool = PROFESSIONS.filter((p) => !taken.has(p.id));
+  const dealt =
+    game.playerCount >= 3
+      ? shuffle((game.seed + game.createIndex * 97) >>> 0, pool.map((p) => p.id)).arr.slice(0, 3)
+      : pool.map((p) => p.id);
+  const shown = (game.playerCount >= 3 ? dealt : pool.map((p) => p.id))
+    .map((id) => PROF_BY_ID[id])
+    .filter((p): p is NonNullable<typeof p> => !!p)
+    .filter((p) => !stars || p.star || p.id === d.professionId);
+
+  const boon = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind === "boon");
+  const shade = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind !== "boon");
+  const cabinet = isCabinet(d.professionId);
+  const temperOk = cabinet ? cabinetReady(d.professionId, d.traitIds) : d.traitIds.length === 2 && boon && shade;
+  const successor = game.flags.includes("heir");
+  const fallen = successor ? game.players[game.createIndex] : undefined;
+  const seated = !successor && game.players.length >= game.playerCount && Object.keys(game.sites).length === 0;
+  const ready = (!!d.professionId && !!d.backId && temperOk && d.name.trim().length > 0) || seated;
+
+  return (
+    <main className="min-h-screen px-3 py-6">
+      <div className="mx-auto max-w-3xl">
+        <p className="font-display text-xs tracking-[0.28em] text-copper">
+          {successor ? "A SUCCESSOR" : `INVESTIGATOR ${game.players.length + 1} OF ${game.playerCount}`}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {(["name", "calling", "past", "temper", "train", "confirm"] as const).map((step) => {
+            const locked = successor && !d.backId && (step === "temper" || step === "train" || step === "confirm");
+            return (
+              <button key={step} type="button" disabled={locked} className={`min-h-11 px-3 font-display text-sm capitalize disabled:opacity-35 ${d.step === step ? "bg-copper text-ink" : "border border-line text-parchment-dim"}`} onClick={() => go((g) => draftStep(g, step))}>
+                {step === "temper" ? "Traits" : step}
+              </button>
+            );
+          })}
+          {successor || Object.keys(game.sites ?? {}).length > 0 ? null : (
+            <button type="button" className="min-h-11 px-3 font-display text-sm text-parchment-dim" onClick={onAskCancel}>
+              Cancel
+            </button>
+          )}
+        </div>
+        {tossing ? <DiscardAsk onNo={onKeep} onYes={onDiscard} /> : null}
+
+        {d.step === "name" ? (
+          <section className="mt-6">
+            <h1 className="font-display text-3xl text-parchment">What is your name?</h1>
+            <input
+              value={d.name}
+              onChange={(e) => go((g) => draftName(g, e.target.value))}
+              placeholder="A name the street can repeat"
+              className="mt-4 w-full border border-line bg-ink px-3 py-3 text-parchment outline-none focus:border-copper"
+            />
+            <button type="button" className="mt-4 min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "calling"))}>
+              Choose a calling
+            </button>
+          </section>
+        ) : null}
+
+        {d.step === "calling" ? (
+          <section className="mt-6">
+            <div className="flex items-end justify-between gap-3">
+              <h1 className="font-display text-3xl text-parchment">The calling</h1>
+              <button type="button" className="min-h-11 text-sm text-copper" onClick={() => setStars(!stars)}>
+                {stars ? "Show every board" : "Beginners only"}
+              </button>
+            </div>
+            {game.playerCount >= 3 ? <p className="mt-2 text-sm text-parchment-dim">Three boards are dealt. Keep one.</p> : null}
+            <div className="mt-4 grid gap-3">
+              {shown.map((p) => {
+                const on = d.professionId === p.id;
+                return (
+                  <button key={p.id} type="button" disabled={!!d.professionId && d.professionId !== p.id} onClick={() => go((g) => draftProf(g, p.id))} className={`flex gap-3 border p-3 text-left disabled:opacity-40 ${on ? "border-copper bg-panel-2" : "border-line"}`}>
+                    {PORTRAIT[p.id] ? (
+                      <span className="lh-cabinet h-28 w-20 shrink-0 overflow-hidden">
+                        <img src={PORTRAIT[p.id]} alt="" className="h-full w-full object-cover" />
+                      </span>
+                    ) : null}
+                    <span className="min-w-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-display text-xl text-parchment">{p.name}</span>
+                      {p.star ? <span className="text-xs tracking-widest text-copper">BEGINNER</span> : null}
+                    </div>
+                    <p className="text-parchment-dim">{p.blurb}</p>
+                    <p className="mt-2 text-sm text-parchment-dim">
+                      Starts at {SITE_BY_ID[p.start]?.name} · income {shillings(p.income)} · purse {shillings(p.purse)} · start XP {professionXp(p)}
+                    </p>
+                    <p className="mt-1 text-sm">
+                      {(["STR", "CHA", "LOR", "PER", "INT", "WIL"] as const).map((k, i, arr) => (
+                        <span key={k}>
+                          {k} {p.stats[k]}
+                          {p.stats[k] >= 7 ? <LockMark /> : null}
+                          {i < arr.length - 1 ? "  ·  " : ""}
+                        </span>
+                      ))}
+                    </p>
+                    <p className="mt-1 text-sm text-parchment-dim">
+                      {Object.entries(p.skills).length
+                        ? Object.entries(p.skills).map(([k, n], i, arr) => (
+                            <span key={k}>
+                              {SKILL_NAME[k as keyof typeof SKILL_NAME]} {n}
+                              {(n ?? 0) >= 3 ? <LockMark /> : null}
+                              {i < arr.length - 1 ? " · " : ""}
+                            </span>
+                          ))
+                        : "No listed skill."}
+                    </p>
+                    {on ? (
+                      <div className="mt-3 space-y-1 border-t border-line pt-2 text-sm">
+                        {p.passives.map((x) => (
+                          <p key={x.id}>
+                            <span className="text-copper">{x.name}.</span> {x.text}
+                          </p>
+                        ))}
+                        <p>
+                          <span className="text-copper">{p.rite.name}.</span> {p.rite.text}
+                        </p>
+                        <p className="italic text-parchment-dim">A sealed letter waits under the board. You do not read it yet.</p>
+                      </div>
+                    ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {d.professionId ? (
+                <button type="button" className="min-h-11 border border-line px-4 font-display text-parchment" onClick={() => go((g) => draftProf(g, ""))}>
+                  Choose a different calling
+                </button>
+              ) : null}
+              <button type="button" disabled={!d.professionId} className="min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "past"))}>
+                The past
+              </button>
+            </div>
+            {cabinet && d.professionId ? <MourningCard id={d.professionId} /> : null}
+          </section>
+        ) : null}
+
+        {d.step === "past" ? (
+          <section className="mt-6">
+            <h1 className="font-display text-3xl text-parchment">Keep one past</h1>
+            {successor ? <p className="mt-2 text-parchment-dim">The one who fell is gone. This past belongs to the person who picks up the coat. Choose one. It changes the primaries.</p> : null}
+            <div className="mt-4 grid gap-3">
+              {d.backOptions.map((id) => {
+                const b = BACKSTORIES.find((x) => x.id === id);
+                if (!b) return null;
+                return (
+                  <button key={id} type="button" onClick={() => go((g) => draftBack(g, id))} className={`min-h-11 border p-3 text-left ${d.backId === id ? "border-copper bg-panel-2" : "border-line"}`}>
+                    <span className="font-display text-xl text-parchment">{b.name}</span>
+                    <span className="mt-1 block text-parchment-dim">{b.text}</span>
+                    <span className="mt-1 block text-sm text-parchment-dim"><WithEvidence text={pastEffect(b) || "No listed shift."} /></span>
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" disabled={!d.backId} className="mt-4 min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "temper"))}>
+              Traits
+            </button>
+            {cabinet && d.professionId ? <MourningCard id={d.professionId} /> : null}
+          </section>
+        ) : null}
+
+        {d.step === "temper" ? (
+          <section className="mt-6">
+            {cabinet ? (
+              <>
+                <h1 className="font-display text-3xl text-parchment">Keep a boon and a bane</h1>
+                <p className="mt-2 text-parchment-dim">Choose 1 Boon and 1 Bane from 5 Boons and 5 Banes. A second Boon is allowed only with a second Bane. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test.</p>
+                <p className="mt-2 text-copper">{cabinetNote(d.professionId, d.traitIds)}</p>
+              </>
+            ) : (
+              <>
+                <h1 className="font-display text-3xl text-parchment">Keep two traits</h1>
+                <p className="mt-2 text-parchment-dim">One must be a boon. One must be a bane or a quirk.</p>
+              </>
+            )}
+            <div className="mt-4 grid gap-3">
+              {d.traitOptions.map((id) => {
+                const t = TRAITS.find((x) => x.id === id);
+                if (!t) return null;
+                const on = d.traitIds.includes(id);
+                const band = cabinet ? bandWord(t.band) : "";
+                return (
+                  <button key={id} type="button" onClick={() => go((g) => draftTrait(g, id))} className={`min-h-11 border p-3 text-left ${on ? "border-copper bg-panel-2" : "border-line"}`}>
+                    <span className="font-display text-xl text-parchment">{t.name}</span>
+                    <span className="ml-2 text-xs uppercase tracking-widest text-copper">{band ? `${band} · ${t.kind}` : t.kind}</span>
+                    <span className="mt-1 block text-parchment-dim">{t.text}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {d.hint ? <p className="mt-3 text-sm text-copper">{d.hint}</p> : null}
+            {cabinet && d.professionId ? <MourningCard id={d.professionId} /> : null}
+            <button
+              type="button"
+              disabled={!temperOk}
+              className="mt-4 min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40"
+              onClick={() => go((g) => draftStep(g, "train"))}
+            >
+              {cabinet
+                ? temperOk
+                  ? "Spend start XP"
+                  : "Spend start XP (balance the bands)"
+                : d.traitIds.length < 2
+                  ? "Spend start XP (keep two traits)"
+                  : !boon
+                    ? "Spend start XP (one must be a boon)"
+                    : !shade
+                      ? "Spend start XP (one must be a bane or a quirk)"
+                      : "Spend start XP"}
+            </button>
+          </section>
+        ) : null}
+
+        {d.step === "train" ? (
+          <section className="mt-6">
+            <h1 className="font-display text-3xl text-parchment">Bank it, or spend it</h1>
+            <p className="mt-2 text-parchment-dim">
+              {d.xp - d.xpSpent} XP remains of {d.xp}. Skills only. This cannot be undone except by clearing the slate.
+            </p>
+            <div className="mt-4 grid gap-2">
+              {(Object.keys(SKILL_NAME) as SkillId[]).map((id) => {
+                const granted = BACKSTORIES.find((b) => b.id === d.backId)?.skill?.id;
+                const past = id === granted;
+                const base = prof?.skills[id] ?? 0;
+                const add = d.added[id] ?? 0;
+                const cost = base + add + 1;
+                return (
+                  <button key={id} type="button" disabled={past || !prof || d.xpSpent + cost > d.xp || base + add >= 10} className="min-h-11 border border-line px-3 text-left disabled:opacity-35" onClick={() => go((g) => draftAddSkill(g, id))}>
+                    {past ? `${SKILL_NAME[id]} — your past already grants this.` : `${SKILL_NAME[id]} ${base + add} → ${base + add + 1} · ${cost} XP`}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={() => go(draftClearTrain)}>
+                Clear training
+              </button>
+              <button type="button" className="min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "confirm"))}>
+                Review
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {d.step === "confirm" && prof ? (
+          <section className="parchment mt-6 p-4 text-ink">
+            <p className="font-display text-xs tracking-[0.22em]">{successor ? "THE COAT, TAKEN UP" : "BEFORE THE FIRST DAWN"}</p>
+            <h1 className="font-display text-3xl">{d.name}</h1>
+            <p className="italic">{prof.name}</p>
+            {cabinet && d.professionId ? <MourningCard id={d.professionId} /> : null}
+            <p className="mt-2">
+              {(() => {
+                const back = BACKSTORIES.find((b) => b.id === d.backId);
+                return back ? <WithEvidence text={`${back.name}. ${pastEffect(back)}.`} /> : "No past chosen.";
+              })()}
+            </p>
+            {d.traitIds.map((id) => {
+              const t = TRAITS.find((x) => x.id === id);
+              return (
+                <p key={id} className="text-sm">
+                  {t?.name}. {t?.text}
+                </p>
+              );
+            })}
+            <p className="mt-2 text-sm">
+              Starts at {SITE_BY_ID[prof.start]?.name}, {AREA_NAME[SITE_BY_ID[prof.start]?.area ?? ""]}. {d.xp - d.xpSpent} XP banked.
+            </p>
+            <p className="mt-2 text-sm">
+              {(Object.keys(STAT_NAME) as (keyof typeof STAT_NAME)[]).map((k) => {
+                const back = BACKSTORIES.find((b) => b.id === d.backId);
+                const n = prof.stats[k] + (back?.mods[k] ?? 0);
+                return `${k} ${n}`;
+              }).join(" · ")}
+            </p>
+            {successor && fallen ? (
+              <p className="mt-2 text-sm">
+                The purse comes with you ({shillings(fallen.shillings)}{fallen.banked ? `, and ${shillings(fallen.banked)} in the vault` : ""}). The deeds come with you ({fallen.vp}). The one who fell does not.
+              </p>
+            ) : (
+              <p className="mt-3 text-sm italic">No encounter fires until the day begins. The sealed letter stays sealed.</p>
+            )}
+            <button type="button" disabled={!ready} className="mt-4 min-h-11 bg-ink px-4 font-display text-parchment disabled:opacity-40" onClick={() => go(confirmInvestigator)}>
+              {successor ? "Take up the coat" : game.players.length + 1 < game.playerCount ? "Seat the next investigator" : "Begin the first dawn"}
+            </button>
+          </section>
+        ) : null}
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,604 @@
+import { useState } from "react";
+import { EVIDENCE_NOTE, WithEvidence } from "@/components/lh/EvidenceNote";
+
+type Swatch = "gold" | "gutter" | "cold" | "sick" | "out";
+
+type Row = { pin: number; label: string; detail?: string; swatch?: Swatch };
+
+type Section = { heading: string; text: string };
+
+export type ManualPage = {
+  id: number;
+  title: string;
+  note: string;
+  rules: string[];
+  sections?: Section[];
+  quick?: string[];
+  clauses?: string[];
+  rows?: Row[];
+  bubbles?: { pin: number; text: string }[];
+};
+
+const VEIL =
+  "The Veil Holds: both World Imperatives — a Heart in London and a Doom Abroad — reach their Reckoning and are resolved. Finish the Day. Skip the Night. That is still a win.";
+
+const CLAUSES = [
+  "Quick Study never discounts a skill a calling starts at 3 or higher, and it applies only to the Train action, not to Start XP at creation.",
+  "A score bonus never counts toward a skill-level requirement, so Knows Every Alley never unlocks Navigation 4.",
+  "An effect that ignores Weather, Peril, or a Night Table result never cancels a Trait, so Shell-Shock, Doss-House Thief, and Sleepwalker still fire.",
+  "Sleepwalker moves after the lodging check and keeps the lodging already taken.",
+  "An on-fail trigger, such as Knows a Liar or The Hunch, reads the final result after any reroll.",
+  "Suppress the Compulsion can't suspend your own Banes.",
+];
+
+function taught(page: Omit<ManualPage, "rules"> & { sections: Section[] }): ManualPage {
+  return { ...page, rules: page.sections.map((s) => s.text) };
+}
+
+export const MANUAL_PAGES: ManualPage[] = [
+  taught({
+    id: 1,
+    title: "How You Win",
+    note: "Miss Ada Quill has nine mornings. The archivist has not promised her a tenth.",
+    sections: [
+      {
+        heading: "London stands, or London falls",
+        text: "London stands, or London falls. That question is settled first. Only then does anyone ask how well you are remembered.",
+      },
+      {
+        heading: "Win and loss",
+        text: "You win if you last the Ninth Night, or if the Veil Holds, and Terror is still under 15. You lose the moment Terror reaches 15. Nobody wins.",
+      },
+      {
+        heading: "Victory Points",
+        text: "Victory Points do not keep the city standing. They decide how well you won. If London survives, your total sets a rank. If Terror reaches 15, the points appear only on the Epitaph, and the rank reads Lost with the city.",
+      },
+      {
+        heading: "The Ninth Night",
+        text: "The Ninth Night: nine Days, in three Acts of three. After Night 9, each unanswered World Imperative adds +3 Terror. If Terror stays under 15, London endures.",
+      },
+      {
+        heading: "The Veil Holds",
+        text: `${VEIL} Either kind of win adds *The veil holds*: +5 in a solo game, +3 when two or more investigators play. Hired companions don't change it.`,
+      },
+      {
+        heading: "One board",
+        text: "If you sit alone and London survives, read your Victory Points against this table, exactly. One shared board. One to four investigators. Full lookup tables live in Help.",
+      },
+    ],
+  }),
+  taught({
+    id: 2,
+    title: "Your First Day",
+    note: "Ada's coat has seven hours in the pocket. She means to spend them before the lamps are lit.",
+    quick: [
+      "A solo investigator has 7 Hours. At two or more seats, each has 6.",
+      "Strain is two tests in a row. The second is Strain −2.",
+      "The lamplighters pass along the cobbles — London is After Dark.",
+      "Safe lodging is a bed you can pay for. Exposed lodging lets the night tax Health or Sanity.",
+      "The first to pass takes the lamp and 1 shilling. One night adds at most +4 Terror.",
+    ],
+    sections: [
+      {
+        heading: "What woke",
+        text: "A new game may roll A Heart in London, A Doom Abroad, or both. Dawn 1 names what woke. The roll carries no penalty. The Calling list may open on Beginners only; choose Show every board for the fuller roster. Scotland Yard Inspector, East End Street Urchin, Grizzled Retired Army Officer, Thames Dock Strongman, Society Darling, Discreet Private Inquiry Agent, and Stoic Asylum Keeper choose 1 of 4 Pasts, then Boons and Banes as Page 3 describes.",
+      },
+      {
+        heading: "Morning",
+        text: "The Morning Chronicle opens the day: Terror, a rumour, and any live crisis and its Answer. Look at the Weather card. A solo investigator has 7 Hours a day; at two or more seats, each has 6. Ada, as Inspector, starts at The London Hospital.",
+      },
+      {
+        heading: "Through the day",
+        text: "Tap a district, then a site. Investigate (2 Hours) draws another Encounter, or tries a hidden door. Travel: you land only at the last site, and the street notices. Roll low against your Score (Page 5). At 2 Hours or fewer: The lamplighters pass along the cobbles — London is After Dark. That is the Lamplighter's Call. It does not stop play. Pass when you choose. The first to pass takes the lamp tomorrow and 1 shilling.",
+      },
+      {
+        heading: "Lodging and the night",
+        text: "Safe lodging is a bed you can pay for, or a roof the site already makes safe. Exposed lodging lets the night tax Health or Sanity. The Night Telegram names tonight's Omen, the Night Roll, and any Breach. One night adds at most +4 Terror. An Act is 3 Days. Strain is two tests using the same stat or skill in a row. The second is Strain −2.",
+      },
+    ],
+  }),
+  taught({
+    id: 3,
+    title: "Making Your Investigator",
+    note: "Creation is not yet the hunt. The first Dawn is.",
+    quick: [
+      "Choose 1 of 4 Pasts.",
+      "Keep 1 Boon and 1 Bane, or 2 and 2.",
+      "A Band II Boon needs a Band II Bane.",
+      "A lock sits on a 7+ Primary or a 3+ starting Skill, before the Past.",
+      "Traits add at most +1 to one test.",
+    ],
+    clauses: CLAUSES,
+    sections: [
+      {
+        heading: "Before the hunt",
+        text: "Character creation is not yet the game. A Calling is your profession and starting board: Strength, Charm, Lore, Perception, Intelligence, Willpower, Skills, Health and Sanity, purse, income, starting site, kit, passives and rite. Sanity at 0 is the same end as Health at 0: a final stand, one act that will succeed, then the lamp passes.",
+      },
+      {
+        heading: "A Past",
+        text: `Each Core calling offers 4 Pasts. Choose one. A Past slightly reshapes your statistics and gives a starting gift in plain words, for example Starts with: 1 Forensic Evidence. ${EVIDENCE_NOTE}`,
+      },
+      {
+        heading: "Boons and Banes",
+        text: "Each Core calling then offers 5 Boons and 5 Banes, labeled Band I or Band II. Keep 1 Boon and 1 Bane. A second Boon is allowed only with a second Bane, up to 2 and 2. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test. Charm bonuses do not stack. Only the highest flat Charm bonus counts. Mastery unlocks at Skill 6. Other callings still keep one Boon and one Bane or Quirk.",
+      },
+      {
+        heading: "The lock",
+        text: "A lock sits on any Boon that would raise a 7+ Primary or a 3+ starting Skill on the printed Calling, before the Past.",
+      },
+      {
+        heading: "Names on the sheet",
+        text: "Trait and Past names print up front and in Show the roll.",
+      },
+    ],
+    rows: [
+      { pin: 1, label: "Health", detail: "7 / 7" },
+      { pin: 2, label: "Sanity", detail: "7 / 7" },
+      { pin: 3, label: "Terror", detail: "3" },
+      { pin: 4, label: "Hours", detail: "7 / 7" },
+      { pin: 5, label: "Strain", detail: "−2" },
+    ],
+    bubbles: [
+      { pin: 1, text: "Health is harm you can still take. At 0, Ada faces the final stand." },
+      { pin: 2, text: "Sanity at 0 matches Health at 0. The mind has left, and the stand is the same." },
+      { pin: 3, text: "Terror on your sheet is the city's doom clock, not a wound of your own." },
+      { pin: 4, text: "Hours are the day. Seven if Ada sits alone. Six if someone shares the table." },
+      { pin: 5, text: "Strain is two tests using the same stat or skill in a row. The second costs −2." },
+    ],
+  }),
+  {
+    id: 4,
+    title: "The London Map, Mood Lamps & Rituals",
+    note: "She taps the map. The lamp on the corner is already guttering.",
+    rules: [
+      "Boons and Banes come in two sizes (you chose these at creation). Band I is small. Band II is strong. If you take a Band II Boon, you must also take a Band II Bane.",
+      "Tap a district, then a site. The Crowded mark shows on the map tiles and on the card, and a moon beside it means the crowd leaves after dark. The card names the mood, its effect, and the street.",
+      "The investigator's card names the weather, the days it has left, and its one rule. The map wears that weather as a light.",
+      "Each game draws one Season: a London event for this run that changes how the map starts and adds one rule. Its name is on the This Run stamp, and its month is on the Morning Chronicle.",
+      "Travel spends Hours, and sometimes a fare. You stop only where you end up. You can't act at sites you pass through. Walking to a neighbouring district costs 2 Hours. Moving to another site in the same district costs 1 Hour. A River crossing costs 1 Hour and 1 shilling. A hansom cab makes a Walk 1 Hour and 1 shilling, and ignores the extra Hour that rain, fog, or a Delicate Constitution would add. The travel button names the Hours before you go. Each site's card names one Site Action, the work you can do there.",
+      "Ward costs 1 Reagent. Cleanse costs 2. Great Cleansing costs 3, plus 1 Arcane. A Reagent is bought at Market. Arcane is the rarer stock.",
+    ],
+    rows: [
+      { pin: 1, label: "British Museum", detail: "Calm", swatch: "gold" },
+      { pin: 2, label: "London Stone", detail: "Tense", swatch: "gutter" },
+      { pin: 3, label: "Music Hall", detail: "Blighted", swatch: "cold" },
+      { pin: 4, label: "Limehouse", detail: "Infested", swatch: "sick" },
+      { pin: 5, label: "Bank", detail: "Corrupted", swatch: "out" },
+    ],
+    bubbles: [
+      { pin: 1, text: "Warm gold. Calm has no extra peril. Sanctified cancels 1 Omen or Breach Terror." },
+      { pin: 2, text: "Guttering amber. Tense. Hostile encounters here are one harder." },
+      { pin: 3, text: "Grey-blue. Blighted. Tests are one harder." },
+      { pin: 4, text: "Sick red. Infested. Tests are one harder, and a manifestation keeps the place." },
+      { pin: 5, text: "Out. Corrupted costs 1 Sanity at night. Travel and the Site Action sit on the card below." },
+    ],
+  },
+  {
+    id: 5,
+    title: "Reading a Roll & Odds",
+    note: "Ada's first test is Forensics. The card tells her the odds before the die is cast.",
+    rules: [
+      "Clean success 8 in 12, costly 2 in 12, fail 2 in 12",
+      "(These are the odds for Ada's Score 9 test below.)",
+      "Clean success is a Full Success. Costly is a Complicated result: you get what you came for, but it costs you.",
+      "Score is your Primary, plus the Skill if one applies, plus anything listed under *For you*. A Primary is a stat. A Skill is training. Target is the die, plus Peril when something stands *Against you*.",
+      "INT stands for Intelligence.",
+      "INT 7 + Forensics +1 + Police Surgeon's Friend +1 = Score 9 vs Target 3 (die 3): Full Success",
+      "You want the die low: if your Score beats the Target, that is a Full Success. If the Score equals the Target, or the Target is only 1 higher than the Score, that is Complicated. If the Target is 2 or more higher than the Score, that is a Fail.",
+      "On a harder test, say Score 7 After Dark:",
+      "Score 7 vs Target 5 (die 4 + Peril 1): Full Success",
+      "You are Isolated when you are alone (no companion, no other investigator here) at a site that isn't marked **Crowded**, or at any site that is Abandoned, Infested, or Corrupted. A crowd won't save you there. Isolated After Dark (2 Hours or fewer left): +1 Peril on every roll. In Clear & Cold: that +1 Peril lasts all day. Not alone? Then nothing is against you for Isolation, and Show the roll may correctly say *Nothing is against you*.",
+      "A Crowded mark with a moon empties After Dark. Once a day, a Full Success on a Site Action or Search while Isolated After Dark earns +1 Evidence of that site's kind.",
+      "Stealth 4 or higher may Slip away from one encounter a day, never from a Manifestation.",
+    ],
+    rows: [
+      { pin: 1, label: "Clean success 8 in 12, costly 2 in 12, fail 2 in 12" },
+      { pin: 2, label: "INT stands for Intelligence" },
+      { pin: 3, label: "Score 9 vs Target 3 · Full Success" },
+      { pin: 4, label: "Score 7 vs Target 5 · Full Success" },
+      { pin: 5, label: "Slip away" },
+    ],
+    bubbles: [
+      { pin: 1, text: "These are the odds for Ada's Score 9 test. Costly means Complicated." },
+      { pin: 2, text: "Score is the Primary, plus the Skill, plus anything listed under For you. Target is the die, plus Peril." },
+      { pin: 3, text: "INT 7 + Forensics +1 + Police Surgeon's Friend +1 = Score 9 vs Target 3 (die 3): Full Success." },
+      { pin: 4, text: "On a harder test, Score 7 vs Target 5 (die 4 + Peril 1): Full Success." },
+      { pin: 5, text: "Stealth 4 or higher may Slip away from one encounter a day, never from a Manifestation." },
+    ],
+  },
+  {
+    id: 6,
+    title: "Nightfall, Lodging & The Night Telegram",
+    note: "She pays for a bed. The telegram still knows the name of the street.",
+    rules: [
+      "Pass the day when the hours are spent, or sooner if you choose. The button names its odds.",
+      "Safe lodging is a bed you can pay for. Exposed lodging lets the night tax Health or Sanity.",
+      "An Omen is the night naming one site to worsen. A ward already there stops it. A Breach is a corrupted place struck again, and it spreads to a neighboring site.",
+      "When a foe worsens a site, the Night Telegram names the foe and the site under Antagonists and under Site Changes.",
+    ],
+    rows: [
+      { pin: 1, label: "Pass the day" },
+      { pin: 2, label: "Safe lodging" },
+      { pin: 3, label: "Exposed" },
+      { pin: 4, label: "Tonight's Omen · warded" },
+      { pin: 5, label: "+4 Terror cap" },
+      { pin: 6, label: "Read & Rise" },
+    ],
+    bubbles: [
+      { pin: 1, text: "Pass the day ends the hours. One telegram follows, not a stack of cards." },
+      { pin: 2, text: "Safe lodging is a paid bed or a sanctified roof. The night's tax does not land." },
+      { pin: 3, text: "Exposed means no bed. The night takes a tax in Health or Sanity." },
+      { pin: 4, text: "Tonight's Omen names a site. A ward already there stops it." },
+      { pin: 5, text: "One night adds at most +4 Terror. The telegram says how many were blocked." },
+      { pin: 6, text: "A Breach waits until you choose its spread. Read & Rise then opens the morning." },
+    ],
+  },
+  {
+    id: 7,
+    title: "The Morning Chronicle & Rising Dread",
+    note: "By morning the paper has Ada's crisis, and the city's.",
+    rules: [
+      "The Morning Chronicle opens the day: Terror as it stands, a rumour, then any live crisis and its Answer.",
+      "Underdog's Grace, on Days 4 and 7, pays the investigator with the lowest tally +2 shillings and +1 XP.",
+      "The Terror gauge notches at 8 and at 12. At Terror 8, tests gain +1 Peril. At Terror 12, they gain +2 Peril.",
+      "As Terror climbs past 4 and 8, the table darkens, the gaslamps gutter, and the city's tone turns stark.",
+    ],
+    rows: [
+      { pin: 1, label: "A rumour on the Embankment" },
+      { pin: 2, label: "Riot at the Brink · Answer" },
+      { pin: 3, label: "Underdog's Grace · Day 4" },
+      { pin: 4, label: "Notch 8 · +1 Peril" },
+      { pin: 5, label: "Notch 12 · +2 Peril" },
+    ],
+    bubbles: [
+      { pin: 1, text: "The rumour is the city's weather. It is not yet a task." },
+      { pin: 2, text: "A live crisis names where it can be answered, and how many nights it has left." },
+      { pin: 3, text: "Underdog's Grace finds whoever has the lowest tally and pays +2 shillings and +1 XP." },
+      { pin: 4, text: "At Terror 8 the notch adds +1 Peril." },
+      { pin: 5, text: "At Terror 12 the notch adds +2 Peril. The gauge draws both marks in copper." },
+    ],
+  },
+  {
+    id: 8,
+    title: "Winning, Scoring & Playing Smart",
+    note: "If the ninth morning comes and Terror is still under 15, Ada's name is in the ledger.",
+    rules: [
+      "Last the nine nights with Terror below 15 and London endures. Terror at 15 loses the city.",
+      VEIL,
+      "Either kind of win adds *The veil holds*: +5 in a solo game, +3 when two or more investigators play. Hired companions don't change it.",
+      "The win screen counts Survivor, The veil holds, Shillings, and Deeds. The ledger below says what each one counts.",
+      EVIDENCE_NOTE,
+      "On A Strange Phenomenon, the Arcane is spent only on a Full or Complicated result. A Fail keeps the Arcane and your Casebook set.",
+      "Need Arcane? At the British Museum, choose Read under the lamps in the Reading Room. No roll: +1 Arcane for 1 Sanity.",
+      "Answer a crisis before its nights run out. Ward the roof you mean to sleep under. Do not test the same stat or skill twice in a row.",
+      "The long lookup tables live in Help, at the table. The lamp is lit. The day can begin.",
+    ],
+  },
+];
+
+const LOOP = [
+  ["Dawn", "Chronicle"],
+  ["Day", "Spend Hours"],
+  ["Dusk", "Lamps Dim"],
+  ["Night", "Telegram"],
+];
+
+function SwatchDot({ kind }: { kind: Swatch }) {
+  const bg =
+    kind === "gold" ? "var(--color-lamp-gold)" : kind === "gutter" ? "var(--color-amber)" : kind === "cold" ? "var(--color-lamp-cold)" : kind === "sick" ? "var(--color-lamp-sick)" : "transparent";
+  return (
+    <i
+      data-swatch={kind}
+      className="lh-manual-lamp"
+      style={{
+        background: bg,
+        boxShadow: kind === "out" ? "inset 0 0 0 3px #16130f" : `0 0 6px 1px ${bg}`,
+      }}
+    />
+  );
+}
+
+function ManualText({ text }: { text: string }) {
+  const bits = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return (
+    <>
+      {bits.map((bit, i) =>
+        bit.startsWith("**") && bit.endsWith("**") ? (
+          <strong key={i}>{bit.slice(2, -2)}</strong>
+        ) : bit.startsWith("*") && bit.endsWith("*") ? (
+          <em key={i}>{bit.slice(1, -1)}</em>
+        ) : (
+          <WithEvidence key={i} text={bit} />
+        ),
+      )}
+    </>
+  );
+}
+
+function Pin({ n }: { n: number }) {
+  return (
+    <span className="lh-pin" data-pin={n}>
+      {n}
+    </span>
+  );
+}
+
+function Frame({ page }: { page: ManualPage }) {
+  const rows = page.rows ?? [];
+  if (page.id === 3) {
+    const top = rows.slice(0, 3);
+    const rest = rows.slice(3);
+    return (
+      <div data-diagram="" data-frame="hud" className="lh-mini lh-mini-hud">
+        <p className="lh-mini-kicker">Investigator</p>
+        <div className="lh-mini-stats">
+          {top.map((row) => (
+            <div key={row.pin} className="lh-stat">
+              <Pin n={row.pin} />
+              <span>{row.label}</span>
+              <b>{row.detail}</b>
+            </div>
+          ))}
+        </div>
+        <div className="lh-mini-pair">
+          {rest.map((row) => (
+            <div key={row.pin} className="lh-mini-line">
+              <Pin n={row.pin} />
+              <span>
+                {row.label} {row.detail}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (page.id === 4) {
+    return (
+      <div data-diagram="" data-frame="map" className="lh-mini lh-mini-map">
+        <p className="lh-mini-kicker">LONDON</p>
+        <div className="lh-mini-sites">
+          {rows.map((row) => (
+            <div key={row.pin} className="lh-mini-site">
+              <Pin n={row.pin} />
+              {row.swatch ? <SwatchDot kind={row.swatch} /> : null}
+              <span className="min-w-0">
+                {row.label}
+                <span className="block text-xs opacity-80">{row.detail}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (page.id === 5) {
+    return (
+      <div data-diagram="" data-frame="roll" className="lh-mini lh-mini-card">
+        <p className="lh-mini-kicker">Encounter</p>
+        {rows.map((row) => (
+          <div key={row.pin} className="lh-mini-line mt-1">
+            <Pin n={row.pin} />
+            <span>{row.label}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (page.id === 6) {
+    return (
+      <div data-diagram="" data-frame="telegram" className="lh-mini lh-mini-slip">
+        <p className="lh-mini-kicker">Night Telegram</p>
+        {rows.map((row) => (
+          <div key={row.pin} className="lh-mini-line mt-1">
+            <Pin n={row.pin} />
+            <span>{row.label}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (page.id === 7) {
+    const lines = rows.filter((r) => r.pin <= 3);
+    return (
+      <div data-diagram="" data-frame="chronicle" className="lh-mini lh-mini-paper">
+        <p className="lh-mini-kicker">The Morning Chronicle</p>
+        {lines.map((row) => (
+          <div key={row.pin} className="lh-mini-line mt-1">
+            <Pin n={row.pin} />
+            <span>{row.label}</span>
+          </div>
+        ))}
+        <div className="lh-mini-gauge" aria-hidden="true">
+          {Array.from({ length: 15 }, (_, i) => {
+            const n = i + 1;
+            const notch = n === 8 || n === 12;
+            return <i key={n} className={`${n <= 7 ? "is-on" : ""} ${notch ? "is-notch" : ""}`} data-mini-notch={notch ? n : undefined} />;
+          })}
+        </div>
+        <div className="lh-mini-pair">
+          {rows
+            .filter((r) => r.pin >= 4)
+            .map((row) => (
+              <div key={row.pin} className="lh-mini-line">
+                <Pin n={row.pin} />
+                <span>{row.label}</span>
+              </div>
+            ))}
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
+
+function RankTable() {
+  return (
+    <aside data-quick="" data-rank-table="" className="lh-quick">
+      <p>Victory Points set your rank if London survives.</p>
+      <p>
+        fewer than 40 — <em>Survived, but the fog remembers you</em>
+      </p>
+      <p>
+        40–59 — <strong>Steadfast</strong>
+      </p>
+      <p>
+        60–79 — <strong>Lantern-Bearer</strong>
+      </p>
+      <p>
+        80 or more — <strong>Legend of the Veil</strong>
+      </p>
+    </aside>
+  );
+}
+
+function PageBody({ page }: { page: ManualPage }) {
+  return (
+    <>
+      {page.clauses?.length ? (
+        <ol data-clauses="" className="lh-clauses">
+          {page.clauses.map((clause) => (
+            <li key={clause}>{clause}</li>
+          ))}
+        </ol>
+      ) : null}
+      <Frame page={page} />
+      {page.bubbles?.length ? (
+        <ol data-bubbles="" className="lh-bubbles">
+          {page.bubbles.map((b) => (
+            <li key={b.pin} data-bubble={b.pin}>
+              <span className="lh-pin" aria-hidden="true">
+                {b.pin}
+              </span>
+              <span>{b.text}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {page.id === 8 ? (
+        <aside data-vp-ledger="" className="lh-ledger">
+          <p className="font-display text-sm tracking-wide">VP Ledger</p>
+          <p>
+            <b>Survivor.</b> Health and Sanity still high when the city is counted.
+          </p>
+          <p>
+            <em>The veil holds:</em> +5 solo, +3 with two or more
+          </p>
+          <p>
+            <b>Shillings.</b> Coins left in the purse, counted by the handful.
+          </p>
+          <p>
+            <b>Deeds.</b> Crises answered, cleansings, and commissions already scored.
+          </p>
+        </aside>
+      ) : null}
+    </>
+  );
+}
+
+export function Instructions({ version, onClose, closeHint = "Back to Title" }: { version: string; onClose: () => void; closeHint?: string }) {
+  const [pageNo, setPageNo] = useState(1);
+  const [indexOpen, setIndexOpen] = useState(false);
+  const page = MANUAL_PAGES[pageNo - 1] ?? MANUAL_PAGES[0]!;
+  const last = MANUAL_PAGES.length;
+
+  return (
+    <main data-instructions="" className="lh-manual lh-damask">
+      <div className="lh-manual-book">
+        <header className="lh-manual-bar">
+          <p data-page-label="">
+            Page {page.id} of {last}
+          </p>
+          <div className="lh-manual-tools">
+            <button type="button" data-page-list="" className="lh-manual-btn" aria-expanded={indexOpen} onClick={() => setIndexOpen((open) => !open)}>
+              {indexOpen ? "Hide pages" : "Pages"}
+            </button>
+            <button type="button" data-manual-close="" className="lh-manual-btn" onClick={onClose}>
+              Close
+              <span className="lh-manual-back">{closeHint}</span>
+            </button>
+          </div>
+        </header>
+        {indexOpen ? (
+          <nav data-page-index="" className="lh-manual-index" aria-label="Pages">
+            <ol>
+              {MANUAL_PAGES.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    data-page-jump={item.id}
+                    className="lh-manual-btn"
+                    aria-current={item.id === page.id ? "page" : undefined}
+                    onClick={() => {
+                      setPageNo(item.id);
+                      setIndexOpen(false);
+                    }}
+                  >
+                    {item.id}. {item.title}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        ) : null}
+        <article data-page={page.id} className="lh-manual-page">
+          <h2 className="lh-manual-title">{page.title}</h2>
+          <hr className="lh-brass" />
+          <p data-archivist="" className="lh-manual-note">
+            {page.note}
+          </p>
+          {page.id === 1 ? <RankTable /> : null}
+          {page.quick?.length ? (
+            <aside data-quick="" className="lh-quick">
+              {page.quick.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </aside>
+          ) : null}
+          {page.id === 2 ? (
+            <ol data-day-loop="" className="lh-loop">
+              {LOOP.map(([when, what]) => (
+                <li key={when}>
+                  {when}
+                  <span>{what}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {page.sections?.length ? (
+            <div className="lh-manual-sections">
+              {page.sections.map((section) => (
+                <section key={section.heading}>
+                  <h3>{section.heading}</h3>
+                  <p>
+                    <ManualText text={section.text} />
+                  </p>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <ul className="lh-manual-rules">
+              {page.rules.map((rule) => (
+                <li key={rule}>
+                  <ManualText text={rule} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <PageBody page={page} />
+        </article>
+        <footer className="lh-manual-bar lh-manual-foot">
+          <div className="flex gap-2">
+            <button type="button" data-prev="" className="lh-manual-btn flex-1" disabled={page.id === 1} onClick={() => setPageNo((n) => Math.max(1, n - 1))}>
+              Previous Page
+            </button>
+            <button type="button" data-next="" className="lh-manual-btn is-next flex-1" disabled={page.id === last} onClick={() => setPageNo((n) => Math.min(last, n + 1))}>
+              Next Page
+            </button>
+          </div>
+          <p data-edition="">Edition v{version}</p>
+        </footer>
+      </div>
+    </main>
+  );
+}
