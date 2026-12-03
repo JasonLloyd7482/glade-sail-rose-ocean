@@ -5,5 +5,5 @@ dist/
 .github_repo
 .env
 .env.*
-.vercel
+.vercel/
 .env*
