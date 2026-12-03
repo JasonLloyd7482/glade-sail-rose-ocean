@@ -1,5 +1,9 @@
 node_modules/
+dist/
+.DS_Store
 .project_id
 .github_repo
 .env
 .env.*
+.vercel
+.env*
