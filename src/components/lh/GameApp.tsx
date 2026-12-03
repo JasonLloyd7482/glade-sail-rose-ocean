@@ -35,7 +35,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.324";
+const VER = "1.325";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -287,7 +287,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "323";
+    return v === VER || v === "1." + "324" || v === "1." + "323";
   } catch {
     return false;
   }
@@ -350,6 +350,43 @@ function heldForThisSeat() {
   if (!held || held.seat !== seat) return null;
   return held;
 }
+function liveKey() {
+  const id = seatNow();
+  return id ? `londonhorror.live.v1.${id}` : "londonhorror.live.v1";
+}
+function readLive(): Held | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(liveKey());
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<Held>;
+    if (!parsed?.game || typeof parsed.game !== "object") return null;
+    const view = parsed.view;
+    if (view !== "title" && view !== "slots" && view !== "setup" && view !== "table") return null;
+    const count = parsed.count;
+    if (count !== 1 && count !== 2 && count !== 3 && count !== 4) return null;
+    const slotIndex = parsed.slotIndex === 0 || parsed.slotIndex === 1 || parsed.slotIndex === 2 ? parsed.slotIndex : null;
+    return {
+      seat: seatNow(),
+      view,
+      game: parsed.game,
+      slotIndex,
+      count,
+      heart: typeof parsed.heart === "string" ? parsed.heart : "H1",
+      global: typeof parsed.global === "string" ? parsed.global : "G1",
+      stars: !!parsed.stars,
+    };
+  } catch {
+    return null;
+  }
+}
+function writeLive(snap: Omit<Held, "seat">) {
+  try {
+    sessionStorage.setItem(liveKey(), JSON.stringify(snap));
+  } catch {
+    /* this tab still shows the board; the next action tries again */
+  }
+}
 
 export function GameApp() {
   const remembered = heldForThisSeat();
@@ -371,11 +408,35 @@ export function GameApp() {
   const [tossCreate, setTossCreate] = useState(false);
   const [eraseAsk, setEraseAsk] = useState<number | null>(null);
   const [manual, setManual] = useState(false);
+  const [liveBoot, setLiveBoot] = useState(false);
+  const restoredGame = useRef<string | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
-  if (typeof window !== "undefined") {
+  if (typeof window !== "undefined" && liveBoot) {
     held = { seat: seatNow(), view, game, slotIndex, count, heart, global, stars };
   }
+
+  useLayoutEffect(() => {
+    const memory = heldForThisSeat();
+    const live = memory ?? readLive();
+    if (!memory && live) {
+      if (live.view === "table") restoredGame.current = JSON.stringify(live.game);
+      setGame(live.game);
+      setView(live.view);
+      setSlotIndex(live.slotIndex);
+      setCount(live.count);
+      setHeart(live.heart);
+      setGlobal(live.global);
+      setStars(live.stars);
+      held = live;
+    }
+    setLiveBoot(true);
+  }, []);
+
+  useEffect(() => {
+    if (!liveBoot) return;
+    writeLive({ view, game, slotIndex, count, heart, global, stars });
+  }, [liveBoot, view, game, slotIndex, count, heart, global, stars]);
 
   useLayoutEffect(() => {
     if (view !== "title" && view !== "slots") return;
@@ -421,6 +482,10 @@ export function GameApp() {
 
   useEffect(() => {
     if (view !== "table") return;
+    if (restoredGame.current) {
+      if (JSON.stringify(game) === restoredGame.current) return;
+      restoredGame.current = null;
+    }
     try {
       const id = seatAttr();
       if (id && !claimSeat(id)) {

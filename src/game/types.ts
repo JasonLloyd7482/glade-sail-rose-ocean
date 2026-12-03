@@ -423,6 +423,8 @@ export interface Player {
     soak: boolean;
     dose: boolean;
     healTax: boolean;
+    /** Read under the lamps and Walk the gallery share one use per Day. */
+    sureArcane?: boolean;
   };
   visited: string[];
   portRegions: string[];

@@ -37,6 +37,7 @@ import {
   itemPrice,
   keepCommission,
   listedStakes,
+  loanPending,
   nightTelegram,
   performRitual,
   plans,
@@ -627,9 +628,9 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             </div>
             {season ? (
               <div className="mt-2 break-words border border-copper/40 p-2" data-season-card="">
-                <p data-season-name="">{season.name}</p>
+                <p data-season-name="" className="font-display text-base font-bold text-parchment">{season.name}</p>
                 <p data-season-state="" data-season-state-rule="" className="break-words">{season.stateRule}</p>
-                <p data-season-month="">{season.month}</p>
+                <p data-season-month="" className="text-sm text-parchment-dim">{season.month}</p>
                 <p data-season-rule="">{season.rule}</p>
               </div>
             ) : null}
@@ -646,6 +647,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                   {row.label.startsWith("Infamy costs") || /^Unpaid loan −/.test(row.label) ? row.label : `${row.label} ${row.vp > 0 ? `+${row.vp}` : row.vp}`}
                 </p>
               ))}
+              {loanPending(p) ? <p data-loan-pending="" className="text-sm text-parchment-dim">{loanPending(p)}</p> : null}
             </div>
             <p className="mt-1 text-parchment-dim">
               {shillings(p.shillings)}
@@ -1506,7 +1508,7 @@ function Modals({
               </p>
               {pr.id === "P8" && p.evidence.A === 0 ? (
                 <p className="mt-1 text-sm break-words" data-arcane-hint="">
-                  Need Arcane? At the British Museum, choose Read under the lamps in the Reading Room. No roll: +1 Arcane for 1 Sanity.
+                  Need Arcane? At the British Museum, choose Read under the lamps in the Reading Room. 2 Hours, no roll: +1 Arcane for 1 Sanity.
                 </p>
               ) : null}
             </div>

@@ -17,6 +17,15 @@ const WEATHERS = [
 ] as const;
 
 let pageSeat: string | null = null;
+let loadedClock = "";
+
+function pageLoadedAt() {
+  if (loadedClock) return loadedClock;
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  loadedClock = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return loadedClock;
+}
 
 /** The ?seat= value from the first read. Later URL changes do not move saves. */
 export function pageSeatId() {
@@ -91,6 +100,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
 
   return (
     <div className="lh-seat-debug flex w-[min(20rem,calc(100vw-1.5rem))] flex-col items-end gap-2">
+      <p data-page-loaded="" className="text-sm text-parchment-dim">Page loaded at {pageLoadedAt()}</p>
       <button type="button" className="min-h-11 border border-copper bg-ink px-3 font-display text-sm text-parchment" onClick={() => setOpen((v) => !v)}>
         {open ? "Close" : "Debug"}
       </button>

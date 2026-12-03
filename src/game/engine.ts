@@ -277,7 +277,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.324",
+    displayVersion: "1.325",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -493,7 +493,14 @@ export function draftAddSkill(g0: Game, id: SkillId): Game {
 }
 
 function emptyUsed(): Player["used"] {
-  return { site: false, siteIds: [], decline: false, reroll: false, substitute: false, primary: false, confidence: false, rite: false, occultClue: false, soak: false, dose: false, healTax: false };
+  return { site: false, siteIds: [], decline: false, reroll: false, substitute: false, primary: false, confidence: false, rite: false, occultClue: false, soak: false, dose: false, healTax: false, sureArcane: false };
+}
+function isSureArcane(siteId: string, approachId: string) {
+  return approachId === "A" && (siteId === "L-TC2" || siteId === "L-TC4");
+}
+const SURE_ARCANE = "You've already found your sure Arcane today.";
+function loanBlock(g: Game) {
+  return g.season === "banks" ? "One loan at a time. Repay the 12s first." : "One loan at a time. Repay the 8s first.";
 }
 function siteUsedToday(p: Player): boolean {
   const ids = p.used.siteIds ?? (p.used.site ? [p.site] : []);
@@ -616,6 +623,22 @@ export function confirmInvestigator(g0: Game): Game {
 
 const CORDON_DAWN = "The Fever Cordon. By order of the Board of Health, the river police have closed Docks & Limehouse until the fever passes. No one is to cross the cordon on foot without good cause.";
 const BANKS_DAWN = "A Run on the Banks. Since Mr Sadleir was found dead on Hampstead Heath, the queues outside the City banks have not shortened. Every clerk is asked the same question: is my money still there?";
+const SPRING_LINE = "Spring, 1856. The fog is already practicing.";
+const CORDON_LINE = "April, 1856. The Fever Cordon is in force. The river police have closed Docks & Limehouse until the fever passes.";
+const BANKS_LINE = "March, 1856. A Run on the Banks. Since Mr Sadleir was found dead on Hampstead Heath, the queues outside the City banks have not shortened.";
+const OPENING_LINES = [SPRING_LINE, CORDON_LINE, BANKS_LINE];
+
+function openingLine(g: Game) {
+  if (g.season === "cordon") return CORDON_LINE;
+  if (g.season === "banks") return BANKS_LINE;
+  return SPRING_LINE;
+}
+function syncOpeningLine(g: Game) {
+  const next = openingLine(g);
+  for (const entry of g.log) {
+    if (entry.day === 1 && OPENING_LINES.includes(entry.text)) entry.text = next;
+  }
+}
 
 export function seasonCard(season: Game["season"]) {
   if (season === "cordon") {
@@ -694,6 +717,7 @@ function assignSeason(g: Game, season?: "cordon" | "banks") {
     g.season = "banks";
     applyBanks(g);
   } else delete g.season;
+  syncOpeningLine(g);
 }
 
 function drawSeason(g: Game) {
@@ -788,7 +812,7 @@ function boot(g: Game): Game {
   g.modal = { kind: "opening", options: [opening[0] ?? "C4", opening[1] ?? "C8"] };
   g.screen = "play";
   g.phase = "dawn";
-  log(g, "Spring, 1856. The fog is already practicing.");
+  log(g, SPRING_LINE);
   for (const pl of g.players) knownToPeelers(g, pl);
   drawSeason(g);
   return g;
@@ -2744,6 +2768,7 @@ function acceptNow(g0: Game): Game {
   pay(g, p, cost);
   const produced = applyOutcome(g, p, approach, outcome, modal.ctx, modal.cardId);
   notes.push(...produced.notes);
+  if (modal.ctx.type === "site" && isSureArcane(p.site, approach.id)) p.used.sureArcane = true;
   if (modal.ctx.type === "ritual" && modal.ctx.ritual === "cleanse" && outcome !== "failure" && !g.flags.includes(`cleansed:${p.site}:${g.day}`)) {
     g.flags.push(`cleansed:${p.site}:${g.day}`);
   }
@@ -5632,7 +5657,12 @@ function beginSite(g: Game): Game {
       return { ...a, label: a.label.replace(/\s*\(\d+s\)/g, ""), cost: undefined };
     });
   }
-  const immediate = approaches.length === 1 && !approaches[0]?.test;
+  approaches = approaches.map((a) => {
+    if (p.loan > 0 && a.full.some((e) => e.op === "loan")) return { ...a, blocked: loanBlock(g) };
+    if (p.used.sureArcane && isSureArcane(p.site, a.id)) return { ...a, blocked: SURE_ARCANE };
+    return a;
+  });
+  const immediate = approaches.length === 1 && !approaches[0]?.test && !approaches[0]?.blocked;
   if (!immediate) {
     g.modal = {
       kind: "roll",
@@ -7041,9 +7071,9 @@ function scorePlayer(g: Game, p: Player, defeat: boolean, final = false) {
   else if ((p.companion?.bond ?? 0) === 2) add("A friend", 1);
   add("Contacts", p.contacts);
   add("Shillings", Math.floor((p.shillings + p.banked) / 5));
-  if (p.loan) {
+  if (final && p.loan) {
     const due = (p.loanDue ?? 0) > 0 ? (p.loanDue as number) : 4;
-    add(due === 6 ? "Unpaid loan −6" : "Unpaid loan", -due);
+    add(due === 6 ? "Unpaid loan −6" : "Unpaid loan −4", -due);
   }
   const sum = p.health + p.sanity;
   if (p.alive && sum >= 20) add("Survivor", 3);
@@ -7055,6 +7085,11 @@ function scorePlayer(g: Game, p: Player, defeat: boolean, final = false) {
   const doomsAnswered = g.imperatives.length > 0 && g.imperatives.every((i) => i.stage >= 4);
   if (doomsAnswered || (final && !defeat && g.terror < 15)) add("The veil holds", g.playerCount === 1 ? 5 : 3);
   return rows;
+}
+export function loanPending(p: { loan: number; loanDue?: number }) {
+  if (!p.loan) return "";
+  const due = (p.loanDue ?? 0) > 0 ? (p.loanDue as number) : 4;
+  return `Loan owed ${p.loan}s · −${due} VP at the end if unpaid`;
 }
 export function victoryLedger(g: Game, playerId?: string) {
   const p = (playerId ? g.players.find((x) => x.id === playerId) : undefined) ?? g.players[g.active] ?? g.players[0];
