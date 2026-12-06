@@ -521,7 +521,7 @@ export type Modal =
   | { kind: "night" }
   | { kind: "act"; lines: string[] }
   | { kind: "final" }
-  | { kind: "roll"; title: string; flavor: string; category?: Category; approaches: Approach[]; ctx: RollCtx; picked?: string; view?: RollView; companion?: boolean; cardId?: string; toll?: Toll; tollPaid?: boolean }
+  | { kind: "roll"; title: string; flavor: string; category?: Category; approaches: Approach[]; ctx: RollCtx; picked?: string; view?: RollView; companion?: boolean; cardId?: string; toll?: Toll; tollPaid?: boolean; loanOffer?: { gain: number; owed: number; due: number } }
   | { kind: "choice"; title: string; text: string; sites: string[]; marks?: Record<string, string> }
   | { kind: "arrive" }
   | { kind: "fork"; title: string; text: string; options: { id: string; label: string; detail: string; blocked?: string }[] }

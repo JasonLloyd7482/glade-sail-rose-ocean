@@ -689,7 +689,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                       onClick={() => go((g) => doAction(g, a.id))}
                       className={`min-h-11 px-3 py-2 text-left disabled:opacity-35 ${primary ? "bg-copper" : "border border-line bg-panel-2"}`}
                     >
-                      <span className={`font-display ${primary ? "text-ink" : "text-parchment"}`}>{a.enabled ? a.label : `${a.label} (${a.detail.replace(/\.$/, "")})`}</span>
+                      <span className={`font-display ${primary ? "text-ink" : "text-parchment"}`}>{a.enabled ? a.label : `${a.label} (${/Repay the \d+s first\.$/.test(a.detail) ? a.detail : a.detail.replace(/\.$/, "")})`}</span>
                       {a.enabled ? <span className={`mt-0.5 block text-sm leading-snug ${primary ? "text-ink/80" : "text-parchment-dim"}`}>{a.detail}</span> : null}
                     </button>
                   );

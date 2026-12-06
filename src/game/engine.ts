@@ -156,7 +156,7 @@ function spendHours(g: Game, p: Player, n: number) {
   noteLamp(g, p, before);
 }
 function carryLimit(p: Player) {
-  return p.traits.includes("sm-mule") ? 5 : 4;
+  return p.traits.includes("sm-mule") || p.traits.includes("cp-mule") ? 5 : 4;
 }
 function reflectionHere(siteId: string): boolean {
   const s = siteOf(siteId);
@@ -295,7 +295,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.328",
+    displayVersion: "1.329",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -357,7 +357,7 @@ export function patch(g: Game, partial: Partial<Game>): Game {
 const CALLING_PASTS: Record<string, string[]> = {
   scholar: ["disgraced", "missionary"],
   inspector: ["in-clerk", "in-sergeant", "chainman", "sv-disgraced"],
-  surgeon: ["widowed", "orphan"],
+  surgeon: ["hs-dresser", "hs-pump", "widowed", "missionary"],
   vicar: ["missionary", "widowed"],
   occultist: ["mesmer", "disgraced"],
   urchin: ["ur-mudlark", "ur-runaway", "ur-foundling", "ur-scholar"],
@@ -374,7 +374,7 @@ const CALLING_PASTS: Record<string, string[]> = {
   barrister: ["peer", "disgraced"],
   siren: ["peer", "rookery"],
   strongman: ["sm-lighter", "sm-prize", "sm-orphan", "chainman"],
-  captain: ["veteran", "missionary"],
+  captain: ["cp-prize", "cp-mate", "widowed", "peer"],
   aristocrat: ["peer", "widowed"],
 };
 
@@ -743,20 +743,21 @@ function drawSeason(g: Game) {
   assignSeason(g, ((g.seed >>> 0) & 1) === 0 ? "cordon" : "banks");
 }
 
+function freshLoanTerms(g: Game) {
+  return g.season === "banks" ? { gain: 9, owed: 12, due: 6 } : { gain: 6, owed: 8, due: 4 };
+}
+function loanTerms(g: Game) {
+  const stamped = g.modal?.kind === "roll" ? g.modal.loanOffer : undefined;
+  return stamped ?? freshLoanTerms(g);
+}
 function grantLoan(g: Game, p: Player): string[] {
   if (p.loan !== 0) return [];
-  if (g.season === "banks") {
-    p.shillings += 9;
-    p.floated = (p.floated ?? 0) + 9;
-    p.loan = 12;
-    p.loanDue = 6;
-    return ["A loan of 9s. Twelve are owed."];
-  }
-  p.shillings += 6;
-  p.floated = (p.floated ?? 0) + 6;
-  p.loan = 8;
-  p.loanDue = 4;
-  return ["A loan of 6s. Eight are owed."];
+  const t = loanTerms(g);
+  p.shillings += t.gain;
+  p.floated = (p.floated ?? 0) + t.gain;
+  p.loan = t.owed;
+  p.loanDue = t.due;
+  return t.owed === 12 ? ["A loan of 9s. Twelve are owed."] : ["A loan of 6s. Eight are owed."];
 }
 
 function boot(g: Game): Game {
@@ -984,6 +985,7 @@ function payToll(g: Game, p: Player, toll: Toll): string[] {
     spendHours(g, p, toll.hours);
     notes.push(`−${toll.hours} hour${toll.hours === 1 ? "" : "s"}`);
     log(g, `${p.name} spends ${toll.hours} hour${toll.hours === 1 ? "" : "s"}. Hours left ${p.hours}.`);
+    if (g.modal?.kind === "roll" && g.modal.ctx.type === "site" && waitingRoomHour(p, siteOf(p.site))) log(g, "Waiting Room Full +1 Hr");
   }
   if (toll.shillings) {
     loseMoney(p, toll.shillings);
@@ -1621,7 +1623,7 @@ function legCost(g: Game, p: Player, type: RouteType, cab: boolean, from = "", t
   else if (type === "walk") {
     h = cab ? 1 : 2;
     fare = cab ? 1 : 0;
-    if (!cab && p.traits.includes("dl-delicate")) h += 1;
+    if (!cab && (p.traits.includes("dl-delicate") || p.traits.includes("cp-delicate"))) h += 1;
     const weatherHour = !cab && (w === "rain" || w === "fog") && !has(p, "weather_hours");
     const cordonHour = payCordon && !cab && g.season === "cordon" && !!from && !!to && areaOf(from) !== "docks" && areaOf(to) === "docks";
     if (weatherHour || cordonHour) h += 1;
@@ -1679,7 +1681,7 @@ export function travelLabel(hours: number, legs: { type: string; from?: string; 
   else if (cordon) tags.push("+1 Hr: the cordon");
   else if (walking && weatherId === "rain" && !traits.includes("weather_hours")) tags.push("+1 HR RAIN");
   else if (walking && weatherId === "fog" && !traits.includes("weather_hours")) tags.push("+1 HR FOG");
-  if (walking && traits.includes("dl-delicate")) tags.push("DELICATE");
+  if (walking && (traits.includes("dl-delicate") || traits.includes("cp-delicate"))) tags.push("DELICATE");
   return `TRAVEL · ${hours}H${tags.length ? ` · ${tags.join(" · ")}` : ""}`;
 }
 
@@ -2152,7 +2154,7 @@ function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, c
   if (!test) {
     return { tested: false as const, score: 0, forYou: [] as string[], against: [] as string[], peril: 0, perilLines: [] as string[], penalties: [] as string[], adv, dis, strain: false };
   }
-  const broken = explainScore(g, p, test.stat, test.skill, { lead, force: approach.id === "force", ward: approach.id === "ward", hazard: ctx.type === "hazard", human: humanFaced(g, ctx), encounter: ctx.type === "encounter" });
+  const broken = explainScore(g, p, test.stat, test.skill, { lead, force: approach.id === "force", ward: approach.id === "ward", hazard: ctx.type === "hazard", human: humanFaced(g, ctx), encounter: ctx.type === "encounter", confront: ctx.type === "confront", cleanse: ctx.type === "ritual" && ctx.ritual === "cleanse" });
   const peri = explainPeril(g, p, test.diff, {
     category,
     stat: test.stat,
@@ -2420,7 +2422,7 @@ export function rerollReady(g: Game): boolean {
   return !!rerollSource(g, p, approach, modal.ctx);
 }
 
-function rerollSource(g: Game, p: Player, approach: Approach | undefined, ctx: RollCtx): "friend" | "dock" | "collar" | "penny" | "scutari" | "honey" | null {
+function rerollSource(g: Game, p: Player, approach: Approach | undefined, ctx: RollCtx): "friend" | "dock" | "collar" | "penny" | "scutari" | "honey" | "bedside" | "logbook" | null {
   const skill = approach?.test?.skill;
   const stat = approach?.test?.stat;
   const type = siteOf(p.site).type;
@@ -2428,6 +2430,8 @@ function rerollSource(g: Game, p: Player, approach: Approach | undefined, ctx: R
   if (p.traits.includes("ur-penny") && !p.flags.includes("penny-used") && skill === "occult" && (type === "rookery" || type === "necropolis")) return "penny";
   if (p.traits.includes("of-nights") && !p.flags.includes("scutari-used") && skill === "medicine") return "scutari";
   if (p.traits.includes("ag-honey") && !p.flags.includes("honey-used") && (skill === "seduction" || skill === "streetwise")) return "honey";
+  if (p.traits.includes("hs-bed") && !p.flags.includes("bedside-used") && (skill === "etiquette" || skill === "seduction")) return "bedside";
+  if (p.traits.includes("cp-log") && !p.flags.includes("logbook-used") && stat === "INT" && skill === "investigation") return "logbook";
   if (p.traits.includes("sm-dock") && !p.flags.includes("dock-rep") && (skill === "streetwise" || skill === "navigation")) return "dock";
   if (p.companion && p.companion.bond >= 2) return "friend";
   return null;
@@ -2458,6 +2462,14 @@ export function reroll(g0: Game): Game {
   if (source === "honey") {
     p.flags.push("honey-used");
     log(g, `${p.name}: Honey and Gin. A failed Seduction or Streetwise test is rolled again.`);
+  }
+  if (source === "bedside") {
+    p.flags.push("bedside-used");
+    log(g, "Bedside Manner: reroll");
+  }
+  if (source === "logbook") {
+    p.flags.push("logbook-used");
+    log(g, "Log-Book Habit: reroll");
   }
   p.flags.push("rerolling");
   modal.view = undefined;
@@ -3530,7 +3542,7 @@ function refreshMood(g: Game, area: string) {
   } else if (g.terror >= 12 && cor >= 2) g.moods[area] = "corrupted";
 }
 
-function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { lead?: boolean; force?: boolean; ward?: boolean; hazard?: boolean; human?: boolean; encounter?: boolean }) {
+function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { lead?: boolean; force?: boolean; ward?: boolean; hazard?: boolean; human?: boolean; encounter?: boolean; confront?: boolean; cleanse?: boolean }) {
   const lines: string[] = [];
   let score = p.stats[stat];
   lines.push(`${stat} ${score}`);
@@ -3594,6 +3606,10 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   if (p.traits.includes("kp-hold") && skill === "intimidation" && opt?.human) traitPlus.push("A Keeper's Hold +1");
   if (p.traits.includes("kp-scribble") && skill === "ancient" && type === "institution") traitPlus.push("The Patients' Scribblings +1");
   if (p.traits.includes("kp-lies") && skill === "investigation" && opt?.human) traitPlus.push("Can Taste Lies +1");
+  if (p.traits.includes("hs-saw") && skill === "intimidation" && stat === "STR") traitPlus.push("FOR YOU · Bone-Saw +1");
+  if (p.traits.includes("hs-lesson") && skill === "occult" && opt?.cleanse) traitPlus.push("FOR YOU · The Dead-House Lesson +1");
+  if (p.traits.includes("cp-gun") && skill === "firearms" && opt?.confront) traitPlus.push("FOR YOU · Gun-Deck Drill +1");
+  if (p.traits.includes("cp-pidgin") && skill === "ancient" && (type === "port" || type === "ruin")) traitPlus.push("FOR YOU · Pidgin and Pitch +1");
   if (traitPlus.length) {
     score += 1;
     lines.push(traitPlus[0]!);
@@ -3728,6 +3744,14 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   if (p.traits.includes("kp-quiet") && stat === "WIL" && g.sites[p.site]?.state === "abandoned") {
     score -= 1;
     lines.push("The Quiet Ward −1");
+  }
+  if (p.traits.includes("hs-nerves") && skill === "medicine" && type === "institution") {
+    score -= 1;
+    lines.push("AGAINST YOU · Operating-Theatre Nerves −1");
+  }
+  if (p.traits.includes("cp-legs") && stat === "PER" && (type === "society" || type === "institution")) {
+    score -= 1;
+    lines.push("AGAINST YOU · Sea-Legs on Land −1");
   }
   if (g.weather.id === "fog" && stat === "PER") {
     score -= 1;
@@ -4031,12 +4055,12 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         const warn = beforeS <= 5 ? ` Sanity was already ${beforeS} before the tax.` : "";
         const drizzle = g.weather.id === "drizzle" ? " Light Drizzle." : "";
         lines.push(`${p.name} is exposed at ${siteOf(p.site).name}. The night takes a tax (${tax.join(", ")}).${warn}${drizzle}`);
-        if (p.traits.includes("marked") || p.traits.includes("in-marked") || p.traits.includes("of-marked") || p.traits.includes("ag-marked")) {
+        if (p.traits.includes("marked") || p.traits.includes("in-marked") || p.traits.includes("of-marked") || p.traits.includes("ag-marked") || p.traits.includes("hs-marked") || p.traits.includes("cp-marked")) {
           const r = die(g.seed, 6);
           g.seed = r.seed;
           if (r.n <= 2) {
             spawnNamed(g, p.site, "wraith");
-            const cabinet = p.traits.includes("in-marked") || p.traits.includes("of-marked") || p.traits.includes("ag-marked");
+            const cabinet = p.traits.includes("in-marked") || p.traits.includes("of-marked") || p.traits.includes("ag-marked") || p.traits.includes("hs-marked") || p.traits.includes("cp-marked");
             lines.push(cabinet ? `Marked by the Fog. A d6 shows ${r.n}. A Fog-Wraith appears at ${siteOf(p.site).name}.` : "The fog raises a wraith where they slept.");
           }
         }
@@ -4171,8 +4195,15 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         g.nightLog.push({ title: "Night roll", text: `${rollBit}${watchBit} ${result}`.replace(/\s{2,}/g, " ").trim() });
         if (w.spread?.length) queueBreach(g, r.item, "The safe place shifted onto corrupted ground.");
       } else if (terror || dream) {
+        const voice: string[] = [];
+        for (const pl of g.players) {
+          if (!pl.alive || !pl.traits.includes("hs-voice")) continue;
+          hurt(g, pl, 0, 1);
+          voice.push("Haunted by Her Voice −1 S");
+          log(g, "Haunted by Her Voice −1 S");
+        }
         const result = rose || (dream ? "Terror rises by 1. Dream Vision." : "Terror rises by 1.");
-        g.nightLog.push({ title: "Night roll", text: `${rollBit}${watchBit} ${result}`.replace(/\s{2,}/g, " ").trim() });
+        g.nightLog.push({ title: "Night roll", text: `${rollBit}${watchBit} ${result}${voice.length ? ` ${voice.join(" ")}` : ""}`.replace(/\s{2,}/g, " ").trim() });
       } else {
         g.nightLog.push({ title: "Night roll", text: `${rollBit}${watchBit} The roll was high. The city hates that this is comforting.` });
       }
@@ -4411,6 +4442,17 @@ function advanceNightNow(g0: Game, depth = 0): Game {
       } else {
         const note = addStanding(g, pl, "mayfair", -1, true);
         bills.push(`Half-Pay and Mess Bills. ${pl.name} cannot pay 1s. ${note}`);
+      }
+    }
+    for (const pl of g.players) {
+      if (!pl.alive || !pl.traits.includes("cp-harbour")) continue;
+      const due = g.terror >= 10 ? 3 : 2;
+      if (pl.shillings >= due) {
+        loseMoney(pl, due);
+        bills.push(`Harbour Dues. ${pl.name} pays ${due}s. Purse ${pl.shillings}s.`);
+      } else {
+        const note = addStanding(g, pl, "docks", -1, true);
+        bills.push(`Harbour Dues. ${pl.name} does not pay ${due}s. ${note}`);
       }
     }
     for (const line of bills) log(g, line);
@@ -4868,7 +4910,7 @@ export function debugPinTrait(g0: Game, id: string): Game {
   const g = clone(g0);
   const p = g.players[g.active];
   const trait = TRAITS.find((t) => t.id === id);
-  if (!p || !trait || (!["inspector", "urchin", "officer", "agent", "keeper"].includes(trait.calling ?? "") && trait.id !== "dl-delicate")) return g0;
+  if (!p || !trait || (!["inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain"].includes(trait.calling ?? "") && trait.id !== "dl-delicate")) return g0;
   if (p.traits.includes(id)) p.traits = p.traits.filter((t) => t !== id);
   else p.traits = [...p.traits, id];
   return g;
@@ -4942,6 +4984,7 @@ export function repairLoaded(g0: Game): Game {
   const g = clone(g0);
   for (const pl of g.players) {
     if (pl.loan > 0 && !((pl.loanDue ?? 0) > 0)) pl.loanDue = 4;
+    if (pl.professionId === "captain" && pl.name === "Captain Silas " + "Dunmore") pl.name = "Captain Josiah Keel";
   }
   scrubCardPiles(g);
   const open = openCardId(g.modal) ?? (g.pending ? openCardId(g.pending) : undefined);
@@ -5438,7 +5481,7 @@ function applyDawn(g: Game): string[] {
     p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
     p.lastTest = null;
     p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "salts", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone"].includes(f));
-    p.flags = p.flags.filter((f) => !["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "shadow-used", "calm-used", "work-smell"].includes(f));
+    p.flags = p.flags.filter((f) => !["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "shadow-used", "calm-used", "work-smell"].includes(f));
     if (g.day === 1 || g.day === 4 || g.day === 7) p.flags = p.flags.filter((f) => !["press-used", "diary-used", "face-peeked", "casebook-used"].includes(f));
     if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
     if (weak(p, "w_purse") && p.shillings > 6) {
@@ -5803,12 +5846,18 @@ function doActionNow(g0: Game, id: string): Game {
   return g;
 }
 
+function institutionHeals(s: { type: string; approaches: { full: { op: string; health?: number; which?: string }[] }[] }) {
+  return s.type === "institution" && s.approaches.some((a) => a.full.some((e) => (e.op === "res" && (e.health ?? 0) > 0) || (e.op === "healMax" && e.which === "health")));
+}
+function waitingRoomHour(p: Player, s: { type: string; approaches: { full: { op: string; health?: number; which?: string }[] }[] }) {
+  return p.traits.includes("hs-wait") && institutionHeals(s) ? 1 : 0;
+}
 function beginSite(g: Game): Game {
   const p = P(g);
   const s = siteOf(p.site);
   const rt = g.sites[p.site]!;
   if (rt.state === "abandoned") return g;
-  let cost = s.actionHours;
+  let cost = s.actionHours + waitingRoomHour(p, s);
   if (rt.slots.length >= s.slots) cost += 1;
   if (siteUsedToday(p) || p.hours < cost) return g;
   let approaches = s.approaches.map((a) => ({ ...a }));
@@ -5832,6 +5881,7 @@ function beginSite(g: Game): Game {
     if (p.used.sureArcane && isSureArcane(p.site, a.id)) return { ...a, blocked: SURE_ARCANE };
     return a;
   });
+  const loanOpen = approaches.some((a) => a.full.some((e) => e.op === "loan") && !a.blocked);
   const immediate = approaches.length === 1 && !approaches[0]?.test && !approaches[0]?.blocked;
   if (!immediate) {
     g.modal = {
@@ -5841,6 +5891,7 @@ function beginSite(g: Game): Game {
       approaches,
       ctx: { type: "site" },
       toll: { hours: cost },
+      ...(loanOpen ? { loanOffer: freshLoanTerms(g) } : {}),
     };
     return g;
   }
@@ -5848,6 +5899,7 @@ function beginSite(g: Game): Game {
   markSiteUsed(p);
   if (!rt.slots.includes(p.id)) rt.slots.push(p.id);
   log(g, `${p.name} spends ${cost} hour${cost === 1 ? "" : "s"} on ${s.actionName}. Hours left ${p.hours}.`);
+  if (waitingRoomHour(p, s)) log(g, "Waiting Room Full +1 Hr");
   const approach = approaches[0]!;
   const notes = applyEffs(g, p, approach.full);
   if (approach.cost) {
@@ -5884,7 +5936,7 @@ function beginInvestigate(g: Game): Game {
 }
 
 function remembersFace(p: Player) {
-  return p.traits.includes("dl-face") || p.traits.includes("in-face") || p.traits.includes("of-face") || p.traits.includes("ag-face");
+  return p.traits.includes("dl-face") || p.traits.includes("in-face") || p.traits.includes("of-face") || p.traits.includes("ag-face") || p.traits.includes("hs-face");
 }
 function peekSecret(g: Game): Game {
   const p = P(g);
@@ -6468,11 +6520,16 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
   if (has(p, "rest_plus") || skillOf(p, "medicine") >= 4) n += 1;
   if (which === "sanity" && has(p, "rest_sanity")) n += 1;
   if (p.companion?.id === "margaret") n += 2;
+  let scurvy = false;
   if (which === "health") {
     const kit = p.items.find((i) => i.id === "kit" && i.uses > 0);
     if (kit) {
       n += 2;
       kit.uses -= 1;
+    }
+    if (p.traits.includes("cp-scurvy") && n > 1) {
+      n -= 1;
+      scurvy = true;
     }
     heal(p, n, 0);
   } else heal(p, 0, n);
@@ -6482,6 +6539,7 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
   if (p.health === beforeH && which === "health") gained.push("Health already whole");
   if (p.sanity === beforeS && which === "sanity") gained.push("Sanity already whole");
   log(g, `${p.name} rests. ${gained.join(", ")}. Health ${p.health}/${p.maxHealth}. Sanity ${p.sanity}/${p.maxSanity}.`);
+  if (scurvy) log(g, "Scurvy Gums −1");
   journal(g, p, which === "health" ? "I give the body two hours it was owed." : "I sit two hours, until the noise is merely noise.");
   spillExtended(g, p, 2);
   g.modal = null;
@@ -6538,6 +6596,7 @@ export function itemPrice(g: Game, id: string): number {
   if (p.traits.includes("sm-debt") && areaOf(p.site) === "docks") cost += 1;
   if ((p.traits.includes("ur-debt") || p.traits.includes("ag-debt")) && areaOf(p.site) === "whitechapel") cost += 1;
   if (p.traits.includes("kp-debt") && areaOf(p.site) === "southwark") cost += 1;
+  if (p.traits.includes("hs-debt") && areaOf(p.site) === "mayfair") cost += 1;
   return cost;
 }
 
@@ -6549,6 +6608,7 @@ export function reagentCost(g: Game): number {
   if (p.traits.includes("sm-debt") && areaOf(p.site) === "docks") cost += 1;
   if ((p.traits.includes("ur-debt") || p.traits.includes("ag-debt")) && areaOf(p.site) === "whitechapel") cost += 1;
   if (p.traits.includes("kp-debt") && areaOf(p.site) === "southwark") cost += 1;
+  if (p.traits.includes("hs-debt") && areaOf(p.site) === "mayfair") cost += 1;
   return cost;
 }
 
@@ -6620,7 +6680,8 @@ function netPurseSentence(a: Approach, outcome: "full" | "complicated" | "failur
 export function listedStakes(g: Game, p: Player, a: Approach): string {
   if (a.full.some((e) => e.op === "loan")) {
     if (a.blocked) return "";
-    return g.season === "banks" ? "Repay 12s or lose 6 VP" : "Repay 8s or lose 4 VP";
+    const t = loanTerms(g);
+    return `Repay ${t.owed}s or lose ${t.due} VP`;
   }
   const roll = g.modal?.kind === "roll" ? g.modal : null;
   if (roll && isPhenomenon(roll)) return "";
@@ -7291,7 +7352,8 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   const list: { id: string; label: string; detail: string; enabled: boolean }[] = [];
   const add = (id: string, label: string, detail: string, enabled: boolean) => list.push({ id, label, detail, enabled });
   const crowd = (st?.slots.length ?? 0) >= s.slots;
-  const siteHours = s.actionHours + (crowd ? 1 : 0);
+  const wait = waitingRoomHour(p, s);
+  const siteHours = s.actionHours + (crowd ? 1 : 0) + wait;
   const exposedSleep = !safeHere(g, p);
   const passDetail = `${tonightOdds(g, p)} The first to pass takes the lamp and 1s.`;
   const siteOn = !siteUsedToday(p) && p.hours >= siteHours && st?.state !== "abandoned";
@@ -7300,7 +7362,7 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   const siteDetail = loanLocked
     ? loanBlock(g)
     : siteOn
-    ? `${siteHours}h — ${bankText}${crowd ? " The space is crowded, so this costs one hour more." : ""}${siteHours >= 2 ? extendedRisk(g, siteHours) : ""}`
+    ? `${siteHours}h — ${bankText}${crowd ? " The space is crowded, so this costs one hour more." : ""}${wait ? " Waiting Room Full +1 Hr." : ""}${siteHours >= 2 ? extendedRisk(g, siteHours) : ""}`
     : st?.state === "abandoned"
       ? "abandoned"
       : siteUsedToday(p)
