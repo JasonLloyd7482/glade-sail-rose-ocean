@@ -295,7 +295,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.327",
+    displayVersion: "1.328",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -2245,12 +2245,32 @@ export function phenomenonCopy(g: Game, approachId: string): { odds: string; sta
 }
 type ForcedTier = "full" | "complicated" | "failure";
 let armedRoll: ForcedTier | null = null;
+let armedNightFace: number | null = null;
 export function debugNextRoll(which: ForcedTier | null) {
   armedRoll = which;
   return armedRoll;
 }
 export function nextRollArmed() {
   return armedRoll;
+}
+/** The next Night Roll's raw d20, before the watch's +2 or −2. One use, then it clears. A reload clears it because it is not saved. */
+export function debugNightFace(n: number | null) {
+  if (n === null || !Number.isFinite(n)) {
+    armedNightFace = null;
+    return null;
+  }
+  const face = Math.floor(n);
+  if (face < 1 || face > 20) return armedNightFace;
+  armedNightFace = face;
+  return armedNightFace;
+}
+export function nightFaceArmed() {
+  return armedNightFace;
+}
+function takeNightFace() {
+  const face = armedNightFace;
+  armedNightFace = null;
+  return face;
 }
 function takeNextRoll() {
   const which = armedRoll;
@@ -3839,25 +3859,38 @@ function nightThreshold(g: Game) {
     ? "When Terror is 8 or more: Terror on 1–3, a lodging site worsens on 4–5, a quiet night on 6–20."
     : "The Night Roll is a d20. Terror on 1–3, a lodging site worsens on 4, a quiet night on 5–20.";
 }
+const WATCH_TRUST = "They don't trust you enough yet to share the watch. Earn their trust with Shared confidence, once an Act: 1 Hour at Safe lodging, a Sanctified site, or a busy place.";
+const EXPOSED_WATCH = "No rest, but no shelter either: Exposed lodging still takes its toll tonight.";
 function nightChoice(g: Game, p: Player): Modal {
   const high = (g.nightBase ?? g.terror) >= 8;
   const options: { id: string; label: string; detail: string; blocked?: string }[] = [];
   const kind = evidenceKind(watchEv(p.site));
+  const exposed = safeHere(g, p) ? "" : ` ${EXPOSED_WATCH}`;
   if (p.companion) {
     const together = {
       id: "watch-together",
       label: "Keep watch together",
-      detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll. ${nightOdds(high, true)}`,
+      detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll. ${nightOdds(high, true)}${exposed}`,
     };
-    options.push(p.companion.bond > 0 ? together : { ...together, blocked: "They don't trust you enough yet to share the watch." });
+    options.push(
+      p.companion.bond > 0
+        ? together
+        : { ...together, detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll.${exposed}`, blocked: WATCH_TRUST },
+    );
   }
   options.push({
     id: "watch-alone",
     label: "Keep watch alone",
-    detail: `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightOdds(high, false)}`,
+    detail: `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightOdds(high, false)}${exposed}`,
   });
   options.push({ id: "watch-sleep", label: "Sleep", detail: "You rest as usual. The Night Roll is unchanged." });
   return { kind: "fork", title: "Night", text: nightThreshold(g), options };
+}
+function refreshOpenNight(g: Game) {
+  if (g.modal?.kind !== "fork" || g.modal.title !== "Night") return;
+  const p = g.players[g.active];
+  if (!p?.alive) return;
+  g.modal = nightChoice(g, p);
 }
 function grantWatchEvidence(g: Game, p: Player) {
   const key = watchEv(p.site);
@@ -4070,30 +4103,40 @@ function advanceNightNow(g0: Game, depth = 0): Game {
       g.nightLog.push({ title: "Breathing room", text: "A stage was finished today. The night does not roll its die." });
     } else {
       let seed = g.seed;
-      const a = die(seed, 20);
-      seed = a.seed;
-      let face = a.n;
+      let face: number;
       let other: number | null = null;
-      const paranoia = g.quietStreak >= 3;
-      if (paranoia) {
-        const b = die(seed, 20);
-        seed = b.seed;
-        other = b.n;
-        face = Math.min(a.n, b.n);
+      let firstDie = 0;
+      let paranoia = false;
+      const forced = takeNightFace();
+      if (forced !== null) {
+        face = forced;
+      } else {
+        const a = die(seed, 20);
+        seed = a.seed;
+        face = a.n;
+        firstDie = a.n;
+        paranoia = g.quietStreak >= 3;
+        if (paranoia) {
+          const b = die(seed, 20);
+          seed = b.seed;
+          other = b.n;
+          face = Math.min(a.n, b.n);
+        }
+        g.seed = seed;
       }
-      g.seed = seed;
       const rawFace = face;
       const delta = watchShift(g);
       face = clamp(rawFace + delta, 1, 20);
       const rollBit = paranoia
-        ? `Night Roll (Paranoia, 2d20 keep lower): ${a.n} and ${other} → ${rawFace}.`
+        ? `Night Roll (Paranoia, 2d20 keep lower): ${firstDie} and ${other} → ${rawFace}.`
         : `Night Roll: d20 → ${rawFace}.`;
       const watchBit = delta ? ` The watch moves the face to ${face}.` : "";
       const bond3 = g.players.some((p) => p.alive && p.companion && p.companion.bond >= 3 && safeHere(g, p));
       const highNight = (g.nightBase ?? g.terror) >= 8;
+      const falseSafety = bond3 && (face === 3 || face === 4);
       const terror = face <= 2;
-      const dream = face === 3;
-      const shift = highNight ? face === 4 || face === 5 : face === 4;
+      const dream = face === 3 && !falseSafety;
+      const shift = !falseSafety && (highNight ? face === 4 || face === 5 : face === 4);
       if (bond3 && face <= 2) for (const p of g.players) if ((p.companion?.bond ?? 0) === 3) stepEmotion(p, -1);
       let rose = "";
       if (terror) {
@@ -4780,10 +4823,22 @@ export function debugCompanion(g0: Game, id: string | null): Game {
   if (!p) return g0;
   if (!id) {
     p.companion = null;
+    refreshOpenNight(g);
     return g;
   }
   if (!COMP_BY_ID[id]) return g0;
   p.companion = { id, bond: 1, emotion: "calm" };
+  refreshOpenNight(g);
+  return g;
+}
+
+/** Sets Bond only. The companion, and their mood, stay. */
+export function debugBond(g0: Game, bond: number): Game {
+  const g = clone(g0);
+  const p = g.players[g.active];
+  if (!p?.companion || !Number.isFinite(bond)) return g0;
+  p.companion.bond = clamp(Math.floor(bond), 0, 3);
+  refreshOpenNight(g);
   return g;
 }
 
@@ -4878,7 +4933,6 @@ function openCardId(modal: Game["modal"]): string | undefined {
 /** Drop unknown card ids. If one is open, close it, say so, and draw again from the same deck. */
 export const DAMAGED_SAVE_NOTE = "Your save had been damaged. It has been saved again from this game.";
 export function withDamagedSaveNote(g0: Game): Game {
-  if (g0.log.some((line) => line.text === DAMAGED_SAVE_NOTE)) return g0;
   const g = clone(g0);
   log(g, DAMAGED_SAVE_NOTE);
   return g;
@@ -6564,7 +6618,10 @@ function netPurseSentence(a: Approach, outcome: "full" | "complicated" | "failur
 }
 
 export function listedStakes(g: Game, p: Player, a: Approach): string {
-  if (a.full.some((e) => e.op === "loan")) return g.season === "banks" ? "Repay 12s or lose 6 VP" : "Repay 8s or lose 4 VP";
+  if (a.full.some((e) => e.op === "loan")) {
+    if (a.blocked) return "";
+    return g.season === "banks" ? "Repay 12s or lose 6 VP" : "Repay 8s or lose 4 VP";
+  }
   const roll = g.modal?.kind === "roll" ? g.modal : null;
   if (roll && isPhenomenon(roll)) return "";
   const ctx: RollCtx = roll?.ctx ?? { type: "site" };
@@ -6796,6 +6853,7 @@ export function dismissCompanion(g0: Game): Game {
   p.companion = null;
   g.notice = `${name} leaves. You sent them away.`;
   journal(g, p, `I send ${name} away.`);
+  refreshOpenNight(g);
   return g;
 }
 

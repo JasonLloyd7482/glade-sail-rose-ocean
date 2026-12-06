@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AREA_NAME, debugAddUnknownCard, debugCompanion, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugHoursZero, debugJump, debugMove, debugNextRoll, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugScore, debugSeason, debugSite, debugStanding, debugTriggerNight, debugVitals, debugWeather, nextRollArmed } from "@/game/engine";
+import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugHoursZero, debugJump, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugScore, debugSeason, debugSite, debugStanding, debugTriggerNight, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
 import { IMP_BY_ID } from "@/game/cards";
 import { COMPANIONS, TRAITS } from "@/game/people";
 import { SITES } from "@/game/world";
@@ -65,6 +65,9 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
   const [chart, setChart] = useState("0");
   const [armed, setArmed] = useState<string | null>(null);
   const [companion, setCompanion] = useState("");
+  const [bond, setBond] = useState("0");
+  const [nightFace, setNightFace] = useState("1");
+  const [nightArmed, setNightArmed] = useState<number | null>(null);
   const [site, setSite] = useState("L-WC1");
   const [state, setState] = useState<(typeof SITE_STATES)[number]>("Calm");
   const pins = [
@@ -112,6 +115,8 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
     setStanding(String(game.standing[area]?.[p.id] ?? 0));
     setInfamy(String(game.infamy[area]?.[p.id] ?? 0));
     setCompanion(p.companion?.id ?? "");
+    setBond(String(p.companion?.bond ?? 0));
+    setNightArmed(nightFaceArmed());
     setTestimony(String(p.evidence.T));
     setForensic(String(p.evidence.F));
     setArcane(String(p.evidence.A));
@@ -343,6 +348,46 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               onClick={() => go((g) => debugCompanion(g, companion || null))}
             >
               {companion ? "Hire companion" : "Remove companion"}
+            </button>
+            <label className="block text-sm">
+              Bond
+              <input className={field} inputMode="numeric" aria-label="Set Bond" value={bond} onChange={(e) => setBond(e.target.value)} />
+            </label>
+            <button
+              type="button"
+              data-set-bond=""
+              className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40"
+              disabled={!live}
+              onClick={() => go((g) => debugBond(g, Number(bond)))}
+            >
+              Set Bond
+            </button>
+            {game?.players[game.active]?.companion ? (
+              <button
+                type="button"
+                data-remove-companion=""
+                className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40"
+                disabled={!live}
+                onClick={() => go((g) => debugCompanion(g, null))}
+              >
+                Remove companion
+              </button>
+            ) : null}
+            <label className="block text-sm">
+              Raw face
+              <input className={field} inputMode="numeric" aria-label="Next Night face" value={nightFace} onChange={(e) => setNightFace(e.target.value)} />
+            </label>
+            <p className="text-sm text-parchment-dim" data-night-face="">
+              {nightArmed ? `Armed: ${nightArmed}` : "Not armed"}
+            </p>
+            <button
+              type="button"
+              data-next-night-face=""
+              className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40"
+              disabled={!live}
+              onClick={() => setNightArmed(debugNightFace(Number(nightFace)))}
+            >
+              Next Night face
             </button>
           </div>
           <div className="space-y-2">

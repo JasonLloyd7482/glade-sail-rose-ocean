@@ -955,7 +955,9 @@ function Modals({
                     {a.blocked ? <span className="mt-1 block text-sm text-parchment-dim">{a.blocked}</span> : null}
                     <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen ? phen.odds : preview.odds}</span>
                     {phen ? <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen.stake}</span> : null}
-                    <span className="mt-1 block break-words text-sm leading-snug text-parchment">{stakesOf(game, p, a)}</span>
+                    {a.blocked && a.full.some((e) => e.op === "loan") ? null : (
+                      <span className="mt-1 block break-words text-sm leading-snug text-parchment">{stakesOf(game, p, a)}</span>
+                    )}
                     {showRoll && preview.tested ? (
                       <div className="mt-2 space-y-1 border-t border-line pt-2 text-sm">
                         <p className="text-parchment-dim"><WithEvidence text={testLine(a)} /></p>

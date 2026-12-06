@@ -36,7 +36,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.327";
+const VER = "1.328";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -288,10 +288,13 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "326";
+    return v === VER || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
+}
+function withoutModal(g: Game) {
+  return JSON.stringify({ ...g, modal: null });
 }
 function dawnBegun(g: Game) {
   return g.screen === "play" && Object.keys(g.sites ?? {}).length > 0;
@@ -411,6 +414,8 @@ export function GameApp() {
   const [manual, setManual] = useState(false);
   const [liveBoot, setLiveBoot] = useState(false);
   const restoredGame = useRef<string | null>(null);
+  const seenPlain = useRef<string | null>(null);
+  const owedNote = useRef(false);
   const viewRef = useRef(view);
   viewRef.current = view;
   if (typeof window !== "undefined" && liveBoot) {
@@ -484,9 +489,13 @@ export function GameApp() {
   useEffect(() => {
     if (view !== "table") return;
     if (restoredGame.current) {
-      if (JSON.stringify(game) === restoredGame.current) return;
+      if (JSON.stringify(game) === restoredGame.current) {
+        seenPlain.current = withoutModal(game);
+        return;
+      }
       restoredGame.current = null;
     }
+    const dialogOnly = seenPlain.current !== null && seenPlain.current === withoutModal(game);
     try {
       const id = seatAttr();
       if (id && !claimSeat(id)) {
@@ -507,7 +516,8 @@ export function GameApp() {
       }
       if (!dawnBegun(game) || slotIndex === null) return;
       const repairing = readGuard()[slotIndex] === UNREADABLE;
-      const played = repairing ? withDamagedSaveNote(game) : game;
+      const noteNow = (repairing || owedNote.current) && !dialogOnly;
+      const played = noteNow ? withDamagedSaveNote(game) : game;
       const stamped: Game = { ...played, displayVersion: VER, breached: played.breached ?? [] };
       const next = readStore();
       next[slotIndex] = { game: stamped, savedAt: Date.now() };
@@ -525,6 +535,9 @@ export function GameApp() {
       document.documentElement.setAttribute("data-lh-save", "1");
       setSaveError(null);
       stampFlags();
+      if (repairing) owedNote.current = !noteNow;
+      else if (noteNow) owedNote.current = false;
+      seenPlain.current = withoutModal(played);
       if (played !== game) setGame(played);
     } catch {
       setSaveError(SAVE_FAILED);
@@ -765,7 +778,7 @@ export function GameApp() {
           if (index < 0) index = 0;
         }
         const repairing = slotIndex !== null && index === slotIndex && readGuard()[index] === UNREADABLE;
-        const played = repairing ? withDamagedSaveNote(game) : game;
+        const played = repairing || owedNote.current ? withDamagedSaveNote(game) : game;
         const stamped: Game = { ...played, displayVersion: VER, breached: played.breached ?? [] };
         next[index] = { game: stamped, savedAt: Date.now() };
         if (!writeStore(next)) {
@@ -777,6 +790,8 @@ export function GameApp() {
         notes[index] = null;
         writeGuard(notes);
         setGuard(guardNotes());
+        owedNote.current = false;
+        seenPlain.current = withoutModal(played);
         if (played !== game) setGame(played);
         setSlotIndex(index);
         setSlots(next);
