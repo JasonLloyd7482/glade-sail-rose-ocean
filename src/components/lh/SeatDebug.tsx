@@ -40,9 +40,15 @@ export function pageSeatId() {
   return pageSeat;
 }
 
+function debugOpenKey() {
+  const id = pageSeatId();
+  return id ? `londonhorror.debug.v1.${id}` : "";
+}
+
 export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game: Game | null; go: (fn: (g: Game) => Game) => void; onSaveTest?: (which: string) => void }) {
   const [seat, setSeat] = useState(false);
   const [open, setOpen] = useState(false);
+  const [debugReady, setDebugReady] = useState(false);
   const [day, setDay] = useState("1");
   const [phase, setPhase] = useState<(typeof PHASES)[number]>("day");
   const [health, setHealth] = useState("7");
@@ -68,8 +74,29 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
   const [trait, setTrait] = useState(pins[0]?.id ?? "");
 
   useEffect(() => {
-    setSeat(pageSeatId() !== "");
+    const id = pageSeatId();
+    setSeat(id !== "");
+    if (id) {
+      try {
+        setOpen(sessionStorage.getItem(debugOpenKey()) === "1");
+      } catch {
+        setOpen(false);
+      }
+    }
+    setDebugReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!debugReady) return;
+    const key = debugOpenKey();
+    if (!key) return;
+    try {
+      if (open) sessionStorage.setItem(key, "1");
+      else sessionStorage.removeItem(key);
+    } catch {
+      /* the panel still opens for this view of the page */
+    }
+  }, [open, debugReady]);
 
   useEffect(() => {
     if (!game) return;

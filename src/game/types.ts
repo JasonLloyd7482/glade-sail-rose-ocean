@@ -524,10 +524,11 @@ export type Modal =
   | { kind: "roll"; title: string; flavor: string; category?: Category; approaches: Approach[]; ctx: RollCtx; picked?: string; view?: RollView; companion?: boolean; cardId?: string; toll?: Toll; tollPaid?: boolean }
   | { kind: "choice"; title: string; text: string; sites: string[]; marks?: Record<string, string> }
   | { kind: "arrive" }
-  | { kind: "fork"; title: string; text: string; options: { id: string; label: string; detail: string }[] }
+  | { kind: "fork"; title: string; text: string; options: { id: string; label: string; detail: string; blocked?: string }[] }
   | { kind: "heir"; options: [string, string] };
 
 export type NightCmd =
+  | { t: "watch" }
   | { t: "lodging" }
   | { t: "mend"; playerId: string }
   | { t: "nightroll" }

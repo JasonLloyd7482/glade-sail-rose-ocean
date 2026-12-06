@@ -631,6 +631,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 <p data-season-name="" className="font-display text-base font-bold text-parchment">{season.name}</p>
                 <p data-season-state="" data-season-state-rule="" className="break-words">{season.stateRule}</p>
                 <p data-season-month="" className="text-sm text-parchment-dim">{season.month}</p>
+                <p data-season-run="" className="mt-1 w-fit max-w-full border border-copper px-1.5 py-px font-display text-xs tracking-[0.14em] text-copper" style={{ fontVariant: "small-caps" }}>This Run Only</p>
                 <p data-season-rule="">{season.rule}</p>
               </div>
             ) : null}
@@ -1003,6 +1004,7 @@ function Modals({
               </>
             )}
             {view.glitch ? <p className="text-bruise">{view.glitch}</p> : null}
+            <p data-result-pending="">Not yet applied. Accept to apply.</p>
             <div className="flex flex-wrap gap-2">
               <Btn onClick={() => { setAssist(false); go(accept); }}>Accept the result</Btn>
               {view.outcome === "failure" && rerollReady(game) ? (
@@ -1299,13 +1301,14 @@ function Modals({
 
   if (m.kind === "fork") {
     const lodging = m.title === "Safe lodging" || m.options.some((o) => o.id === "lodge-health" || o.id === "lodge-sanity");
+    const nightChoice = m.title === "Night";
     return (
-      <Shell title={m.title} onClose={lodging ? undefined : () => go(dismissChooser)}>
+      <Shell title={m.title} onClose={lodging || nightChoice ? undefined : () => go(dismissChooser)}>
         <p>{readLedger(m.text)}</p>
         {m.options.map((o) => (
-          <button key={o.id} type="button" className="min-h-11 w-full border border-line px-3 py-2 text-left" onClick={() => go((g) => fork(g, o.id))}>
+          <button key={o.id} type="button" data-night-choice={nightChoice ? o.id : undefined} disabled={!!o.blocked} className="min-h-11 w-full border border-line px-3 py-2 text-left disabled:pointer-events-none disabled:opacity-40" onClick={() => go((g) => fork(g, o.id))}>
             <span className="font-display">{readLedger(o.label)}</span>
-            <span className="mt-0.5 block text-sm text-parchment-dim">{readLedger(o.detail)}</span>
+            <span className="mt-0.5 block text-sm text-parchment-dim">{readLedger(o.blocked || o.detail)}</span>
           </button>
         ))}
       </Shell>

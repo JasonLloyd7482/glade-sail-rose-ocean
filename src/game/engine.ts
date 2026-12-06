@@ -277,7 +277,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.325",
+    displayVersion: "1.326",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -3796,6 +3796,71 @@ function nextAlive(g: Game, from: number): number | null {
   return null;
 }
 
+function watchShift(g: Game) {
+  let n = 0;
+  for (const p of g.players) {
+    if (!p.alive) continue;
+    if (p.flags.includes("night-kept")) n += 2;
+    if (p.flags.includes("night-alone")) n -= 2;
+  }
+  return n;
+}
+function nightOdds(high: boolean, together: boolean) {
+  if (together) {
+    return high
+      ? "Odds: Terror on 1, the site worsens on 2–3, quiet on 4–20."
+      : "Odds: Terror on 1, the site worsens on 2, quiet on 3–20.";
+  }
+  return high
+    ? "Odds: Terror on 1–5, the site worsens on 6–7, quiet on 8–20."
+    : "Odds: Terror on 1–5, the site worsens on 6, quiet on 7–20.";
+}
+function nightThreshold(g: Game) {
+  return (g.nightBase ?? g.terror) >= 8
+    ? "When Terror is 8 or more: Terror on 1–3, a lodging site worsens on 4–5, a quiet night on 6–20."
+    : "The Night Roll is a d20. Terror on 1–3, a lodging site worsens on 4, a quiet night on 5–20.";
+}
+function nightChoice(g: Game, p: Player): Modal {
+  const high = (g.nightBase ?? g.terror) >= 8;
+  const options: { id: string; label: string; detail: string; blocked?: string }[] = [];
+  if (p.companion) {
+    const together = {
+      id: "watch-together",
+      label: "Keep watch together",
+      detail: `No rest. −1 Bond, +1 Evidence of this site's kind, +2 on the roll. ${nightOdds(high, true)}`,
+    };
+    options.push(p.companion.bond > 0 ? together : { ...together, blocked: "They don't trust you enough yet to share the watch." });
+  }
+  options.push({
+    id: "watch-alone",
+    label: "Keep watch alone",
+    detail: `No rest. +1 Evidence of this site's kind, −2 on the roll. ${nightOdds(high, false)}`,
+  });
+  options.push({ id: "watch-sleep", label: "Sleep", detail: "You rest as usual. The Night Roll is unchanged." });
+  return { kind: "fork", title: "Night", text: nightThreshold(g), options };
+}
+function grantWatchEvidence(g: Game, p: Player) {
+  const key = evOf(siteOf(p.site).type);
+  gainEv(g, p, key, 1);
+  log(g, `${p.name} keeps watch. +1 ${evidenceKind(key)} Evidence.`);
+}
+function chooseWatch(g: Game, id: string): Game {
+  const p = P(g);
+  if (p.flags.includes("night-watch")) return g;
+  if (id === "watch-together") {
+    if (!p.companion || p.companion.bond <= 0) return g;
+    p.companion.bond -= 1;
+    p.flags.push("night-watch", "night-kept");
+    grantWatchEvidence(g, p);
+  } else if (id === "watch-alone") {
+    p.flags.push("night-watch", "night-alone");
+    grantWatchEvidence(g, p);
+  } else {
+    p.flags.push("night-watch");
+  }
+  g.modal = null;
+  return advanceNight(g);
+}
 function dusk(g: Game): Game {
   if (g.notice === BRAVE_TOAST) g.notice = null;
   if (g.day < 9 && g.imperatives.every((i) => i.stage >= 4)) return finish(g, false, "London endures. You have won. Both dooms are answered. The veil holds.");
@@ -3803,7 +3868,9 @@ function dusk(g: Game): Game {
   g.phase = "night";
   g.nightBase = g.terror;
   g.nightLog = [];
+  for (const p of g.players) p.flags = p.flags.filter((f) => f !== "night-watch" && f !== "night-kept" && f !== "night-alone");
   g.nightQ = [
+    ...(g.breathing ? [] : [{ t: "watch" as const }]),
     { t: "lodging" },
     { t: "omen-named" },
     { t: "nightroll" },
@@ -3870,13 +3937,26 @@ function advanceNightNow(g0: Game, depth = 0): Game {
   const snapL = g.nightLog.length;
   const cmd = g.nightQ.shift();
   if (!cmd) return g;
-  if (cmd.t === "lodging") {
+  if (cmd.t === "watch") {
+    if (!g.breathing) {
+      const next = g.players.find((pl) => pl.alive && !pl.flags.includes("night-watch"));
+      if (next) {
+        g.active = g.players.indexOf(next);
+        g.nightQ.unshift({ t: "watch" });
+        g.modal = nightChoice(g, next);
+        return g;
+      }
+    }
+  } else if (cmd.t === "lodging") {
     const lines: string[] = [];
     const mend: string[] = [];
     const doss: string[] = [];
     for (const p of g.players.filter((p) => p.alive)) {
+      const keeping = p.flags.includes("night-kept") || p.flags.includes("night-alone");
       const safe = safeHere(g, p);
-      if (safe) {
+      if (safe && keeping && !p.atSea) {
+        lines.push(`${p.name} keeps watch at ${siteOf(p.site).name}. No rest. The night's tax does not land.`);
+      } else if (safe) {
         const paid = payLodging(g, p);
         const bed = paid ? ` Pays ${paid}s for the bed.` : " The bed costs nothing.";
         const stName = g.sites[p.site]?.state;
@@ -3908,7 +3988,7 @@ function advanceNightNow(g0: Game, depth = 0): Game {
           }
         }
       }
-      if (!p.atSea && p.traits.includes("ur-doss") && p.site === "L-WC1") {
+      if (!keeping && !p.atSea && p.traits.includes("ur-doss") && p.site === "L-WC1") {
         const r = die(g.seed, 6);
         g.seed = r.seed;
         if (r.n <= 2) doss.push(p.id);
@@ -3982,13 +4062,18 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         face = Math.min(a.n, b.n);
       }
       g.seed = seed;
+      const rawFace = face;
+      const delta = watchShift(g);
+      face = clamp(rawFace + delta, 1, 20);
       const rollBit = paranoia
-        ? `Night Roll (Paranoia, 2d20 keep lower): ${a.n} and ${other} → ${face}.`
-        : `Night Roll: d20 → ${face}.`;
+        ? `Night Roll (Paranoia, 2d20 keep lower): ${a.n} and ${other} → ${rawFace}.`
+        : `Night Roll: d20 → ${rawFace}.`;
+      const watchBit = delta ? ` The watch moves the face to ${face}.` : "";
       const bond3 = g.players.some((p) => p.alive && p.companion && p.companion.bond >= 3 && safeHere(g, p));
+      const highNight = (g.nightBase ?? g.terror) >= 8;
       const terror = face <= 2;
       const dream = face === 3;
-      const shift = face === 4;
+      const shift = highNight ? face === 4 || face === 5 : face === 4;
       if (bond3 && face <= 2) for (const p of g.players) if ((p.companion?.bond ?? 0) === 3) stepEmotion(p, -1);
       let rose = "";
       if (terror) {
@@ -4020,13 +4105,13 @@ function advanceNightNow(g0: Game, depth = 0): Game {
               ? `A lodging site worsens. ${w.text}`
               : "A lodging site worsens."
             : w.text || "A lodging site worsens.";
-        g.nightLog.push({ title: "Night roll", text: `${rollBit} ${result}`.replace(/\s{2,}/g, " ").trim() });
+        g.nightLog.push({ title: "Night roll", text: `${rollBit}${watchBit} ${result}`.replace(/\s{2,}/g, " ").trim() });
         if (w.spread?.length) queueBreach(g, r.item, "The safe place shifted onto corrupted ground.");
       } else if (terror || dream) {
         const result = rose || (dream ? "Terror rises by 1. Dream Vision." : "Terror rises by 1.");
-        g.nightLog.push({ title: "Night roll", text: `${rollBit} ${result}`.replace(/\s{2,}/g, " ").trim() });
+        g.nightLog.push({ title: "Night roll", text: `${rollBit}${watchBit} ${result}`.replace(/\s{2,}/g, " ").trim() });
       } else {
-        g.nightLog.push({ title: "Night roll", text: `${rollBit} The roll was high. The city hates that this is comforting.` });
+        g.nightLog.push({ title: "Night roll", text: `${rollBit}${watchBit} The roll was high. The city hates that this is comforting.` });
       }
       if (g.terror >= 10) {
         const walked: string[] = [];
@@ -5267,7 +5352,7 @@ function applyDawn(g: Game): string[] {
     p.passed = false;
     p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
     p.lastTest = null;
-    p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "salts", "letter", "arriving", "forensic-clue", "braved-dark"].includes(f));
+    p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "salts", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone"].includes(f));
     p.flags = p.flags.filter((f) => !["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "shadow-used", "calm-used", "work-smell"].includes(f));
     if (g.day === 1 || g.day === 4 || g.day === 7) p.flags = p.flags.filter((f) => !["press-used", "diary-used", "face-peeked", "casebook-used"].includes(f));
     if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
@@ -5807,6 +5892,9 @@ function forkNow(g0: Game, id: string): Game {
   const g = clone(g0);
   const p = P(g);
   if (g.modal?.kind !== "fork") return g0;
+  const picked = g.modal.options.find((o) => o.id === id);
+  if (picked?.blocked) return g0;
+  if (id === "watch-sleep" || id === "watch-alone" || id === "watch-together") return chooseWatch(g, id);
   if (id === "case-back") return backOutSpend(g);
   if (id === "phen-back") {
     const roll = g.pending;
@@ -7119,7 +7207,10 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   const passDetail = `${tonightOdds(g, p)} The first to pass takes the lamp and 1s.`;
   const siteOn = !siteUsedToday(p) && p.hours >= siteHours && st?.state !== "abandoned";
   const bankText = g.season === "banks" && p.site === "L-TC1" ? "Deposit purse into the vault, or take a loan of 9s to be repaid as 12s." : s.actionText;
-  const siteDetail = siteOn
+  const loanLocked = siteUsedToday(p) && p.loan > 0 && s.approaches.some((a) => a.full.some((e) => e.op === "loan"));
+  const siteDetail = loanLocked
+    ? loanBlock(g)
+    : siteOn
     ? `${siteHours}h — ${bankText}${crowd ? " The space is crowded, so this costs one hour more." : ""}${siteHours >= 2 ? extendedRisk(g, siteHours) : ""}`
     : st?.state === "abandoned"
       ? "abandoned"

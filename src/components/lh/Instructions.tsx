@@ -93,7 +93,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Lodging and the night",
-        text: "Safe lodging is a bed you can pay for, or a roof the site already makes safe. Exposed lodging lets the night tax Health or Sanity. The Night Telegram names tonight's Omen, the Night Roll, and any Breach. One night adds at most +4 Terror. An Act is 3 Days. Strain is two tests using the same stat or skill in a row. The second is Strain −2.",
+        text: "Safe lodging is a bed you can pay for, or a roof the site already makes safe. Exposed lodging lets the night tax Health or Sanity. The Night Telegram names tonight's Omen, the Night Roll, and any Breach. One night adds at most +4 Terror. An Act is 3 Days. Strain is two tests using the same stat or skill in a row. The second is Strain −2. The Night Roll is a d20. Terror on 1–3, a lodging site worsens on 4, a quiet night on 5–20. When Terror is 8 or more: Terror on 1–3, a lodging site worsens on 4–5, a quiet night on 6–20. Keep watch together — No rest. −1 Bond, +1 Evidence of this site's kind, +2 on the roll. Odds when Terror is below 8: Odds: Terror on 1, the site worsens on 2, quiet on 3–20. At Terror 8 or more: Odds: Terror on 1, the site worsens on 2–3, quiet on 4–20. Keep watch alone — No rest. +1 Evidence of this site's kind, −2 on the roll. Odds when Terror is below 8: Odds: Terror on 1–5, the site worsens on 6, quiet on 7–20. At Terror 8 or more: Odds: Terror on 1–5, the site worsens on 6–7, quiet on 8–20. Sleep — You rest as usual. The Night Roll is unchanged.",
       },
     ],
   }),

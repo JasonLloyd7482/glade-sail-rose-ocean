@@ -35,7 +35,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.325";
+const VER = "1.326";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -287,7 +287,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "324" || v === "1." + "323";
+    return v === VER || v === "1." + "325" || v === "1." + "324";
   } catch {
     return false;
   }
@@ -486,6 +486,7 @@ export function GameApp() {
       if (JSON.stringify(game) === restoredGame.current) return;
       restoredGame.current = null;
     }
+    if (slotIndex !== null && readGuard()[slotIndex] === UNREADABLE) return;
     try {
       const id = seatAttr();
       if (id && !claimSeat(id)) {
@@ -597,6 +598,14 @@ export function GameApp() {
     setView("table");
   };
 
+  const releaseSlot = (index: number) => {
+    const notes = readGuard();
+    if (notes[index] !== UNREADABLE) return;
+    notes[index] = null;
+    writeGuard(notes);
+    setGuard(notes);
+  };
+
   const breakSlot1 = () => {
     const id = pageSeatId();
     if (!id) return;
@@ -668,9 +677,11 @@ export function GameApp() {
     setTossSlot(null);
     const live = readStore();
     const empty = live.findIndex((s) => !s);
+    const index = empty >= 0 ? empty : 0;
+    releaseSlot(index);
     const next = fresh(1);
-    held = { seat: seatAttr(), view: "setup", game: next, slotIndex: empty >= 0 ? empty : 0, count, heart, global, stars };
-    setSlotIndex(empty >= 0 ? empty : 0);
+    held = { seat: seatAttr(), view: "setup", game: next, slotIndex: index, count, heart, global, stars };
+    setSlotIndex(index);
     setGame(next);
     setView("setup");
   };
@@ -682,6 +693,7 @@ export function GameApp() {
       setView("slots");
       return;
     }
+    releaseSlot(empty);
     setSlotIndex(empty);
     setTossCreate(false);
     setTossSlot(null);
@@ -816,13 +828,14 @@ export function GameApp() {
                 viewing={viewing}
                 onView={setViewing}
                 onContinue={(i) => openRec(slots[i] ?? null, i)}
-                onNew={(i) => { setTossCreate(false); setTossSlot(null); setSlotIndex(i); setView("setup"); }}
+                onNew={(i) => { releaseSlot(i); setTossCreate(false); setTossSlot(null); setSlotIndex(i); setView("setup"); }}
                 onAsk={(kind, index) => setWarn({ kind, index })}
                 onCancel={() => setWarn(null)}
                 onOverwrite={(i) => {
                   setWarn(null);
                   setTossCreate(false);
                   setTossSlot(null);
+                  releaseSlot(i);
                   const next = readStore();
                   next[i] = null;
                   writeStore(next);
