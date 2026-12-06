@@ -107,6 +107,24 @@ function evOf(type: string): "T" | "F" | "A" | "C" {
   if (type === "port" || type === "wilderness") return "C";
   return "F";
 }
+/** Keep watch only. The named site wins; every other site uses the type default. Brave-the-dark stays on evOf. */
+const WATCH_EV: Record<string, "T" | "F" | "A" | "C"> = {
+  "L-WC2": "F",
+  "L-TC4": "A",
+  "L-DL1": "C",
+  "L-TC1": "T",
+  "L-DL4": "C",
+  "L-WC3": "A",
+  "L-MB3": "F",
+  "L-SB4": "T",
+  "L-TC3": "A",
+  "L-SB3": "T",
+  "L-MB2": "T",
+  "L-WCH": "A",
+};
+function watchEv(siteId: string): "T" | "F" | "A" | "C" {
+  return WATCH_EV[siteId] ?? evOf(siteOf(siteId).type);
+}
 function afterDark(p: Player) {
   return p.hours <= 2;
 }
@@ -277,7 +295,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.326",
+    displayVersion: "1.327",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -500,7 +518,8 @@ function isSureArcane(siteId: string, approachId: string) {
 }
 const SURE_ARCANE = "You've already found your sure Arcane today.";
 function loanBlock(g: Game) {
-  return g.season === "banks" ? "One loan at a time. Repay the 12s first." : "One loan at a time. Repay the 8s first.";
+  const owed = P(g).loan;
+  return `One loan at a time. Repay the ${owed}s first.`;
 }
 function siteUsedToday(p: Player): boolean {
   const ids = p.used.siteIds ?? (p.used.site ? [p.site] : []);
@@ -3823,24 +3842,25 @@ function nightThreshold(g: Game) {
 function nightChoice(g: Game, p: Player): Modal {
   const high = (g.nightBase ?? g.terror) >= 8;
   const options: { id: string; label: string; detail: string; blocked?: string }[] = [];
+  const kind = evidenceKind(watchEv(p.site));
   if (p.companion) {
     const together = {
       id: "watch-together",
       label: "Keep watch together",
-      detail: `No rest. −1 Bond, +1 Evidence of this site's kind, +2 on the roll. ${nightOdds(high, true)}`,
+      detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll. ${nightOdds(high, true)}`,
     };
     options.push(p.companion.bond > 0 ? together : { ...together, blocked: "They don't trust you enough yet to share the watch." });
   }
   options.push({
     id: "watch-alone",
     label: "Keep watch alone",
-    detail: `No rest. +1 Evidence of this site's kind, −2 on the roll. ${nightOdds(high, false)}`,
+    detail: `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightOdds(high, false)}`,
   });
   options.push({ id: "watch-sleep", label: "Sleep", detail: "You rest as usual. The Night Roll is unchanged." });
   return { kind: "fork", title: "Night", text: nightThreshold(g), options };
 }
 function grantWatchEvidence(g: Game, p: Player) {
-  const key = evOf(siteOf(p.site).type);
+  const key = watchEv(p.site);
   gainEv(g, p, key, 1);
   log(g, `${p.name} keeps watch. +1 ${evidenceKind(key)} Evidence.`);
 }
@@ -4856,8 +4876,19 @@ function openCardId(modal: Game["modal"]): string | undefined {
 }
 
 /** Drop unknown card ids. If one is open, close it, say so, and draw again from the same deck. */
+export const DAMAGED_SAVE_NOTE = "Your save had been damaged. It has been saved again from this game.";
+export function withDamagedSaveNote(g0: Game): Game {
+  if (g0.log.some((line) => line.text === DAMAGED_SAVE_NOTE)) return g0;
+  const g = clone(g0);
+  log(g, DAMAGED_SAVE_NOTE);
+  return g;
+}
+
 export function repairLoaded(g0: Game): Game {
   const g = clone(g0);
+  for (const pl of g.players) {
+    if (pl.loan > 0 && !((pl.loanDue ?? 0) > 0)) pl.loanDue = 4;
+  }
   scrubCardPiles(g);
   const open = openCardId(g.modal) ?? (g.pending ? openCardId(g.pending) : undefined);
   if (!open || CARD_BY_ID[open]) return g;

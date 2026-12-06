@@ -18,6 +18,7 @@ import {
   professionXp,
   repairLoaded,
   rollScenarios,
+  withDamagedSaveNote,
   seasonStamp,
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
@@ -35,7 +36,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.326";
+const VER = "1.327";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -287,7 +288,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "325" || v === "1." + "324";
+    return v === VER || v === "1." + "326";
   } catch {
     return false;
   }
@@ -486,7 +487,6 @@ export function GameApp() {
       if (JSON.stringify(game) === restoredGame.current) return;
       restoredGame.current = null;
     }
-    if (slotIndex !== null && readGuard()[slotIndex] === UNREADABLE) return;
     try {
       const id = seatAttr();
       if (id && !claimSeat(id)) {
@@ -495,7 +495,7 @@ export function GameApp() {
         return;
       }
       if (game.screen === "epilogue" || game.result) {
-        if (slotIndex !== null) {
+        if (slotIndex !== null && readGuard()[slotIndex] !== UNREADABLE) {
           const next = readStore();
           next[slotIndex] = null;
           writeStore(next);
@@ -506,7 +506,9 @@ export function GameApp() {
         return;
       }
       if (!dawnBegun(game) || slotIndex === null) return;
-      const stamped: Game = { ...game, displayVersion: VER, breached: game.breached ?? [] };
+      const repairing = readGuard()[slotIndex] === UNREADABLE;
+      const played = repairing ? withDamagedSaveNote(game) : game;
+      const stamped: Game = { ...played, displayVersion: VER, breached: played.breached ?? [] };
       const next = readStore();
       next[slotIndex] = { game: stamped, savedAt: Date.now() };
       if (!writeStore(next)) {
@@ -523,6 +525,7 @@ export function GameApp() {
       document.documentElement.setAttribute("data-lh-save", "1");
       setSaveError(null);
       stampFlags();
+      if (played !== game) setGame(played);
     } catch {
       setSaveError(SAVE_FAILED);
     }
@@ -755,13 +758,15 @@ export function GameApp() {
           setSaveError("This table is full.");
           return;
         }
-        const stamped: Game = { ...game, displayVersion: VER, breached: game.breached ?? [] };
         const next = readStore();
         let index = slotIndex;
         if (index === null || index < 0 || index > 2) {
           index = next.findIndex((s) => !s);
           if (index < 0) index = 0;
         }
+        const repairing = slotIndex !== null && index === slotIndex && readGuard()[index] === UNREADABLE;
+        const played = repairing ? withDamagedSaveNote(game) : game;
+        const stamped: Game = { ...played, displayVersion: VER, breached: played.breached ?? [] };
         next[index] = { game: stamped, savedAt: Date.now() };
         if (!writeStore(next)) {
           setSeatFull(true);
@@ -772,6 +777,7 @@ export function GameApp() {
         notes[index] = null;
         writeGuard(notes);
         setGuard(guardNotes());
+        if (played !== game) setGame(played);
         setSlotIndex(index);
         setSlots(next);
         writeDraftSlot(index, null);
