@@ -36,7 +36,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.330";
+const VER = "1.331";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -288,7 +288,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }

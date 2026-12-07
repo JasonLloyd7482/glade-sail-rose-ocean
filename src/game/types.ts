@@ -540,6 +540,7 @@ export type NightCmd =
   | { t: "antagonists" }
   | { t: "corrupt" }
   | { t: "act" }
+  | { t: "harbour"; playerId: string }
   | { t: "ninth" }
   | { t: "done" }
   | { t: "doss"; playerId: string }

@@ -285,7 +285,7 @@ export const TRAITS: TraitDef[] = [
   { id: "cp-quick", name: "Quick Study", kind: "boon", band: 2, calling: "captain", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: "Training an academic or occult skill costs 1 fewer XP, and never less than 1. With Bethlem's discount the total is still only 1 XP off. It does not apply to Start XP, and it never discounts a skill this calling starts at 3 or higher." },
   { id: "cp-legs", name: "Sea-Legs on Land", kind: "bane", band: 1, calling: "captain", names: [{ stat: "PER" }], text: "−1 to Perception scores at Society and Institution sites." },
   { id: "cp-scurvy", name: "Scurvy Gums", kind: "bane", band: 1, calling: "captain", text: "When you Rest to recover Health, recover 1 less, and never below 1." },
-  { id: "cp-harbour", name: "Harbour Dues", kind: "bane", band: 2, calling: "captain", text: "At the end of each Act, pay 2s in harbour dues (3s when Terror is 10 or more). If you don't pay, lose 1 Standing in Docks & Limehouse." },
+  { id: "cp-harbour", name: "Harbour Dues", kind: "bane", band: 2, calling: "captain", text: "At the end of each Act, Harbour Dues. Pay 2s, or lose 1 Standing in Docks & Limehouse. Pay 3s when Terror is 10 or more." },
   { id: "cp-delicate", name: "Delicate Constitution", kind: "bane", band: 1, calling: "captain", text: "Walks cost +1 Hour unless you take a cab." },
   { id: "cp-marked", name: "Marked by the Fog", kind: "bane", band: 2, calling: "captain", text: "If you lodge Exposed, a d6 of 1–2 raises a Fog-Wraith at your site." },
 ];

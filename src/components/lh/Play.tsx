@@ -689,7 +689,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                       onClick={() => go((g) => doAction(g, a.id))}
                       className={`min-h-11 px-3 py-2 text-left disabled:opacity-35 ${primary ? "bg-copper" : "border border-line bg-panel-2"}`}
                     >
-                      <span className={`font-display ${primary ? "text-ink" : "text-parchment"}`}>{a.enabled ? a.label : `${a.label} (${/Repay the \d+s first\.$/.test(a.detail) ? a.detail : a.detail.replace(/\.$/, "")})`}</span>
+                      <span className={`font-display ${primary ? "text-ink" : "text-parchment"}`}>{a.enabled || !a.detail ? a.label : `${a.label} (${/Repay the \d+s first\.$/.test(a.detail) ? a.detail : a.detail.replace(/\.$/, "")})`}</span>
                       {a.enabled ? <span className={`mt-0.5 block text-sm leading-snug ${primary ? "text-ink/80" : "text-parchment-dim"}`}>{a.detail}</span> : null}
                     </button>
                   );
@@ -1326,11 +1326,12 @@ function Modals({
   if (m.kind === "fork") {
     const lodging = m.title === "Safe lodging" || m.options.some((o) => o.id === "lodge-health" || o.id === "lodge-sanity");
     const nightChoice = m.title === "Night";
+    const harbour = m.options.some((o) => o.id.startsWith("harbour-"));
     return (
-      <Shell title={m.title} onClose={lodging || nightChoice ? undefined : () => go(dismissChooser)}>
+      <Shell title={m.title} onClose={lodging || nightChoice || harbour ? undefined : () => go(dismissChooser)}>
         <p>{readLedger(m.text)}</p>
         {m.options.map((o) => (
-          <button key={o.id} type="button" data-night-choice={nightChoice ? o.id : undefined} disabled={!!o.blocked} className="min-h-11 w-full border border-line px-3 py-2 text-left disabled:pointer-events-none disabled:opacity-40" onClick={() => go((g) => fork(g, o.id))}>
+          <button key={o.id} type="button" autoFocus={o.id.startsWith("harbour-pay:")} data-night-choice={nightChoice ? o.id : undefined} data-harbour={harbour ? o.id : undefined} disabled={!!o.blocked} className="min-h-11 w-full border border-line px-3 py-2 text-left disabled:pointer-events-none disabled:opacity-40" onClick={() => go((g) => fork(g, o.id))}>
             <span className="font-display">{readLedger(o.label)}</span>
             <span className="mt-0.5 block text-sm text-parchment-dim">{readLedger(o.blocked || o.detail)}</span>
           </button>

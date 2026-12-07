@@ -295,7 +295,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.330",
+    displayVersion: "1.331",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -1551,6 +1551,12 @@ function standingResult(g: Game, p: Player, area: string, n: number): string {
   const infAfter = Math.min(3, infBefore + 1);
   if (infAfter === infBefore) return `Standing in ${name} is at the floor (${before}). Infamy in ${name} is already at its cap.`;
   return `Standing in ${name} is at the floor (${before}). The loss becomes +1 Infamy in ${name} (${infBefore} → ${infAfter}).`;
+}
+function appendHarbour(g: Game, line: string) {
+  const entry = [...g.nightLog].reverse().find((e) => /^Act \d+ ends$/.test(e.title));
+  if (entry) entry.text = `${entry.text} ${line}`;
+  else g.nightLog.push({ title: "Harbour Dues", text: line });
+  log(g, line);
 }
 function addStanding(g: Game, p: Player, area: string, n: number, silent = false): string {
   const text = standingResult(g, p, area, n);
@@ -3884,12 +3890,25 @@ function nightThreshold(g: Game) {
 }
 const WATCH_TRUST = "They don't trust you enough yet to share the watch. Earn their trust with Shared confidence, once an Act: 1 Hour at Safe lodging, a Sanctified site, or a busy place.";
 const EXPOSED_WATCH = "No rest, but no shelter either: Exposed lodging still takes its toll tonight.";
+const ANCHOR_NIGHT = "Safe Anchorage: you ride at anchor. No Night Roll tonight.";
+const ANCHOR_WATCH = "There is no Night Roll tonight. You ride at anchor, so there is no watch to keep.";
+function nightAnchored(g: Game) {
+  return g.players.some((pl) => pl.alive && pl.flags.includes("anchor"));
+}
 function nightChoice(g: Game, p: Player): Modal {
   const high = (g.nightBase ?? g.terror) >= 8;
   const options: { id: string; label: string; detail: string; blocked?: string }[] = [];
   const kind = evidenceKind(watchEv(p.site));
   const exposed = safeHere(g, p) ? "" : ` ${EXPOSED_WATCH}`;
-  if (p.companion) {
+  const anchored = nightAnchored(g);
+  if (anchored && p.companion) {
+    options.push({
+      id: "watch-together",
+      label: "Keep watch together",
+      detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll.${exposed}`,
+      blocked: ANCHOR_WATCH,
+    });
+  } else if (p.companion) {
     const together = {
       id: "watch-together",
       label: "Keep watch together",
@@ -3904,10 +3923,11 @@ function nightChoice(g: Game, p: Player): Modal {
   options.push({
     id: "watch-alone",
     label: "Keep watch alone",
-    detail: `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightOdds(high, false)}${exposed}`,
+    detail: anchored ? `No rest. +1 ${kind} Evidence, −2 on the roll.${exposed}` : `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightOdds(high, false)}${exposed}`,
+    ...(anchored ? { blocked: ANCHOR_WATCH } : {}),
   });
   options.push({ id: "watch-sleep", label: "Sleep", detail: "You rest as usual. The Night Roll is unchanged." });
-  return { kind: "fork", title: "Night", text: nightThreshold(g), options };
+  return { kind: "fork", title: "Night", text: anchored ? ANCHOR_NIGHT : nightThreshold(g), options };
 }
 function refreshOpenNight(g: Game) {
   if (g.modal?.kind !== "fork" || g.modal.title !== "Night") return;
@@ -3923,6 +3943,7 @@ function grantWatchEvidence(g: Game, p: Player) {
 function chooseWatch(g: Game, id: string): Game {
   const p = P(g);
   if (p.flags.includes("night-watch")) return g;
+  if (nightAnchored(g) && id !== "watch-sleep") return g;
   if (id === "watch-together") {
     if (!p.companion || p.companion.bond <= 0) return g;
     p.companion.bond -= 1;
@@ -4122,9 +4143,11 @@ function advanceNightNow(g0: Game, depth = 0): Game {
       log(g, line);
     }
   } else if (cmd.t === "nightroll") {
+    const anchored = nightAnchored(g);
+    if (anchored) g.nightLog.push({ title: "Safe Anchorage", text: "You rode at anchor. The night did not roll its die." });
     if (g.breathing) {
       g.nightLog.push({ title: "Breathing room", text: "A stage was finished today. The night does not roll its die." });
-    } else {
+    } else if (!anchored) {
       let seed = g.seed;
       let face: number;
       let other: number | null = null;
@@ -4443,19 +4466,38 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         bills.push(`Half-Pay and Mess Bills. ${pl.name} cannot pay 1s. ${note}`);
       }
     }
+    const harbourWait: string[] = [];
     for (const pl of g.players) {
       if (!pl.alive || !pl.traits.includes("cp-harbour")) continue;
       const due = g.terror >= 10 ? 3 : 2;
-      if (pl.shillings >= due) {
-        loseMoney(pl, due);
-        bills.push(`Harbour Dues. ${pl.name} pays ${due}s. Purse ${pl.shillings}s.`);
-      } else {
+      if (pl.shillings < due) {
         const note = addStanding(g, pl, "docks", -1, true);
-        bills.push(`Harbour Dues. ${pl.name} does not pay ${due}s. ${note}`);
-      }
+        bills.push(`Harbour Dues. You haven't enough to pay ${due}s in harbour dues. You lose 1 Standing in Docks & Limehouse. ${note}`);
+      } else harbourWait.push(pl.id);
     }
     for (const line of bills) log(g, line);
     g.nightLog.push({ title: `Act ${g.act} ends`, text: `${majority} ${lines.join(" ") || "No district has a majority."}${bills.length ? ` ${bills.join(" ")}` : ""}` });
+    for (const id of harbourWait.reverse()) g.nightQ.unshift({ t: "harbour", playerId: id });
+  } else if (cmd.t === "harbour") {
+    const pl = g.players.find((p) => p.id === cmd.playerId && p.alive && p.traits.includes("cp-harbour"));
+    if (pl) {
+      const due = g.terror >= 10 ? 3 : 2;
+      if (pl.shillings < due) {
+        const note = addStanding(g, pl, "docks", -1, true);
+        appendHarbour(g, `Harbour Dues. You haven't enough to pay ${due}s in harbour dues. You lose 1 Standing in Docks & Limehouse. ${note}`);
+      } else {
+        g.modal = {
+          kind: "fork",
+          title: "Harbour Dues",
+          text: `Harbour Dues. Pay ${due}s, or lose 1 Standing in Docks & Limehouse.`,
+          options: [
+            { id: `harbour-pay:${pl.id}:${due}`, label: `Pay ${due}s`, detail: `Purse becomes ${pl.shillings - due}s.` },
+            { id: `harbour-refuse:${pl.id}:${due}`, label: "Refuse: lose 1 Standing in Docks & Limehouse.", detail: "Standing in Docks & Limehouse falls by 1." },
+          ],
+        };
+        return g;
+      }
+    }
   } else if (cmd.t === "ninth") {
     const unresolved = g.imperatives.filter((i) => i.stage < 4).length;
     const rose = unresolved ? addTerror(g, unresolved * 3, "Unresolved dooms present their bill.") : "";
@@ -6117,6 +6159,29 @@ function forkNow(g0: Game, id: string): Game {
   if (id === "hold-2h" || id === "hold-1h1s" || id === "hold-2s") return settleHoldSplit(g, id);
   if (id.startsWith("peek-")) return grantPeek(g, id);
   if (id === "calm-comp" || id === "calm-self" || id.startsWith("calm-player:")) return finishCalm(g, id);
+  if (id.startsWith("harbour-pay:") || id.startsWith("harbour-refuse:")) {
+    const pay = id.startsWith("harbour-pay:");
+    const bits = id.split(":");
+    const pid = bits[1] ?? "";
+    const due = Number(bits[2] ?? 0);
+    const pl = g.players.find((x) => x.id === pid);
+    if (pl && due > 0) {
+      let line: string;
+      if (pay && pl.shillings >= due) {
+        loseMoney(pl, due);
+        line = `Harbour Dues. ${pl.name} pays ${due}s. Purse ${pl.shillings}s.`;
+      } else if (pay) {
+        const note = addStanding(g, pl, "docks", -1, true);
+        line = `Harbour Dues. You haven't enough to pay ${due}s in harbour dues. You lose 1 Standing in Docks & Limehouse. ${note}`;
+      } else {
+        const note = addStanding(g, pl, "docks", -1, true);
+        line = `Harbour Dues. ${pl.name} does not pay ${due}s. ${note}`;
+      }
+      appendHarbour(g, line);
+    }
+    g.modal = { kind: "night" };
+    return advanceNight(g);
+  }
   if (id === "lodge-health" || id === "lodge-sanity") {
     const flag = g.flags.find((f) => f.startsWith("lodge:"));
     const pid = flag?.slice(6);
@@ -7499,8 +7564,9 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   const paper = !!riteDef && riteDef.id === "warrant" && p.traits.includes("in-paper");
   const riteHours = paper ? 2 : 1;
   const riteOn = !p.used.rite && p.hours >= riteHours;
-  const riteDetail = p.used.rite ? "once per Act, done" : p.hours < riteHours ? (paper ? "needs 2 hours" : "needs 1 hour") : paper ? "2 hours. Paper Trail. Using the Warrant Card costs +1 Hour." : "1 hour, once an Act.";
-  add("rite", riteName, riteDetail, riteOn);
+  const anchorUsed = !!riteDef && riteDef.id === "anchor" && p.used.rite;
+  const riteDetail = anchorUsed ? "" : p.used.rite ? "once per Act, done" : p.hours < riteHours ? (paper ? "needs 2 hours" : "needs 1 hour") : paper ? "2 hours. Paper Trail. Using the Warrant Card costs +1 Hour." : "1 hour, once an Act.";
+  add("rite", anchorUsed ? "Used this Act" : riteName, riteDetail, riteOn);
   if (p.hours >= 1) add("pass", "Pass the day", passDetail, true);
   if (remembersFace(p)) {
     const secrets = g.antagonists.some((a) => a.gone === 0) || !!p.companion;

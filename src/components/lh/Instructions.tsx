@@ -216,6 +216,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "Safe lodging is a bed you can pay for. Exposed lodging lets the night tax Health or Sanity.",
       "An Omen is the night naming one site to worsen. A ward already there stops it. A Breach is a corrupted place struck again, and it spreads to a neighboring site.",
       "When a foe worsens a site, the Night Telegram names the foe and the site under Antagonists and under Site Changes.",
+      "Harbour Dues. Pay 2s, or lose 1 Standing in Docks & Limehouse. Pay 3s when Terror is 10 or more.",
     ],
     rows: [
       { pin: 1, label: "Pass the day" },
