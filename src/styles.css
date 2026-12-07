@@ -864,6 +864,25 @@ html {
   filter: grayscale(0.45) sepia(0.22) brightness(0.82);
 }
 
+.lh-plate {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background: #d7cbb8;
+  border: 1px solid #c4894a;
+  box-shadow: 0 0 0 1px rgba(18, 14, 10, 0.55), 0 10px 22px rgba(8, 6, 4, 0.42);
+}
+.lh-plate img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .lh-manual {
   box-sizing: border-box;
   position: relative;

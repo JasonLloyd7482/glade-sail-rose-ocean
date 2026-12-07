@@ -23,7 +23,7 @@ import {
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SKILL_NAME, STAT_NAME } from "@/game/labels";
-import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT, bandWord, cabinetNote, cabinetReady, isCabinet, pastEffect } from "@/game/people";
+import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT, bandWord, cabinetNote, cabinetReady, callingStars, focusLocked, isCabinet, pastEffect } from "@/game/people";
 import { shuffle } from "@/game/rng";
 import { SITE_BY_ID } from "@/game/world";
 import type { Draft, Game, SkillId } from "@/game/types";
@@ -36,7 +36,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.329";
+const VER = "1.330";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -288,7 +288,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1206,7 +1206,7 @@ function DoomCol({
 
 function LockMark() {
   return (
-    <span title="No Boons for stats you start at 7+ or skills at 3+" className="ml-1 inline-flex align-middle text-copper" aria-label="No Boons for stats you start at 7+ or skills at 3+">
+    <span title="No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher." className="ml-1 inline-flex align-middle text-copper" aria-label="No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.">
       <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
         <rect x="2.2" y="5.2" width="7.6" height="5.2" fill="none" stroke="currentColor" strokeWidth="1" />
         <path d="M3.6 5.2V3.6a2.4 2.4 0 0 1 4.8 0V5.2" fill="none" stroke="currentColor" strokeWidth="1" />
@@ -1247,7 +1247,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
   const successor = game.flags.includes("heir");
   const fallen = successor ? game.players[game.createIndex] : undefined;
   const seated = !successor && game.players.length >= game.playerCount && Object.keys(game.sites).length === 0;
-  const ready = (!!d.professionId && !!d.backId && temperOk && d.name.trim().length > 0) || seated;
+  const ready = (!!d.professionId && !!d.backId && temperOk) || seated;
 
   return (
     <main className="min-h-screen px-3 py-6">
@@ -1278,7 +1278,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <input
               value={d.name}
               onChange={(e) => go((g) => draftName(g, e.target.value))}
-              placeholder="A name the street can repeat"
+              placeholder={prof?.sample || "A name the street can repeat"}
               className="mt-4 w-full border border-line bg-ink px-3 py-3 text-parchment outline-none focus:border-copper"
             />
             <button type="button" className="mt-4 min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "calling"))}>
@@ -1292,7 +1292,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <div className="flex items-end justify-between gap-3">
               <h1 className="font-display text-3xl text-parchment">The calling</h1>
               <button type="button" className="min-h-11 text-sm text-copper" onClick={() => setStars(!stars)}>
-                {stars ? "Show every board" : "Beginners only"}
+                {stars ? "Show every board" : "Show beginners only"}
               </button>
             </div>
             {game.playerCount >= 3 ? <p className="mt-2 text-sm text-parchment-dim">Three boards are dealt. Keep one.</p> : null}
@@ -1309,8 +1309,13 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                     <span className="min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-display text-xl text-parchment">{p.name}</span>
-                      {p.star ? <span className="text-xs tracking-widest text-copper">BEGINNER</span> : null}
+                      <span className="flex shrink-0 items-baseline gap-2">
+                        {callingStars(p.id) === 2 ? <span className="text-xs tracking-widest text-copper">★★</span> : null}
+                        {p.star ? <span className="text-xs tracking-widest text-copper">BEGINNER</span> : null}
+                      </span>
                     </div>
+                    <p className="font-display text-base text-parchment">{p.sample}</p>
+                    {on ? <p className="text-sm text-parchment-dim">The card offers {p.sample}. You may keep it, or write your own.</p> : null}
                     <p className="text-parchment-dim">{p.blurb}</p>
                     <p className="mt-2 text-sm text-parchment-dim">
                       Starts at {SITE_BY_ID[p.start]?.name} · income {shillings(p.income)} · purse {shillings(p.purse)} · start XP {professionXp(p)}
@@ -1319,7 +1324,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                       {(["STR", "CHA", "LOR", "PER", "INT", "WIL"] as const).map((k, i, arr) => (
                         <span key={k}>
                           {k} {p.stats[k]}
-                          {p.stats[k] >= 7 || (p.id === "surgeon" && k === "PER") ? <LockMark /> : null}
+                          {p.stats[k] >= 7 ? <LockMark /> : null}
                           {i < arr.length - 1 ? "  ·  " : ""}
                         </span>
                       ))}
@@ -1398,6 +1403,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 <h1 className="font-display text-3xl text-parchment">Keep a boon and a bane</h1>
                 <p className="mt-2 text-parchment-dim">Choose 1 Boon and 1 Bane from 5 Boons and 5 Banes. A second Boon is allowed only with a second Bane. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test.</p>
                 <p className="mt-2 text-parchment-dim">Quick Study only changes what Training costs. It does not raise any score, and it does not count as naming a skill when you choose a Boon and a Bane.</p>
+                <p className="mt-2 text-sm text-parchment-dim"><LockMark /> Missing a Boon? No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.</p>
                 <p className="mt-2 text-copper">{cabinetNote(d.professionId, d.traitIds)}</p>
               </>
             ) : (
@@ -1415,6 +1421,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 return (
                   <button key={id} type="button" onClick={() => go((g) => draftTrait(g, id))} className={`min-h-11 border p-3 text-left ${on ? "border-copper bg-panel-2" : "border-line"}`}>
                     <span className="font-display text-xl text-parchment">{t.name}</span>
+                    {cabinet && t.kind === "boon" && focusLocked(d.professionId, t) ? <LockMark /> : null}
                     <span className="ml-2 text-xs uppercase tracking-widest text-copper">{band ? `${band} · ${t.kind}` : t.kind}</span>
                     <span className="mt-1 block text-parchment-dim">{t.text}</span>
                   </button>

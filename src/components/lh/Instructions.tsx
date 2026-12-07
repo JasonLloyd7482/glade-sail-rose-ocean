@@ -106,7 +106,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "Choose 1 of 4 Pasts.",
       "Keep 1 Boon and 1 Bane, or 2 and 2.",
       "A Band II Boon needs a Band II Bane.",
-      "A lock sits on a 7+ Primary or a 3+ starting Skill, before the Past.",
+      "No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.",
       "Traits add at most +1 to one test.",
     ],
     clauses: CLAUSES,
@@ -125,7 +125,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "The lock",
-        text: "A lock sits on any Boon that would raise a 7+ Primary or a 3+ starting Skill on the printed Calling, before the Past.",
+        text: "No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.",
       },
       {
         heading: "Names on the sheet",

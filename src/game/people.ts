@@ -132,16 +132,16 @@ export const PROFESSIONS: Profession[] = [
   P("agent", "Discreet Private Inquiry Agent", "Inquiry agent", true, "Mr. Jonah Pike", "A shuttered lantern and a doorway he treats as a profession.", "L-DL3", 3, 6, [5, 5, 4, 7, 6, 6], { investigation: 3, stealth: 2, deception: 1 }, [pas("investigation_plus", "Case Notes", "A full success on Investigation gains extra evidence of the site's kind."), pas("deception_clean", "No Witnesses", "Complicated Deception successes never give Infamy.")], rite("casefile", "The File Marked Private", "Once an Act: read the title of the next hidden stage of either doom, in your journal."), "Subject. Observation. Conclusion. Doubt.", { id: "w_isolated_cha", text: "While Isolated, Charm tests are at −1." }, { id: "s_stealth_decline", text: "You may decline one landing encounter a day even without Stealth 4. Horrors still see you." }, personal("Two Cities, One Man", "The client paid for a man who was seen on two docks at the same hour.", "L-DL3", "A6", "PER", "investigation", "CHA", "deception")),
   P("keeper", "Stoic Asylum Keeper", "Keeper", true, "Mr. Obadiah Stoke", "Keys, straps, and a voice that can make a ward go quiet.", "L-SB4", 3, 5, [7, 4, 4, 6, 5, 7], { intimidation: 2, medicine: 2, mesmerism: 2 }, [pas("wil_institution", "The Ward Is Listening", "+1 Willpower at Institutions."), pas("rest_sanity", "Lights Out", "Rest restores 1 extra Sanity.")], rite("keys", "Stronger Restraints", "Once an Act, at an Institution: recover 3 Sanity. At Terror 10+, also lose 1 Health."), "Dry, clinical, cracking along the keys.", { id: "w_confront_fail", text: "Failing a confrontation round costs 1 extra Sanity." }, { id: "s_horror_adv", text: "Advantage on the horror check that opens a confrontation." }, personal("The Combination", "A patient recited a lock you have never owned. The lock, somewhere, opened.", "L-SB4", "L-SB3", "WIL", "mesmerism", "STR", "intimidation")),
   P("smuggler", "Wily Thames Smuggler", "Smuggler", false, "Sal Hughes", "Oilskins, a wherry, and a superstition for every bend in the river.", "L-DL1", 3, 6, [6, 5, 4, 6, 5, 5], { navigation: 3, streetwise: 4, stealth: 1 }, [pas("river_free", "Known to the Watermen", "River and packet legs are free and cost 1 fewer Hour."), pas("friendly_coin", "A Cut of the Cargo", "Friendly full successes pay 1 extra shilling.")], rite("tide", "Night Tide", "Once an Act: your next steamship or packet costs no fare and 1 fewer Hour."), "Cockney, pragmatic, never the first to name a thing.", { id: "w_voyage_sanity", text: "Each time you come ashore from overnight travel, lose 1 Sanity." }, { id: "s_hazard_pass", text: "Expedition hazards pass automatically." }, personal("The Crate That Breathed", "It was addressed to you. The clerk swears he did not write the name.", "L-DL1", "E10", "PER", "navigation", "CHA", "streetwise")),
-  P("darling", "Society Darling", "Darling", false, "Miss Lavinia Croft", "Pearls, a fan, and a smile that sometimes smiles back a moment late.", "L-MB1", 4, 10, [3, 8, 5, 5, 5, 5], { etiquette: 3, seduction: 2, deception: 2 }, [pas("society_standing", "The Room Agrees", "A full Charm success at a Society site grants 1 Standing."), pas("friendly_coin", "Favours", "Friendly full successes pay 1 extra shilling.")], rite("room", "One Must Circulate", "Once an Act: set this area's Mood to Hopeful, unless it is Corrupted or Sanctified. At Terror 10+, lose 1 Sanity."), "Witty, arch, and increasingly careful.", { id: "w_cha_complicated", text: "A complicated Charm success costs 1s." }, { id: "s_society_cha", text: "+1 Charm at Society sites." }, personal("The Fourth House", "Three houses have closed their doors. The fourth sent a carriage without a driver.", "L-MB1", "L-MB2", "CHA", "etiquette", "INT", "investigation")),
+  P("darling", "Society Darling", "Darling", true, "Miss Lavinia Croft", "Pearls, a fan, and a smile that sometimes smiles back a moment late.", "L-MB1", 4, 10, [3, 8, 5, 5, 5, 5], { etiquette: 3, seduction: 2, deception: 2 }, [pas("society_standing", "The Room Agrees", "A full Charm success at a Society site grants 1 Standing."), pas("friendly_coin", "Favours", "Friendly full successes pay 1 extra shilling.")], rite("room", "One Must Circulate", "Once an Act: set this area's Mood to Hopeful, unless it is Corrupted or Sanctified. At Terror 10+, lose 1 Sanity."), "Witty, arch, and increasingly careful.", { id: "w_cha_complicated", text: "A complicated Charm success costs 1s." }, { id: "s_society_cha", text: "+1 Charm at Society sites." }, personal("The Fourth House", "Three houses have closed their doors. The fourth sent a carriage without a driver.", "L-MB1", "L-MB2", "CHA", "etiquette", "INT", "investigation")),
   P("novelist", "Gothic Novelist", "Novelist", false, "Mrs. Catherine Lloyd", "The ink runs off the page and into the fog, which has started to read.", "L-TC2", 2, 5, [4, 5, 7, 6, 6, 7], { ancient: 1, occult: 2, deception: 2 }, [pas("lore_ruin", "Field Notes", "+1 Lore at ruins."), pas("ancient_clue", "A Line in the Margin", "A full success on Ancient Languages yields 1 Arcane evidence.")], rite("chapter", "A Chapter the Fog Wrote", "Once an Act: gain 1 Arcane and 1 Testimony. At Terror 10+, lose 1 Sanity."), "Literary, florid, no longer sure who holds the pen.", { id: "w_natural12", text: "A natural 12 costs 1 Sanity even before the Terror learns the trick." }, { id: "s_journal_xp", text: "The first Ripple each day grants 1 XP." }, personal("The Chapter You Didn't Write", "It is in your hand. The prose is better than yours. The ending is your name.", "L-TC2", "E5", "LOR", "occult", "CHA", "deception")),
   P("barrister", "Shadowed Barrister", "Barrister", false, "Mr. Crispin Holt", "Horsehair, a gown, and a gavel's shadow that has too many teeth.", "L-TC1", 3, 8, [4, 6, 6, 5, 7, 5], { deception: 2, etiquette: 2, investigation: 1 }, [pas("deception_clean", "Without Prejudice", "Complicated Deception successes never give Infamy."), pas("society_standing", "Learned Counsel", "A full Charm success at a Society site grants 1 Standing.")], rite("gavel", "In the Matter of the Fog", "Once an Act: remove 1 Infamy, or gain 1 Standing if you have none here."), "Precise. Everything is a matter of record.", { id: "w_law", text: "A failed Deception test gives 1 Infamy." }, { id: "s_bank_vp", text: "If you end an Act with 10s or more in the vault, gain 1 VP." }, personal("Crown Against the Fog", "The brief is sealed with a star. The hearing is set for a day that may not happen.", "L-TC1", "L-TC4", "INT", "investigation", "CHA", "etiquette")),
   P("siren", "Music Hall Siren", "Siren", false, "Miss Delphine Marsh", "Limelight, and a balcony that applauds whether or not she has sung.", "L-SB2", 3, 6, [4, 8, 4, 6, 5, 6], { seduction: 3, deception: 2, streetwise: 1 }, [pas("seduction_bond", "They Lean In", "Hired companions start at Bond 1."), pas("society_standing", "Encore", "A full Charm success at a Society site grants 1 Standing.")], rite("portrait", "The Bow", "Once an Act: gain 2s and 1 Standing in this area. At Terror 8+, also lose 1 Sanity."), "Lyrical, theatrical, listening for hands.", { id: "w_testimony_sanity", text: "The first Testimony you gain each day costs 1 Sanity." }, { id: "s_society_cha", text: "+1 Charm at Society sites." }, personal("No Hands", "Something in the balcony clapped. You took the bow anyway.", "L-SB2", "L-MB1", "CHA", "seduction", "INT", "deception")),
-  P("strongman", "Thames Dock Strongman", "Strongman", false, "Bartholomew Rook", "Bare forearms, a chain, and a politeness he saves for the river.", "L-DL3", 2, 8, [8, 4, 5, 5, 5, 5], { intimidation: 3, survival: 2, streetwise: 2, firearms: 1 }, [pas("soak", "I'll Take That", "Once a day, ignore up to 2 Health loss from a single effect."), pas("confront_hit", "The First Blow", "Your first full success in a confrontation scores 1 extra hit.")], rite("brawn", "I Answer", "Once an Act: restore 3 Health and gain 1 Standing here."), "Gruff, then unexpectedly like a hymn.", { id: "w_purse", text: "At Dawn, if your purse holds more than 6s, lose 1s to old debts." }, { id: "s_force", text: "Force tests are at +1." }, personal("The River Asked", "It asked your name. You answered. You always answer. It has started answering back.", "L-DL3", "L-DL1", "STR", "intimidation", "WIL", "survival")),
+  P("strongman", "Thames Dock Strongman", "Strongman", true, "Bartholomew Rook", "Bare forearms, a chain, and a politeness he saves for the river.", "L-DL3", 2, 8, [8, 4, 5, 5, 5, 5], { intimidation: 3, survival: 2, streetwise: 2, firearms: 1 }, [pas("soak", "I'll Take That", "Once a day, ignore up to 2 Health loss from a single effect."), pas("confront_hit", "The First Blow", "Your first full success in a confrontation scores 1 extra hit.")], rite("brawn", "I Answer", "Once an Act: restore 3 Health and gain 1 Standing here."), "Gruff, then unexpectedly like a hymn.", { id: "w_purse", text: "At Dawn, if your purse holds more than 6s, lose 1s to old debts." }, { id: "s_force", text: "Force tests are at +1." }, personal("The River Asked", "It asked your name. You answered. You always answer. It has started answering back.", "L-DL3", "L-DL1", "STR", "intimidation", "WIL", "survival")),
   P(
     "captain",
     "Cursed Naval Captain",
     "Captain",
-    false,
+    true,
     "Captain Josiah Keel",
     "A sextant, salt on the cuffs, and a crew of shadows who still take watches.",
     "L-DL1",
@@ -274,7 +274,7 @@ export const TRAITS: TraitDef[] = [
   { id: "hs-face", name: "Never Forgets a Face", kind: "boon", band: 1, calling: "surgeon", text: "Once an Act, peek an antagonist's or a companion's secret." },
   { id: "hs-quick", name: "Quick Study", kind: "boon", band: 2, calling: "surgeon", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: "Training an academic or occult skill costs 1 fewer XP, and never less than 1. With Bethlem's discount the total is still only 1 XP off. It does not apply to Start XP, and it never discounts a skill this calling starts at 3 or higher." },
   { id: "hs-nerves", name: "Operating-Theatre Nerves", kind: "bane", band: 1, calling: "surgeon", names: [{ skill: "medicine" }], text: "−1 to Medicine scores at Institution sites." },
-  { id: "hs-voice", name: "Haunted by Her Voice", kind: "bane", band: 1, calling: "surgeon", text: "On a Night Roll that adds Terror, lose 1 Sanity. Breathing Room skips the roll, so this does not fire." },
+  { id: "hs-voice", name: "The Patient's Voice", kind: "bane", band: 1, calling: "surgeon", text: "Someone you could not save still speaks on the nights Terror rises." },
   { id: "hs-wait", name: "Waiting Room Full", kind: "bane", band: 2, calling: "surgeon", text: "Each time you heal Health at an Institution action, that action costs 1 more Hour. Not Rest, Items, or Companions." },
   { id: "hs-debt", name: "In Debt: Mayfair & Belgravia", kind: "bane", band: 1, calling: "surgeon", text: "Market prices are +1s in Mayfair & Belgravia. This debt is not Infamy." },
   { id: "hs-marked", name: "Marked by the Fog", kind: "bane", band: 2, calling: "surgeon", text: "If you lodge Exposed, a d6 of 1–2 raises a Fog-Wraith at your site." },
@@ -429,7 +429,6 @@ function lockedKeys(professionId: string): Set<string> {
   if (!prof) return keys;
   for (const k of STATS) if (prof.stats[k] >= 7) keys.add(`stat:${k}`);
   for (const [id, n] of Object.entries(prof.skills)) if ((n ?? 0) >= 3) keys.add(`skill:${id}`);
-  if (professionId === "surgeon") keys.add("stat:PER");
   return keys;
 }
 
@@ -491,18 +490,50 @@ export function trainOffer(professionId: string | null | undefined, traits: stri
   return { cost: Math.max(1, next - off), barred: locked, named: off > 0 && quick && !locked, bethlem: bethlem && off > 0 };
 }
 
+const LOCK_LINE = "No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.";
+
 export function traitHint(professionId: string | null | undefined, current: string[], id: string): string {
-  if (!professionId || !isCabinet(professionId) || current.includes(id)) return "";
+  if (!professionId || current.includes(id)) return "";
   if (canTakeTrait(professionId, current, id)) return "";
   const t = traitOf(id);
-  if (!t || t.kind !== "bane" || (t.band ?? 1) !== 1) return "";
-  const picked = current.map(traitOf).filter((x): x is TraitDef => !!x);
-  if (!picked.some((b) => b.kind === "boon" && (b.band ?? 1) === 2)) return "";
-  const withThis = [...picked, t];
-  const boons = withThis.filter((x) => x.kind === "boon");
-  const banes = withThis.filter((x) => x.kind === "bane");
-  if (matchBands(boons, banes)) return "";
-  return "Pick a Band II Bane to match your Band II Boon.";
+  const fallback = "You can't take this with the Calling and Traits you have.";
+  if (!t) return fallback;
+  if (focusLocked(professionId, t)) return `You can't take this: ${LOCK_LINE}`;
+  const picked = [...current.map(traitOf).filter((x): x is TraitDef => !!x), t];
+  if (picked.some((a, i) => picked.slice(i + 1).some((b) => focusClash(a, b)))) return "You can't take this: A Boon and a Bane may not name the same Primary or Skill.";
+  const boons = picked.filter((x) => x.kind === "boon");
+  const banes = picked.filter((x) => x.kind === "bane");
+  if (t.kind === "boon" && boons.length > banes.length) return "You can't take this: A second Boon is allowed only with a second Bane.";
+  if (boons.length && banes.length && !matchBands(boons, banes)) return "You can't take this: A Band II Boon needs a Band II Bane.";
+  return fallback;
+}
+
+const CALLING_STARS: Record<string, 1 | 2 | 3> = {
+  scholar: 2,
+  inspector: 1,
+  surgeon: 2,
+  vicar: 2,
+  occultist: 3,
+  urchin: 1,
+  reporter: 2,
+  officer: 1,
+  medium: 2,
+  antiquarian: 2,
+  apothecary: 2,
+  agent: 1,
+  keeper: 1,
+  smuggler: 2,
+  darling: 2,
+  novelist: 3,
+  barrister: 2,
+  siren: 2,
+  strongman: 1,
+  captain: 2,
+  aristocrat: 2,
+};
+
+export function callingStars(id: string): 1 | 2 | 3 {
+  return CALLING_STARS[id] ?? 2;
 }
 
 export const COMPANIONS: CompanionDef[] = [

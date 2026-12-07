@@ -851,7 +851,25 @@ function Ghost({ children, onClick }: { children: string; onClick: () => void })
   );
 }
 
-function Shell({ title, onClose, children, footer }: { title: string; onClose?: () => void; children: ReactNode; footer?: ReactNode }) {
+const PLATE_ALT: Record<string, string> = {
+  st4: "A foggy, empty street at night with the same gas lamp repeating farther down.",
+  wc4: "An open doss-house door onto a dark room of empty cots and one candle.",
+  mb2: "Guests in a dim ballroom, their fans all turned toward the empty floor.",
+  dl2: "A long pipe on a low table, its smoke curling in loops, in a dim back room.",
+  sb2: "A long, bare asylum ward of empty cots, with faint scratch marks on the far wall.",
+  lamplighter: "A lamplighter, seen from behind, walks up a street putting out the lamps; those behind him are dark, those ahead still lit.",
+};
+
+function EncounterPlate({ id }: { id: string }) {
+  const alt = PLATE_ALT[id];
+  return (
+    <div className="lh-plate mb-3" data-plate={alt ? id : "plain"}>
+      {alt ? <img src={`/plates/${id}.jpg`} alt={alt} /> : null}
+    </div>
+  );
+}
+
+function Shell({ title, onClose, children, footer, plate }: { title: string; onClose?: () => void; children: ReactNode; footer?: ReactNode; plate?: ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-lamp/80 p-3 sm:items-center" onClick={onClose}>
       <div className="plate lamp-glow flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden p-4 text-parchment" onClick={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
@@ -863,6 +881,7 @@ function Shell({ title, onClose, children, footer }: { title: string; onClose?: 
             </button>
           ) : null}
         </div>
+        {plate}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain text-[1.05rem] leading-snug">{children}</div>
         {footer}
       </div>
@@ -902,9 +921,12 @@ function Modals({
     const locked = m.ctx.type === "encounter" || m.ctx.type === "confront" || m.ctx.type === "horror";
     const rollClose = m.ctx.type === "encounter" || m.ctx.type === "discovery" ? () => go(parkEncounter) : !view && !locked ? () => go(dismissChooser) : undefined;
     const slipAway = !view && m.ctx.type === "encounter" && canDecline(game);
+    const plateId = m.ctx.type === "antagonist" ? m.ctx.antId : m.ctx.type === "encounter" ? (m.cardId ?? "") : "";
+    const plated = m.ctx.type === "encounter" || m.ctx.type === "antagonist";
     return (
       <Shell
         title={m.title}
+        plate={plated ? <EncounterPlate id={plateId} /> : undefined}
         onClose={rollClose}
         footer={
           slipAway ? (

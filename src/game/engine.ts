@@ -295,7 +295,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.329",
+    displayVersion: "1.330",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -436,7 +436,6 @@ export function draftProf(g0: Game, id: string): Game {
   d.professionId = id;
   d.hint = undefined;
   const prof = PROF_BY_ID[id]!;
-  d.name = d.name.trim() ? d.name : prof.sample;
   const pasts = CALLING_PASTS[id] ?? ["widowed", "veteran"];
   d.backOptions = [...pasts];
   if (d.backId && !pasts.includes(d.backId)) d.backId = null;
@@ -619,7 +618,7 @@ export function confirmInvestigator(g0: Game): Game {
     return g;
   }
   const d = g.draft;
-  if (!d?.professionId || !d.backId || !d.name.trim()) return g;
+  if (!d?.professionId || !d.backId) return g;
   if (isCabinet(d.professionId)) {
     if (!cabinetReady(d.professionId, d.traitIds)) return g;
   } else {
@@ -3204,7 +3203,7 @@ function applyEffs(g: Game, p: Player, effs: Eff[]): string[] {
             const beforeS = p.sanity;
             hurt(g, p, 0, 1);
             const lost = beforeS - p.sanity;
-            notes.push(lost ? `−${lost} Sanity, the first healing of the day` : "The first healing of the day costs no further Sanity.");
+            notes.push(lost ? `−${lost} Sanity (The First Kindness): the first healing of the day` : "The first healing of the day costs no further Sanity.");
           }
         } else hurt(g, p, -e.health, 0);
         const delta = p.health - beforeH;
@@ -4199,8 +4198,8 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         for (const pl of g.players) {
           if (!pl.alive || !pl.traits.includes("hs-voice")) continue;
           hurt(g, pl, 0, 1);
-          voice.push("Haunted by Her Voice −1 S");
-          log(g, "Haunted by Her Voice −1 S");
+          voice.push("The Patient's Voice −1 S");
+          log(g, "The Patient's Voice −1 S");
         }
         const result = rose || (dream ? "Terror rises by 1. Dream Vision." : "Terror rises by 1.");
         g.nightLog.push({ title: "Night roll", text: `${rollBit}${watchBit} ${result}${voice.length ? ` ${voice.join(" ")}` : ""}`.replace(/\s{2,}/g, " ").trim() });
@@ -5076,6 +5075,56 @@ export function debugRearm(g0: Game): Game {
   g.seenCards = (g.seenCards ?? []).filter((id) => CARD_BY_ID[id]?.site !== key);
   const seen = g.seenToday[p.id];
   if (seen) g.seenToday[p.id] = seen.filter((id) => id !== key);
+  return g;
+}
+
+/** Add one item already in the game. A full pack is left as it is. */
+export function debugGiveItem(g0: Game, id: string): Game {
+  const g = clone(g0);
+  const p = g.players[g.active];
+  const def = ITEMS.find((i) => i.id === id);
+  if (!p || !def) return g0;
+  if (p.items.filter((i) => !i.legacy).length >= carryLimit(p)) {
+    g.notice = "Pack full.";
+    return g;
+  }
+  p.items.push({ id: def.id, uses: def.uses });
+  if (g.notice === "Pack full.") g.notice = null;
+  return g;
+}
+
+/** Open an encounter or antagonist card that is already in the game. */
+export function debugDrawEncounter(g0: Game, id: string): Game {
+  const g = clone(g0);
+  if (g.screen !== "play" || !g.players.length || g.result) return g0;
+  const card = CARD_BY_ID[id];
+  if (card) {
+    g.seenCards ??= [];
+    if (!g.seenCards.includes(card.id)) g.seenCards.push(card.id);
+    g.modal = {
+      kind: "roll",
+      title: card.title,
+      flavor: card.flavor,
+      category: card.category,
+      approaches: card.approaches,
+      cardId: card.id,
+      ctx: { type: "encounter" },
+    };
+    return g;
+  }
+  const def = ANTAGONISTS.find((a) => a.id === id);
+  if (!def) return g0;
+  const alt = def.alt ?? { stat: def.test.stat === "WIL" ? ("INT" as const) : ("WIL" as const), skill: def.test.stat === "WIL" ? ("investigation" as const) : ("occult" as const), diff: def.test.diff };
+  g.modal = {
+    kind: "roll",
+    title: def.name,
+    flavor: def.text,
+    approaches: [
+      { id: "A", label: testName(def.test), test: def.test, full: [], complicated: [], failure: [] },
+      { id: "B", label: testName(alt), test: alt, full: [], complicated: [], failure: [] },
+    ],
+    ctx: { type: "antagonist", antId: def.id },
+  };
   return g;
 }
 

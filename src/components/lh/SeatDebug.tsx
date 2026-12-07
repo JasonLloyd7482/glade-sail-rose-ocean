@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugHoursZero, debugJump, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugScore, debugSeason, debugSite, debugStanding, debugTriggerNight, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
-import { IMP_BY_ID } from "@/game/cards";
+import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugScore, debugSeason, debugSite, debugStanding, debugTriggerNight, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
+import { ENCOUNTERS, IMP_BY_ID } from "@/game/cards";
 import { COMPANIONS, TRAITS } from "@/game/people";
-import { SITES } from "@/game/world";
+import { ANTAGONISTS, ITEMS, SITES } from "@/game/world";
 import type { Game } from "@/game/types";
 
 const PHASES = ["dawn", "day", "night"] as const;
@@ -66,6 +66,8 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
   const [armed, setArmed] = useState<string | null>(null);
   const [companion, setCompanion] = useState("");
   const [bond, setBond] = useState("0");
+  const [purse, setPurse] = useState("");
+  const [packNote, setPackNote] = useState("");
   const [nightFace, setNightFace] = useState("1");
   const [nightArmed, setNightArmed] = useState<number | null>(null);
   const [site, setSite] = useState("L-WC1");
@@ -108,6 +110,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
     setHealth(String(p.health));
     setSanity(String(p.sanity));
     setShillings(String(p.shillings));
+    setPurse(String(p.shillings));
     setHours(String(p.hours));
     setTerror(String(game.terror));
     setScore(String(p.vp));
@@ -414,6 +417,76 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
             </button>
             <button type="button" data-rearm-site="" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugRearm)}>
               Re-arm site
+            </button>
+            <label className="block text-sm">
+              Draw encounter
+              <select
+                className={field}
+                aria-label="Draw encounter"
+                defaultValue=""
+                disabled={!live}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  e.target.value = "";
+                  if (id) go((g) => debugDrawEncounter(g, id));
+                }}
+              >
+                <option value="">Draw encounter</option>
+                {ENCOUNTERS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+                {ANTAGONISTS.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              Give item
+              <select
+                className={field}
+                aria-label="Give item"
+                defaultValue=""
+                disabled={!live}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  e.target.value = "";
+                  if (!id || !game) return;
+                  const who = game.players[game.active];
+                  const held = who?.items.filter((i) => !i.legacy).length ?? 0;
+                  const limit = who?.traits.includes("sm-mule") || who?.traits.includes("cp-mule") ? 5 : 4;
+                  if (held >= limit) {
+                    setPackNote("Pack full.");
+                    return;
+                  }
+                  setPackNote("");
+                  go((g) => debugGiveItem(g, id));
+                }}
+              >
+                <option value="">Give item</option>
+                {ITEMS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {packNote ? <p className="text-sm text-parchment">{packNote}</p> : null}
+            <label className="block text-sm">
+              Set shillings
+              <input className={field} inputMode="numeric" aria-label="Set shillings" value={purse} onChange={(e) => setPurse(e.target.value)} />
+            </label>
+            <button
+              type="button"
+              data-set-shillings=""
+              className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40"
+              disabled={!live}
+              onClick={() => go((g) => debugVitals(g, { shillings: Number(purse) }))}
+            >
+              Apply
             </button>
             <button type="button" data-reset-bonus="" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugResetBonus)}>
               Reset daily bonus
