@@ -25,6 +25,7 @@ const VEIL =
 const CLAUSES = [
   "Quick Study never discounts a skill a calling starts at 3 or higher, and it applies only to the Train action, not to Start XP at creation.",
   "Quick Study only changes what Training costs. It does not raise any score, and it does not count as naming a skill when you choose a Boon and a Bane.",
+  "If a Calling would start with no Experience, it starts with 2.",
   "A score bonus never counts toward a skill-level requirement, so Knows Every Alley never unlocks Navigation 4.",
   "An effect that ignores Weather, Peril, or a Night Table result never cancels a Trait, so Shell-Shock, Doss-House Thief, and Sleepwalker still fire.",
   "Sleepwalker moves after the lodging check and keeps the lodging already taken.",
@@ -82,7 +83,7 @@ export const MANUAL_PAGES: ManualPage[] = [
     sections: [
       {
         heading: "What woke",
-        text: "A new game may roll A Heart in London, A Doom Abroad, or both. Dawn 1 names what woke. The roll carries no penalty. The Calling list may open on Beginners only; choose Show every board for the fuller roster. Scotland Yard Inspector, East End Street Urchin, Grizzled Retired Army Officer, Thames Dock Strongman, Society Darling, Discreet Private Inquiry Agent, Stoic Asylum Keeper, Harley Street Surgeon, and Cursed Naval Captain choose 1 of 4 Pasts, then Boons and Banes as Page 3 describes.",
+        text: "A new game may roll A Heart in London, A Doom Abroad, or both. Dawn 1 names what woke. The roll carries no penalty. The Calling list may open on Beginners only; choose Show every board for the fuller roster. Scotland Yard Inspector, East End Street Urchin, Grizzled Retired Army Officer, Thames Dock Strongman, Society Darling, Discreet Private Inquiry Agent, Stoic Asylum Keeper, Harley Street Surgeon, Cursed Naval Captain, and Wily Thames Smuggler choose 1 of 4 Pasts, then Boons and Banes as Page 3 describes.",
       },
       {
         heading: "Morning",

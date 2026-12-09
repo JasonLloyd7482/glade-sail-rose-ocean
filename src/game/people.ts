@@ -128,10 +128,28 @@ export const PROFESSIONS: Profession[] = [
   P("officer", "Grizzled Retired Army Officer", "Officer", true, "Captain Rupert Ashdown", "Crimean greatcoat. The ranks behind him are not entirely memory.", "L-SB1", 3, 7, [8, 4, 4, 6, 4, 7], { firearms: 3, survival: 2, intimidation: 2 }, [pas("confront_hit", "Hold the Line", "Your first full success in a confrontation scores 1 extra hit."), pas("hazard_adv", "Campaign Legs", "Advantage on expedition hazards.")], rite("line", "The Command", "Once an Act: if a horror is here, score 2 hits against it. Otherwise gain 1 Standing and 1 VP."), "Terse. The lip stays stiff until it doesn't.", { id: "w_confront_fail", text: "Failing a confrontation round costs 1 extra Sanity." }, { id: "s_force", text: "Force tests are at +1." }, personal("The Old Password", "It still opens doors. Something on the other side salutes.", "L-SB1", "E1", "STR", "firearms", "WIL", "survival")),
   P("medium", "Spiritualist Medium", "Medium", false, "Madame Elise Vane", "A pale hand on her shoulder that the sitters insist is a trick of gaslight.", "L-SB2", 2, 4, [4, 6, 6, 7, 5, 7], { mesmerism: 3, occult: 2 }, [pas("rest_sanity", "The Quiet Sit", "Rest restores 1 extra Sanity."), pas("seduction_bond", "They Already Know You", "Hired companions start at Bond 1.")], rite("prayer", "The Other Voice", "Once an Act: recover 2 Sanity and ward this site. At Terror 10+, the ward costs 1 Sanity."), "Intimate, interrupted by people who are not in the room.", { id: "w_testimony_sanity", text: "The first Testimony you gain each day costs 1 Sanity." }, { id: "s_bond_up", text: "Shared Confidence also lifts your companion's spirit one step." }, personal("Errands for the Dead", "They have begun to use your voice. The commissions are small. For now.", "L-SB2", "L-SB4", "WIL", "mesmerism", "CHA", "seduction")),
   P("antiquarian", "Eccentric Antiquarian", "Antiquarian", false, "Mr. Horace Quill", "A loupe, and a mask on the shelf that weeps when the museum is shut.", "L-TC4", 3, 6, [4, 4, 8, 5, 7, 5], { ancient: 3, investigation: 2 }, [pas("ancient_clue", "The Free Clue", "A full success on Ancient Languages yields 1 Arcane evidence."), pas("lore_ruin", "Provenance", "+1 Lore at ruins.")], rite("catalogue", "Catalogue Raisonné", "Once an Act: gain 1 Arcane evidence, or draw a relic if you are at a ruin."), "Dry catalogue entries, growing damp.", { id: "w_relic_sanity", text: "Gaining a Whispering relic costs 1 Sanity." }, { id: "s_relic_keep", text: "When you would draw a relic and the cabinet is empty, gain 2 XP instead." }, personal("It Is Still Weeping", "The mask was dry in the catalogue. The catalogue is wrong.", "L-TC4", "E2", "LOR", "ancient", "INT", "investigation")),
-  P("apothecary", "Back-Alley Apothecary", "Apothecary", false, "Solomon Gedge", "Bottles, gaslight, and a black vial he has not yet decided to drink.", "L-DL2", 2, 4, [5, 5, 6, 6, 6, 6], { medicine: 3, occult: 2 }, [pas("reagent_cheap", "The Back Shelf", "You buy Reagents for 1s."), pas("rest_plus", "A Measured Dose", "Rest restores 1 extra.")], rite("vial", "The Black Vial", "Once an Act: gain 2 Reagents and lose 1 Sanity."), "Practical, cynical, a little pharmaceutical Latin.", { id: "w_no_dose", text: "On any day you do not use a tincture, vial, or laudanum, Willpower tests are at −1." }, { id: "s_reagent_heal", text: "Spending a Reagent for a ritual restores 1 Health." }, personal("The Cure That Remembers", "It works. It also remembers every mouth it has passed through.", "L-DL2", "L-WC2", "INT", "medicine", "LOR", "occult")),
+  P("apothecary", "Back-Alley Apothecary", "Apothecary", false, "Mr. Cornelius Wren", "Bottles, gaslight, and a black vial he has not yet decided to drink.", "L-DL2", 2, 4, [5, 5, 6, 6, 6, 6], { medicine: 3, occult: 2 }, [pas("reagent_cheap", "The Back Shelf", "You buy Reagents for 1s."), pas("rest_plus", "A Measured Dose", "Rest restores 1 extra.")], rite("vial", "The Black Vial", "Once an Act: gain 2 Reagents and lose 1 Sanity."), "Practical, cynical, a little pharmaceutical Latin.", { id: "w_no_dose", text: "On any day you do not use a tincture, vial, or laudanum, Willpower tests are at −1." }, { id: "s_reagent_heal", text: "Spending a Reagent for a ritual restores 1 Health." }, personal("The Cure That Remembers", "It works. It also remembers every mouth it has passed through.", "L-DL2", "L-WC2", "INT", "medicine", "LOR", "occult")),
   P("agent", "Discreet Private Inquiry Agent", "Inquiry agent", true, "Mr. Jonah Pike", "A shuttered lantern and a doorway he treats as a profession.", "L-DL3", 3, 6, [5, 5, 4, 7, 6, 6], { investigation: 3, stealth: 2, deception: 1 }, [pas("investigation_plus", "Case Notes", "A full success on Investigation gains extra evidence of the site's kind."), pas("deception_clean", "No Witnesses", "Complicated Deception successes never give Infamy.")], rite("casefile", "The File Marked Private", "Once an Act: read the title of the next hidden stage of either doom, in your journal."), "Subject. Observation. Conclusion. Doubt.", { id: "w_isolated_cha", text: "While Isolated, Charm tests are at −1." }, { id: "s_stealth_decline", text: "You may decline one landing encounter a day even without Stealth 4. Horrors still see you." }, personal("Two Cities, One Man", "The client paid for a man who was seen on two docks at the same hour.", "L-DL3", "A6", "PER", "investigation", "CHA", "deception")),
   P("keeper", "Stoic Asylum Keeper", "Keeper", true, "Mr. Obadiah Stoke", "Keys, straps, and a voice that can make a ward go quiet.", "L-SB4", 3, 5, [7, 4, 4, 6, 5, 7], { intimidation: 2, medicine: 2, mesmerism: 2 }, [pas("wil_institution", "The Ward Is Listening", "+1 Willpower at Institutions."), pas("rest_sanity", "Lights Out", "Rest restores 1 extra Sanity.")], rite("keys", "Stronger Restraints", "Once an Act, at an Institution: recover 3 Sanity. At Terror 10+, also lose 1 Health."), "Dry, clinical, cracking along the keys.", { id: "w_confront_fail", text: "Failing a confrontation round costs 1 extra Sanity." }, { id: "s_horror_adv", text: "Advantage on the horror check that opens a confrontation." }, personal("The Combination", "A patient recited a lock you have never owned. The lock, somewhere, opened.", "L-SB4", "L-SB3", "WIL", "mesmerism", "STR", "intimidation")),
-  P("smuggler", "Wily Thames Smuggler", "Smuggler", false, "Sal Hughes", "Oilskins, a wherry, and a superstition for every bend in the river.", "L-DL1", 3, 6, [6, 5, 4, 6, 5, 5], { navigation: 3, streetwise: 4, stealth: 1 }, [pas("river_free", "Known to the Watermen", "River and packet legs are free and cost 1 fewer Hour."), pas("friendly_coin", "A Cut of the Cargo", "Friendly full successes pay 1 extra shilling.")], rite("tide", "Night Tide", "Once an Act: your next steamship or packet costs no fare and 1 fewer Hour."), "Cockney, pragmatic, never the first to name a thing.", { id: "w_voyage_sanity", text: "Each time you come ashore from overnight travel, lose 1 Sanity." }, { id: "s_hazard_pass", text: "Expedition hazards pass automatically." }, personal("The Crate That Breathed", "It was addressed to you. The clerk swears he did not write the name.", "L-DL1", "E10", "PER", "navigation", "CHA", "streetwise")),
+  P(
+    "smuggler",
+    "Wily Thames Smuggler",
+    "Smuggler",
+    false,
+    "Mrs. Nell Tarrant",
+    "Oilskins, a wherry, and a superstition for every bend in the river.",
+    "L-DL3",
+    3,
+    6,
+    [6, 5, 5, 7, 5, 4],
+    { streetwise: 4, stealth: 2, navigation: 2, survival: 1, deception: 1 },
+    [pas("river_free", "Known to the Watermen", "River and packet legs are free and cost 1 fewer Hour."), pas("friendly_coin", "A Cut of the Cargo", "Friendly full successes pay 1 extra shilling.")],
+    rite("tide", "Night Tide", "Once an Act: your next steamship or packet costs no fare and 1 fewer Hour."),
+    "Cockney, pragmatic, never the first to name a thing.",
+    { id: "w_voyage_sanity", text: "Each time you come ashore from overnight travel, lose 1 Sanity." },
+    { id: "s_hazard_pass", text: "Expedition hazards pass automatically." },
+    personal("The Crate That Breathed", "It was addressed to you. The clerk swears he did not write the name.", "L-DL1", "E10", "PER", "navigation", "CHA", "streetwise"),
+  ),
   P("darling", "Society Darling", "Darling", true, "Miss Lavinia Croft", "Pearls, a fan, and a smile that sometimes smiles back a moment late.", "L-MB1", 4, 10, [3, 8, 5, 5, 5, 5], { etiquette: 3, seduction: 2, deception: 2 }, [pas("society_standing", "The Room Agrees", "A full Charm success at a Society site grants 1 Standing."), pas("friendly_coin", "Favours", "Friendly full successes pay 1 extra shilling.")], rite("room", "One Must Circulate", "Once an Act: set this area's Mood to Hopeful, unless it is Corrupted or Sanctified. At Terror 10+, lose 1 Sanity."), "Witty, arch, and increasingly careful.", { id: "w_cha_complicated", text: "A complicated Charm success costs 1s." }, { id: "s_society_cha", text: "+1 Charm at Society sites." }, personal("The Fourth House", "Three houses have closed their doors. The fourth sent a carriage without a driver.", "L-MB1", "L-MB2", "CHA", "etiquette", "INT", "investigation")),
   P("novelist", "Gothic Novelist", "Novelist", false, "Mrs. Catherine Lloyd", "The ink runs off the page and into the fog, which has started to read.", "L-TC2", 2, 5, [4, 5, 7, 6, 6, 7], { ancient: 1, occult: 2, deception: 2 }, [pas("lore_ruin", "Field Notes", "+1 Lore at ruins."), pas("ancient_clue", "A Line in the Margin", "A full success on Ancient Languages yields 1 Arcane evidence.")], rite("chapter", "A Chapter the Fog Wrote", "Once an Act: gain 1 Arcane and 1 Testimony. At Terror 10+, lose 1 Sanity."), "Literary, florid, no longer sure who holds the pen.", { id: "w_natural12", text: "A natural 12 costs 1 Sanity even before the Terror learns the trick." }, { id: "s_journal_xp", text: "The first Ripple each day grants 1 XP." }, personal("The Chapter You Didn't Write", "It is in your hand. The prose is better than yours. The ending is your name.", "L-TC2", "E5", "LOR", "occult", "CHA", "deception")),
   P("barrister", "Shadowed Barrister", "Barrister", false, "Mr. Crispin Holt", "Horsehair, a gown, and a gavel's shadow that has too many teeth.", "L-TC1", 3, 8, [4, 6, 6, 5, 7, 5], { deception: 2, etiquette: 2, investigation: 1 }, [pas("deception_clean", "Without Prejudice", "Complicated Deception successes never give Infamy."), pas("society_standing", "Learned Counsel", "A full Charm success at a Society site grants 1 Standing.")], rite("gavel", "In the Matter of the Fog", "Once an Act: remove 1 Infamy, or gain 1 Standing if you have none here."), "Precise. Everything is a matter of record.", { id: "w_law", text: "A failed Deception test gives 1 Infamy." }, { id: "s_bank_vp", text: "If you end an Act with 10s or more in the vault, gain 1 VP." }, personal("Crown Against the Fog", "The brief is sealed with a star. The hearing is set for a day that may not happen.", "L-TC1", "L-TC4", "INT", "investigation", "CHA", "etiquette")),
@@ -183,6 +201,9 @@ export const PROFESSIONS: Profession[] = [
   ),
 ];
 
+export const QUICK_STUDY_TEXT =
+  "Training Investigation, Forensics, Medicine, Navigation, Ancient Languages or Occult Rituals costs you 1 Experience less (minimum 1; never more than 1 Experience off from all sources).";
+
 export const TRAITS: TraitDef[] = [
   { id: "steady", name: "Steady Hands", kind: "boon", text: "Medicine tests ignore Sanity impairment." },
   { id: "owl", name: "Night Owl", kind: "boon", text: "+1 Perception after dark." },
@@ -211,7 +232,7 @@ export const TRAITS: TraitDef[] = [
   { id: "dl-hounds", name: "Riding to Hounds", kind: "boon", band: 1, calling: "darling", names: [{ skill: "firearms" }, { skill: "survival" }], text: "+1 Firearms and +1 Survival & Tracking outside London." },
   { id: "dl-latin", name: "Finishing-School Latin", kind: "boon", band: 1, calling: "darling", names: [{ skill: "ancient" }], text: "+1 Ancient Languages at Society and Institution sites." },
   { id: "dl-diary", name: "Diary of Every Ball", kind: "boon", band: 2, calling: "darling", names: [{ skill: "forensics" }], text: "Once an Act, at a Society site, gain 1 Forensic clue." },
-  { id: "dl-quick", name: "Quick Study", kind: "boon", band: 2, calling: "darling", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: "Training an academic or occult skill costs 1 fewer XP, and never less than 1." },
+  { id: "dl-quick", name: "Quick Study", kind: "boon", band: 2, calling: "darling", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },
   { id: "dl-face", name: "Never Forgets a Face", kind: "boon", band: 1, calling: "darling", text: "Once an Act, peek an antagonist's or a companion's secret." },
   { id: "dl-press", name: "Followed by the Press", kind: "bane", band: 1, calling: "darling", names: [{ stat: "CHA" }], text: "The first failed Charm test each Act loses 1 Standing there, or +1 Infamy if Standing is already at the floor." },
   { id: "dl-season", name: "The Season's Calendar", kind: "bane", band: 2, calling: "darling", text: "On Days 1, 4, and 7, the first action must be at a Society site, or lose 1 Mayfair Standing." },
@@ -222,7 +243,7 @@ export const TRAITS: TraitDef[] = [
   { id: "in-cult", name: "Cult Files", kind: "boon", band: 1, calling: "inspector", names: [{ skill: "occult" }], text: "+1 Occult Rituals against a human manifestation or an antagonist." },
   { id: "in-collar", name: "Collar and Cuffs", kind: "boon", band: 2, calling: "inspector", names: [{ stat: "STR" }], text: "Once a day, reroll a failed Strength test against a human." },
   { id: "in-face", name: "Never Forgets a Face", kind: "boon", band: 1, calling: "inspector", text: "Once an Act, peek an antagonist's or a companion's secret." },
-  { id: "in-quick", name: "Quick Study", kind: "boon", band: 2, calling: "inspector", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: "Training an academic or occult skill costs 1 fewer XP, and never less than 1. It never discounts a skill this calling starts at 3 or higher, and it does not apply to Start XP." },
+  { id: "in-quick", name: "Quick Study", kind: "boon", band: 2, calling: "inspector", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },
   { id: "in-tunnel", name: "Tunnel Vision", kind: "bane", band: 1, calling: "inspector", names: [{ stat: "PER" }], text: "−1 Perception outside London." },
   { id: "in-paper", name: "Paper Trail", kind: "bane", band: 2, calling: "inspector", text: "Using the Warrant Card costs 1 extra Hour." },
   { id: "in-widow", name: "The Widow's Pension", kind: "bane", band: 1, calling: "inspector", text: "On the first Dawn of each Act, pay 1s or lose 1 Sanity." },
@@ -242,7 +263,7 @@ export const TRAITS: TraitDef[] = [
   { id: "of-tatar", name: "The Tatar Inscriptions", kind: "boon", band: 1, calling: "officer", names: [{ skill: "ancient" }], text: "+1 Ancient Languages at a Ruin or a Sacred site." },
   { id: "of-nights", name: "Scutari Nights", kind: "boon", band: 2, calling: "officer", names: [{ skill: "medicine" }], text: "Once a day, reroll a failed Medicine test." },
   { id: "of-face", name: "Never Forgets a Face", kind: "boon", band: 1, calling: "officer", text: "Once an Act, peek an antagonist's or a companion's secret." },
-  { id: "of-quick", name: "Quick Study", kind: "boon", band: 2, calling: "officer", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: "Training an academic or occult skill costs 1 fewer XP, and never less than 1. It never discounts a skill this calling starts at 3 or higher, and it does not apply to Start XP." },
+  { id: "of-quick", name: "Quick Study", kind: "boon", band: 2, calling: "officer", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },
   { id: "of-shock", name: "Shell-Shock", kind: "bane", band: 1, calling: "officer", names: [{ stat: "WIL" }], text: "−1 Willpower in a lightning storm." },
   { id: "of-retreat", name: "Never Retreat", kind: "bane", band: 2, calling: "officer", text: "You cannot Evade in a confrontation. The approach stays, greyed, labelled Never Retreat." },
   { id: "of-men", name: "The Men He Lost", kind: "bane", band: 1, calling: "officer", text: "Using The Command costs 1 Sanity." },
@@ -262,7 +283,7 @@ export const TRAITS: TraitDef[] = [
   { id: "kp-scribble", name: "The Patients' Scribblings", kind: "boon", band: 1, calling: "keeper", names: [{ skill: "ancient" }], text: "+1 Ancient Languages at an Institution." },
   { id: "kp-case", name: "Casebook of the Mad", kind: "boon", band: 2, calling: "keeper", text: "Once an Act, after you banish a manifestation, gain 1 Forensic clue." },
   { id: "kp-lies", name: "Can Taste Lies", kind: "boon", band: 1, calling: "keeper", names: [{ skill: "investigation" }], text: "+1 Investigation against a human." },
-  { id: "kp-quick", name: "Quick Study", kind: "boon", band: 2, calling: "keeper", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: "Training an academic or occult skill costs 1 fewer XP, and never less than 1. With Bethlem's discount the total is still only 1 XP off. It does not apply to Start XP, and it never discounts a skill this calling starts at 3 or higher." },
+  { id: "kp-quick", name: "Quick Study", kind: "boon", band: 2, calling: "keeper", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },
   { id: "kp-quiet", name: "The Quiet Ward", kind: "bane", band: 1, calling: "keeper", names: [{ stat: "WIL" }], text: "−1 Willpower at an Abandoned site." },
   { id: "kp-bethlem", name: "Bound to Bethlem", kind: "bane", band: 2, calling: "keeper", text: "On Days 1, 4, and 7, the first action must be at an Institution, or lose 1 Standing in Southwark." },
   { id: "kp-home", name: "Carries the Madness Home", kind: "bane", band: 2, calling: "keeper", text: "Each time you use Calm the Raving, lose 1 Sanity after it resolves." },
@@ -272,7 +293,7 @@ export const TRAITS: TraitDef[] = [
   { id: "hs-lesson", name: "The Dead-House Lesson", kind: "boon", band: 1, calling: "surgeon", names: [{ skill: "occult" }], text: "+1 to Occult Rituals scores on Cleanse tests. Never on Treat the Site." },
   { id: "hs-bed", name: "Bedside Manner", kind: "boon", band: 2, calling: "surgeon", names: [{ skill: "etiquette" }, { skill: "seduction" }], text: "Once a day, reroll a failed Etiquette or Seduction test." },
   { id: "hs-face", name: "Never Forgets a Face", kind: "boon", band: 1, calling: "surgeon", text: "Once an Act, peek an antagonist's or a companion's secret." },
-  { id: "hs-quick", name: "Quick Study", kind: "boon", band: 2, calling: "surgeon", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: "Training an academic or occult skill costs 1 fewer XP, and never less than 1. With Bethlem's discount the total is still only 1 XP off. It does not apply to Start XP, and it never discounts a skill this calling starts at 3 or higher." },
+  { id: "hs-quick", name: "Quick Study", kind: "boon", band: 2, calling: "surgeon", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },
   { id: "hs-nerves", name: "Operating-Theatre Nerves", kind: "bane", band: 1, calling: "surgeon", names: [{ skill: "medicine" }], text: "−1 to Medicine scores at Institution sites." },
   { id: "hs-voice", name: "The Patient's Voice", kind: "bane", band: 1, calling: "surgeon", text: "Someone you could not save still speaks on the nights Terror rises." },
   { id: "hs-wait", name: "Waiting Room Full", kind: "bane", band: 2, calling: "surgeon", text: "Each time you heal Health at an Institution action, that action costs 1 more Hour. Not Rest, Items, or Companions." },
@@ -282,12 +303,22 @@ export const TRAITS: TraitDef[] = [
   { id: "cp-pidgin", name: "Pidgin and Pitch", kind: "boon", band: 1, calling: "captain", names: [{ skill: "ancient" }], text: "+1 to Ancient Languages scores at Port and Ruin sites." },
   { id: "cp-log", name: "Log-Book Habit", kind: "boon", band: 2, calling: "captain", names: [{ stat: "INT" }, { skill: "investigation" }], text: "Once a day, reroll a failed Intelligence + Investigation test." },
   { id: "cp-mule", name: "Pack Mule", kind: "boon", band: 1, calling: "captain", text: "Carry up to 5 Items." },
-  { id: "cp-quick", name: "Quick Study", kind: "boon", band: 2, calling: "captain", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: "Training an academic or occult skill costs 1 fewer XP, and never less than 1. With Bethlem's discount the total is still only 1 XP off. It does not apply to Start XP, and it never discounts a skill this calling starts at 3 or higher." },
+  { id: "cp-quick", name: "Quick Study", kind: "boon", band: 2, calling: "captain", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },
   { id: "cp-legs", name: "Sea-Legs on Land", kind: "bane", band: 1, calling: "captain", names: [{ stat: "PER" }], text: "−1 to Perception scores at Society and Institution sites." },
   { id: "cp-scurvy", name: "Scurvy Gums", kind: "bane", band: 1, calling: "captain", text: "When you Rest to recover Health, recover 1 less, and never below 1." },
   { id: "cp-harbour", name: "Harbour Dues", kind: "bane", band: 2, calling: "captain", text: "At the end of each Act, Harbour Dues. Pay 2s, or lose 1 Standing in Docks & Limehouse. Pay 3s when Terror is 10 or more." },
   { id: "cp-delicate", name: "Delicate Constitution", kind: "bane", band: 1, calling: "captain", text: "Walks cost +1 Hour unless you take a cab." },
   { id: "cp-marked", name: "Marked by the Fog", kind: "bane", band: 2, calling: "captain", text: "If you lodge Exposed, a d6 of 1–2 raises a Fog-Wraith at your site." },
+  { id: "sg-wherry", name: "The Wherry's Back", kind: "boon", band: 1, calling: "smuggler", names: [{ skill: "survival" }], text: "+1 to Survival & Tracking scores when you test it with Strength." },
+  { id: "sg-tide", name: "Tide-Tables by Heart", kind: "boon", band: 1, calling: "smuggler", names: [{ skill: "navigation" }], text: "+1 to Navigation scores when you test it with Intelligence." },
+  { id: "sg-patter", name: "Smuggler's Patter", kind: "boon", band: 2, calling: "smuggler", names: [{ stat: "CHA" }, { skill: "deception" }], text: "Once per Day, reroll a failed Charm + Deception test." },
+  { id: "sg-face", name: "Never Forgets a Face", kind: "boon", band: 1, calling: "smuggler", text: "Once an Act, peek an antagonist's or a companion's secret." },
+  { id: "sg-quick", name: "Quick Study", kind: "boon", band: 2, calling: "smuggler", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },
+  { id: "sg-customs", name: "Customs Men Know That Face", kind: "bane", band: 1, calling: "smuggler", names: [{ skill: "stealth" }], text: "−1 to Stealth scores at Port Sites." },
+  { id: "sg-rent", name: "Rent for the Quay", kind: "bane", band: 1, calling: "smuggler", text: "The first time each Act you lodge free at a Port or Rookery Site through Streetwise 4, pay 1s." },
+  { id: "sg-excise", name: "Excise Cutter", kind: "bane", band: 2, calling: "smuggler", text: "The first time each Act you take a River leg, the excise cutter stops you: that leg costs 1 Hour more. When Terror is 10 or more, it costs 2 Hours more." },
+  { id: "sg-debt", name: "In Debt: Southwark", kind: "bane", band: 1, calling: "smuggler", text: "Market prices are +1s in Southwark. This debt is not Infamy." },
+  { id: "sg-marked", name: "Marked by the Fog", kind: "bane", band: 2, calling: "smuggler", text: "If you lodge Exposed, a d6 of 1–2 raises a Fog-Wraith at your site." },
 ];
 
 export const BACKSTORIES: BackstoryDef[] = [
@@ -326,6 +357,8 @@ export const BACKSTORIES: BackstoryDef[] = [
   { id: "hs-pump", name: "Broad Street Pump Volunteer", text: "You mapped the dead around the pump. One street is still blank.", mods: {}, skills: [{ id: "navigation", n: 1 }, { id: "streetwise", n: 1 }, { id: "forensics", n: -1 }], clue: "C" },
   { id: "cp-prize", name: "Prize-Court Clerk", text: "The court condemned the cargo. You did not, and the hold has not forgotten.", mods: { INT: 1 }, skills: [{ id: "survival", n: -1 }], purse: 3 },
   { id: "cp-mate", name: "Boatswain's Mate", text: "You were only the mate. The captain you did not stop still keeps the watch.", mods: { STR: 1, CHA: -1 }, skills: [{ id: "intimidation", n: 1 }], item: "cane" },
+  { id: "sg-wherry", name: "Pool-of-London Wherry-Girl", text: "The landing your mother rowed to is on no chart.", mods: {}, skills: [{ id: "navigation", n: 1 }, { id: "survival", n: 1 }, { id: "deception", n: -1 }], clue: "C" },
+  { id: "sg-tally", name: "Bonded-Warehouse Tally Clerk", text: "The tally was one crate short. You still have the name that signed it.", mods: { LOR: 1 }, skills: [{ id: "stealth", n: -1 }], purse: 3 },
 ];
 
 export const PORTRAIT: Record<string, string> = {
@@ -338,12 +371,17 @@ export const PORTRAIT: Record<string, string> = {
   keeper: "/portraits/keeper.jpg",
   surgeon: "/portraits/surgeon.jpg",
   captain: "/portraits/captain.jpg",
+  smuggler: "/portraits/smuggler.jpg",
 };
 
-const QUICK_SKILLS = new Set<SkillId>(["ancient", "occult", "mesmerism", "investigation", "medicine", "forensics"]);
+export const PORTRAIT_ALT: Record<string, string> = {
+  smuggler: "A weathered Thames smuggler in a damp oilskin and knitted cap, a coil of rope over one shoulder, a scar on her cheek.",
+};
+
+const QUICK_SKILLS = new Set<SkillId>(["investigation", "forensics", "medicine", "navigation", "ancient", "occult"]);
 
 export function isCabinet(id: string | null | undefined): boolean {
-  return id === "strongman" || id === "darling" || id === "inspector" || id === "urchin" || id === "officer" || id === "agent" || id === "keeper" || id === "surgeon" || id === "captain";
+  return id === "strongman" || id === "darling" || id === "inspector" || id === "urchin" || id === "officer" || id === "agent" || id === "keeper" || id === "surgeon" || id === "captain" || id === "smuggler";
 }
 
 export function pastEffect(b: BackstoryDef): string {
@@ -421,7 +459,7 @@ export function cabinetReady(professionId: string | null | undefined, ids: strin
   return matchBands(boons, banes);
 }
 
-const CORE_LOCK = new Set(["inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain"]);
+const CORE_LOCK = new Set(["inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain", "smuggler"]);
 
 function lockedKeys(professionId: string): Set<string> {
   const prof = PROF_BY_ID[professionId];
@@ -438,6 +476,12 @@ export function focusLocked(professionId: string | null | undefined, t: TraitDef
   return focusKeys(t).some((k) => locked.has(k));
 }
 
+function bandAlone(professionId: string | null | undefined, current: string[], t: TraitDef): boolean {
+  if (professionId !== "smuggler" || t.kind !== "boon" || (t.band ?? 1) < 2) return false;
+  const banes = current.map(traitOf).filter((x): x is TraitDef => !!x && x.kind === "bane");
+  return !banes.some((b) => (b.band ?? 1) >= 2);
+}
+
 export function canTakeTrait(professionId: string | null | undefined, current: string[], id: string): boolean {
   if (current.includes(id)) return true;
   const t = traitOf(id);
@@ -445,6 +489,7 @@ export function canTakeTrait(professionId: string | null | undefined, current: s
   if (!isCabinet(professionId)) return current.length < 2 && !t.calling;
   if (t.calling !== professionId || (t.kind !== "boon" && t.kind !== "bane")) return false;
   if (focusLocked(professionId, t)) return false;
+  if (bandAlone(professionId, current, t)) return false;
   const next = [...current, id];
   const picked = next.map(traitOf).filter((x): x is TraitDef => !!x);
   const boons = picked.filter((x) => x.kind === "boon");
@@ -474,20 +519,22 @@ export function quickStudy(skill: SkillId): boolean {
 }
 
 export function hasQuickStudy(traits: string[]): boolean {
-  return traits.some((id) => id === "dl-quick" || id === "in-quick" || id === "of-quick" || id === "kp-quick" || id === "hs-quick" || id === "cp-quick");
+  return traits.some((id) => id === "dl-quick" || id === "in-quick" || id === "of-quick" || id === "kp-quick" || id === "hs-quick" || id === "cp-quick" || id === "sg-quick");
 }
 
 export function trainOffer(professionId: string | null | undefined, traits: string[], skill: SkillId, current: number, siteId?: string): { cost: number; barred: boolean; named: boolean; bethlem: boolean } {
   const next = current + 1;
   const start = (professionId ? PROF_BY_ID[professionId]?.skills[skill] : 0) ?? 0;
-  const quick = hasQuickStudy(traits) && quickStudy(skill);
-  const locked = quick && start >= 3;
+  const quick = hasQuickStudy(traits);
+  const namedSkill = quick && quickStudy(skill);
+  const locked = namedSkill && start >= 3;
+  const struck = locked || (quick && professionId === "smuggler" && skill === "streetwise" && start >= 3);
   const bethlem = siteId === "L-SB4" && (skill === "mesmerism" || skill === "medicine");
   let off = 0;
-  if (quick && !locked) off += 1;
+  if (namedSkill && !locked) off += 1;
   if (bethlem) off += 1;
   if (off > 1) off = 1;
-  return { cost: Math.max(1, next - off), barred: locked, named: off > 0 && quick && !locked, bethlem: bethlem && off > 0 };
+  return { cost: Math.max(1, next - off), barred: struck, named: off > 0 && namedSkill && !locked, bethlem: bethlem && off > 0 };
 }
 
 const LOCK_LINE = "No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.";
@@ -499,6 +546,7 @@ export function traitHint(professionId: string | null | undefined, current: stri
   const fallback = "You can't take this with the Calling and Traits you have.";
   if (!t) return fallback;
   if (focusLocked(professionId, t)) return `You can't take this: ${LOCK_LINE}`;
+  if (bandAlone(professionId, current, t)) return "You can't take this: A Band II Boon needs a Band II Bane.";
   const picked = [...current.map(traitOf).filter((x): x is TraitDef => !!x), t];
   if (picked.some((a, i) => picked.slice(i + 1).some((b) => focusClash(a, b)))) return "You can't take this: A Boon and a Bane may not name the same Primary or Skill.";
   const boons = picked.filter((x) => x.kind === "boon");

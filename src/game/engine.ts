@@ -196,6 +196,17 @@ function safeHere(g: Game, p: Player) {
   if (s.populous && st !== "abandoned" && st !== "infested" && st !== "corrupted" && (free || p.shillings >= 1 || s.id === "L-WC1")) return true;
   return false;
 }
+/** Free bed earned by Streetwise 4 at a Port or Rookery, and not by any earlier free roof. */
+function streetwiseLodge(g: Game, p: Player): boolean {
+  if (p.atSea || p.flags.includes("anchor")) return false;
+  const s = siteOf(p.site);
+  const st = g.sites[p.site]?.state;
+  if (st === "sanctified") return false;
+  if (p.holdings.length && p.holdings.some((h) => HOLDINGS.find((x) => x.id === h)?.site === p.site)) return false;
+  if (s.type === "sacred" && st !== "infested" && st !== "corrupted") return false;
+  if (s.id === "L-WC1") return false;
+  return skillOf(p, "streetwise") >= 4 && (s.type === "rookery" || s.type === "port");
+}
 function payLodging(g: Game, p: Player): number {
   const s = siteOf(p.site);
   const st = g.sites[p.site]?.state;
@@ -203,7 +214,7 @@ function payLodging(g: Game, p: Player): number {
   if (p.holdings.length && p.holdings.some((h) => HOLDINGS.find((x) => x.id === h)?.site === p.site)) return 0;
   if (s.type === "sacred" && st !== "infested" && st !== "corrupted") return 0;
   if (s.id === "L-WC1") return 0;
-  if (skillOf(p, "streetwise") >= 4 && (s.type === "rookery" || s.type === "port")) return 0;
+  if (streetwiseLodge(g, p)) return 0;
   if (s.populous && st !== "abandoned" && st !== "infested" && st !== "corrupted") {
     loseMoney(p, 1);
     return 1;
@@ -216,7 +227,7 @@ export function professionXp(prof: Profession) {
   const sk = Object.values(prof.skills).reduce((a, b) => a + (b ?? 0), 0);
   const inc = prof.income === 4 ? 2 : prof.income === 2 ? -2 : 0;
   const raw = Math.max(0, (13 - (2 * net + sk + inc)) * 2);
-  if (raw < 2 && (prof.id === "officer" || prof.id === "captain" || prof.id === "medium" || prof.id === "novelist")) return 2;
+  if (raw === 0) return 2;
   return raw;
 }
 
@@ -295,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.331",
+    displayVersion: "1.332",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -368,7 +379,7 @@ const CALLING_PASTS: Record<string, string[]> = {
   apothecary: ["orphan", "disgraced"],
   agent: ["ag-runner", "ag-lloyd", "ur-foundling", "ag-mesmer"],
   keeper: ["kp-hanwell", "kp-clerk", "of-widowed", "sv-disgraced"],
-  smuggler: ["rookery", "veteran"],
+  smuggler: ["sg-wherry", "sg-tally", "missionary", "ur-scholar"],
   darling: ["dl-banker", "dl-aunt", "dl-mission", "gamekeeper"],
   novelist: ["widowed", "mesmer"],
   barrister: ["peer", "disgraced"],
@@ -1620,6 +1631,10 @@ function links(g: Game, from: string): { to: string; type: RouteType }[] {
   });
 }
 
+function riverToll(g: Game, p: Player, already: boolean): number {
+  if (already || !p.traits.includes("sg-excise") || p.flags.includes("excise-cut")) return 0;
+  return g.terror >= 10 ? 2 : 1;
+}
 function legCost(g: Game, p: Player, type: RouteType, cab: boolean, from = "", to = "", payCordon = false): { h: number; fare: number; hazard: boolean } {
   const w = g.weather.id;
   let h = 1;
@@ -1717,14 +1732,15 @@ export function plans(g: Game, cab: boolean): Plan[] {
     const cur = q.shift()!;
     for (const link of links(g, cur.site)) {
       const cost = legCost(g, p, link.type, cab && link.type === "walk", cur.site, link.to, false);
-      const hours = cur.hours + cost.h;
+      const toll = link.type === "river" ? riverToll(g, p, cur.legs.some((l) => l.type === "river")) : 0;
+      const hours = cur.hours + cost.h + toll;
       const fare = cur.fare + cost.fare;
       if (hours > p.hours || fare > p.shillings) continue;
       const plan: Plan = {
         site: link.to,
         hours,
         fare,
-        legs: [...cur.legs, { from: cur.site, to: link.to, type: link.type, hours: cost.h, fare: cost.fare, hazard: cost.hazard }],
+        legs: [...cur.legs, { from: cur.site, to: link.to, type: link.type, hours: cost.h + toll, fare: cost.fare, hazard: cost.hazard }],
       };
       const shown = applyDestinationCordon(g, p, plan, cab);
       if (shown.hours <= p.hours && shown.fare <= p.shillings) {
@@ -1794,6 +1810,11 @@ function confirmTravelNow(g0: Game, siteId: string, cab: boolean, stopShort: boo
   const dest = siteOf(use.site);
   const fareBit = use.fare ? `, −${use.fare} shilling${use.fare === 1 ? "" : "s"}` : "";
   log(g, `${p.name} travels to ${dest.name}: −${use.hours} hour${use.hours === 1 ? "" : "s"}${fareBit}.`);
+  const toll = use.legs.some((l) => l.type === "river") ? riverToll(g, p, false) : 0;
+  if (toll) {
+    log(g, toll === 2 ? "Excise Cutter +2 Hr" : "Excise Cutter +1 Hr");
+    p.flags.push("excise-cut");
+  }
   if (!cab && p.traits.includes("dl-delicate") && use.legs.some((l) => l.type === "walk")) {
     journal(g, p, "Delicate Constitution. Walks cost +1 Hour unless you take a cab.");
   }
@@ -2427,7 +2448,7 @@ export function rerollReady(g: Game): boolean {
   return !!rerollSource(g, p, approach, modal.ctx);
 }
 
-function rerollSource(g: Game, p: Player, approach: Approach | undefined, ctx: RollCtx): "friend" | "dock" | "collar" | "penny" | "scutari" | "honey" | "bedside" | "logbook" | null {
+function rerollSource(g: Game, p: Player, approach: Approach | undefined, ctx: RollCtx): "friend" | "dock" | "collar" | "penny" | "scutari" | "honey" | "bedside" | "logbook" | "patter" | null {
   const skill = approach?.test?.skill;
   const stat = approach?.test?.stat;
   const type = siteOf(p.site).type;
@@ -2437,6 +2458,7 @@ function rerollSource(g: Game, p: Player, approach: Approach | undefined, ctx: R
   if (p.traits.includes("ag-honey") && !p.flags.includes("honey-used") && (skill === "seduction" || skill === "streetwise")) return "honey";
   if (p.traits.includes("hs-bed") && !p.flags.includes("bedside-used") && (skill === "etiquette" || skill === "seduction")) return "bedside";
   if (p.traits.includes("cp-log") && !p.flags.includes("logbook-used") && stat === "INT" && skill === "investigation") return "logbook";
+  if (p.traits.includes("sg-patter") && !p.flags.includes("patter-used") && stat === "CHA" && skill === "deception") return "patter";
   if (p.traits.includes("sm-dock") && !p.flags.includes("dock-rep") && (skill === "streetwise" || skill === "navigation")) return "dock";
   if (p.companion && p.companion.bond >= 2) return "friend";
   return null;
@@ -2475,6 +2497,10 @@ export function reroll(g0: Game): Game {
   if (source === "logbook") {
     p.flags.push("logbook-used");
     log(g, "Log-Book Habit: reroll");
+  }
+  if (source === "patter") {
+    p.flags.push("patter-used");
+    log(g, "Smuggler's Patter: reroll");
   }
   p.flags.push("rerolling");
   modal.view = undefined;
@@ -3615,6 +3641,8 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   if (p.traits.includes("hs-lesson") && skill === "occult" && opt?.cleanse) traitPlus.push("FOR YOU · The Dead-House Lesson +1");
   if (p.traits.includes("cp-gun") && skill === "firearms" && opt?.confront) traitPlus.push("FOR YOU · Gun-Deck Drill +1");
   if (p.traits.includes("cp-pidgin") && skill === "ancient" && (type === "port" || type === "ruin")) traitPlus.push("FOR YOU · Pidgin and Pitch +1");
+  if (p.traits.includes("sg-wherry") && skill === "survival" && stat === "STR") traitPlus.push("FOR YOU · The Wherry's Back +1");
+  if (p.traits.includes("sg-tide") && skill === "navigation" && stat === "INT") traitPlus.push("FOR YOU · Tide-Tables by Heart +1");
   if (traitPlus.length) {
     score += 1;
     lines.push(traitPlus[0]!);
@@ -3757,6 +3785,10 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   if (p.traits.includes("cp-legs") && stat === "PER" && (type === "society" || type === "institution")) {
     score -= 1;
     lines.push("AGAINST YOU · Sea-Legs on Land −1");
+  }
+  if (p.traits.includes("sg-customs") && skill === "stealth" && type === "port") {
+    score -= 1;
+    lines.push("AGAINST YOU · Customs Men Know That Face −1");
   }
   if (g.weather.id === "fog" && stat === "PER") {
     score -= 1;
@@ -4055,7 +4087,13 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         lines.push(`${p.name} keeps watch at ${siteOf(p.site).name}. No rest. The night's tax does not land.`);
       } else if (safe) {
         const paid = payLodging(g, p);
-        const bed = paid ? ` Pays ${paid}s for the bed.` : " The bed costs nothing.";
+        let rent = "";
+        if (paid === 0 && streetwiseLodge(g, p) && p.traits.includes("sg-rent") && !p.flags.includes("quay-rent")) {
+          loseMoney(p, 1);
+          p.flags.push("quay-rent");
+          rent = " Rent for the Quay −1s.";
+        }
+        const bed = paid ? ` Pays ${paid}s for the bed.` : ` The bed costs nothing.${rent}`;
         const stName = g.sites[p.site]?.state;
         const wounded = stName === "blighted" || stName === "infested" || stName === "abandoned" || stName === "corrupted";
         if (!p.atSea) {
@@ -4075,12 +4113,12 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         const warn = beforeS <= 5 ? ` Sanity was already ${beforeS} before the tax.` : "";
         const drizzle = g.weather.id === "drizzle" ? " Light Drizzle." : "";
         lines.push(`${p.name} is exposed at ${siteOf(p.site).name}. The night takes a tax (${tax.join(", ")}).${warn}${drizzle}`);
-        if (p.traits.includes("marked") || p.traits.includes("in-marked") || p.traits.includes("of-marked") || p.traits.includes("ag-marked") || p.traits.includes("hs-marked") || p.traits.includes("cp-marked")) {
+        if (p.traits.includes("marked") || p.traits.includes("in-marked") || p.traits.includes("of-marked") || p.traits.includes("ag-marked") || p.traits.includes("hs-marked") || p.traits.includes("cp-marked") || p.traits.includes("sg-marked")) {
           const r = die(g.seed, 6);
           g.seed = r.seed;
           if (r.n <= 2) {
             spawnNamed(g, p.site, "wraith");
-            const cabinet = p.traits.includes("in-marked") || p.traits.includes("of-marked") || p.traits.includes("ag-marked") || p.traits.includes("hs-marked") || p.traits.includes("cp-marked");
+            const cabinet = p.traits.includes("in-marked") || p.traits.includes("of-marked") || p.traits.includes("ag-marked") || p.traits.includes("hs-marked") || p.traits.includes("cp-marked") || p.traits.includes("sg-marked");
             lines.push(cabinet ? `Marked by the Fog. A d6 shows ${r.n}. A Fog-Wraith appears at ${siteOf(p.site).name}.` : "The fog raises a wraith where they slept.");
           }
         }
@@ -4951,7 +4989,7 @@ export function debugPinTrait(g0: Game, id: string): Game {
   const g = clone(g0);
   const p = g.players[g.active];
   const trait = TRAITS.find((t) => t.id === id);
-  if (!p || !trait || (!["inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain"].includes(trait.calling ?? "") && trait.id !== "dl-delicate")) return g0;
+  if (!p || !trait || (!["inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain", "smuggler"].includes(trait.calling ?? "") && trait.id !== "dl-delicate")) return g0;
   if (p.traits.includes(id)) p.traits = p.traits.filter((t) => t !== id);
   else p.traits = [...p.traits, id];
   return g;
@@ -5021,12 +5059,40 @@ export function withDamagedSaveNote(g0: Game): Game {
   return g;
 }
 
+const OLD_DEFAULTS: { professionId: string; from: string; to: string }[] = [
+  { professionId: "smuggler", from: "Sal" + " Hughes", to: "Mrs. Nell Tarrant" },
+  { professionId: "apothecary", from: "Solomon" + " Gedge", to: "Mr. Cornelius Wren" },
+  { professionId: "captain", from: "Captain Silas " + "Dunmore", to: "Captain Josiah Keel" },
+];
+
+/** The name a slot list, a restored tab, or Continue should show. Does not write the save. */
+export function shownName(professionId: string, name: string): string {
+  const row = OLD_DEFAULTS.find((r) => r.professionId === professionId && r.from === name);
+  return row ? row.to : name;
+}
+
+/** Rename an exact old default. A typed name is left alone. Running it again changes nothing. */
+export function renameDefaults(g: Game): Game {
+  for (const pl of g.players ?? []) pl.name = shownName(pl.professionId, pl.name);
+  return g;
+}
+
+export const SMUGGLER_DRAFT_RETIRED = "The Smuggler you were making can no longer be finished. Start a new investigator from the beginning.";
+
+/** An unfinished Smuggler draft from before v1.332. A finished game is not one of these. */
+export function retiredSmugglerDraft(g: { screen?: string; displayVersion?: string; draft?: { professionId?: string | null } | null } | null | undefined): boolean {
+  if (!g?.draft || g.draft.professionId !== "smuggler") return false;
+  if (g.screen === "play" || g.screen === "epilogue") return false;
+  const v = g.displayVersion ?? "";
+  return v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326" || v === "";
+}
+
 export function repairLoaded(g0: Game): Game {
   const g = clone(g0);
   for (const pl of g.players) {
     if (pl.loan > 0 && !((pl.loanDue ?? 0) > 0)) pl.loanDue = 4;
-    if (pl.professionId === "captain" && pl.name === "Captain Silas " + "Dunmore") pl.name = "Captain Josiah Keel";
   }
+  renameDefaults(g);
   scrubCardPiles(g);
   const open = openCardId(g.modal) ?? (g.pending ? openCardId(g.pending) : undefined);
   if (!open || CARD_BY_ID[open]) return g;
@@ -5572,8 +5638,8 @@ function applyDawn(g: Game): string[] {
     p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
     p.lastTest = null;
     p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "salts", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone"].includes(f));
-    p.flags = p.flags.filter((f) => !["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "shadow-used", "calm-used", "work-smell"].includes(f));
-    if (g.day === 1 || g.day === 4 || g.day === 7) p.flags = p.flags.filter((f) => !["press-used", "diary-used", "face-peeked", "casebook-used"].includes(f));
+    p.flags = p.flags.filter((f) => !["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "patter-used", "shadow-used", "calm-used", "work-smell"].includes(f));
+    if (g.day === 1 || g.day === 4 || g.day === 7) p.flags = p.flags.filter((f) => !["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent"].includes(f));
     if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
     if (weak(p, "w_purse") && p.shillings > 6) {
       loseMoney(p, 1);
@@ -5875,6 +5941,9 @@ function doActionNow(g0: Game, id: string): Game {
     if (p.traits.includes("kp-debt") && areaOf(p.site) === "southwark") {
       log(g, `${p.name}: In Debt: Southwark. Market prices are +1s here.`);
     }
+    if (p.traits.includes("sg-debt") && areaOf(p.site) === "southwark" && siteOf(p.site).market) {
+      log(g, "In Debt +1s");
+    }
     tidyMarket(g, true);
     g.modal = { kind: "market" };
     return g;
@@ -6027,7 +6096,7 @@ function beginInvestigate(g: Game): Game {
 }
 
 function remembersFace(p: Player) {
-  return p.traits.includes("dl-face") || p.traits.includes("in-face") || p.traits.includes("of-face") || p.traits.includes("ag-face") || p.traits.includes("hs-face");
+  return p.traits.includes("dl-face") || p.traits.includes("in-face") || p.traits.includes("of-face") || p.traits.includes("ag-face") || p.traits.includes("hs-face") || p.traits.includes("sg-face");
 }
 function peekSecret(g: Game): Game {
   const p = P(g);
@@ -6711,6 +6780,7 @@ export function itemPrice(g: Game, id: string): number {
   if ((p.traits.includes("ur-debt") || p.traits.includes("ag-debt")) && areaOf(p.site) === "whitechapel") cost += 1;
   if (p.traits.includes("kp-debt") && areaOf(p.site) === "southwark") cost += 1;
   if (p.traits.includes("hs-debt") && areaOf(p.site) === "mayfair") cost += 1;
+  if (p.traits.includes("sg-debt") && areaOf(p.site) === "southwark" && siteOf(p.site).market) cost += 1;
   return cost;
 }
 
@@ -6723,6 +6793,7 @@ export function reagentCost(g: Game): number {
   if ((p.traits.includes("ur-debt") || p.traits.includes("ag-debt")) && areaOf(p.site) === "whitechapel") cost += 1;
   if (p.traits.includes("kp-debt") && areaOf(p.site) === "southwark") cost += 1;
   if (p.traits.includes("hs-debt") && areaOf(p.site) === "mayfair") cost += 1;
+  if (p.traits.includes("sg-debt") && areaOf(p.site) === "southwark" && siteOf(p.site).market) cost += 1;
   return cost;
 }
 

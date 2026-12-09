@@ -16,14 +16,18 @@ import {
   fresh,
   patch,
   professionXp,
+  renameDefaults,
   repairLoaded,
+  retiredSmugglerDraft,
+  shownName,
+  SMUGGLER_DRAFT_RETIRED,
   rollScenarios,
   withDamagedSaveNote,
   seasonStamp,
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SKILL_NAME, STAT_NAME } from "@/game/labels";
-import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT, bandWord, cabinetNote, cabinetReady, callingStars, focusLocked, isCabinet, pastEffect } from "@/game/people";
+import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT, PORTRAIT_ALT, bandWord, cabinetNote, cabinetReady, callingStars, focusLocked, isCabinet, pastEffect } from "@/game/people";
 import { shuffle } from "@/game/rng";
 import { SITE_BY_ID } from "@/game/world";
 import type { Draft, Game, SkillId } from "@/game/types";
@@ -36,7 +40,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.331";
+const VER = "1.332";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -244,16 +248,28 @@ function validDraft(s: unknown): DraftHold | null {
   if (!belongsHere((s as { seat?: string }).seat)) return null;
   return h;
 }
+let draftRetireNotes: (string | null)[] = [null, null, null];
+function draftRetire(): (string | null)[] {
+  return draftRetireNotes.slice();
+}
 function readDrafts(): (DraftHold | null)[] {
   const slots = emptyDrafts();
+  draftRetireNotes = [null, null, null];
   try {
     const raw = localStorage.getItem(draftKey());
     if (!raw) return slots;
     const parsed = JSON.parse(raw) as { slots?: unknown[] };
     const list = Array.isArray(parsed?.slots) ? parsed.slots : [];
+    let dropped = false;
     list.slice(0, 3).forEach((s, i) => {
-      slots[i] = validDraft(s);
+      const hold = validDraft(s);
+      if (hold && retiredSmugglerDraft(hold.game)) {
+        slots[i] = null;
+        draftRetireNotes[i] = SMUGGLER_DRAFT_RETIRED;
+        dropped = true;
+      } else slots[i] = hold;
     });
+    if (dropped) writeDrafts(slots);
   } catch {
     /* an unreadable draft is simply absent */
   }
@@ -288,7 +304,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -412,6 +428,8 @@ export function GameApp() {
   const [tossCreate, setTossCreate] = useState(false);
   const [eraseAsk, setEraseAsk] = useState<number | null>(null);
   const [manual, setManual] = useState(false);
+  const [draftNote, setDraftNote] = useState<string | null>(null);
+  const [dropped, setDropped] = useState<(string | null)[]>(() => [null, null, null]);
   const [liveBoot, setLiveBoot] = useState(false);
   const restoredGame = useRef<string | null>(null);
   const seenPlain = useRef<string | null>(null);
@@ -426,6 +444,18 @@ export function GameApp() {
     const memory = heldForThisSeat();
     const live = memory ?? readLive();
     if (!memory && live) {
+      if (retiredSmugglerDraft(live.game)) {
+        if (live.slotIndex !== null) {
+          try {
+            writeDraftSlot(live.slotIndex, null);
+          } catch {
+            /* the draft is still dropped from this tab */
+          }
+        }
+        setDraftNote(SMUGGLER_DRAFT_RETIRED);
+        setView("title");
+      } else {
+      renameDefaults(live.game);
       if (live.view === "table") restoredGame.current = JSON.stringify(live.game);
       setGame(live.game);
       setView(live.view);
@@ -435,6 +465,7 @@ export function GameApp() {
       setGlobal(live.global);
       setStars(live.stars);
       held = live;
+      }
     }
     setLiveBoot(true);
   }, []);
@@ -453,6 +484,7 @@ export function GameApp() {
       setSlots(allowed ? readStore() : emptySlots());
       setGuard(allowed ? guardNotes() : [null, null, null]);
       setDrafts(allowed ? readDrafts() : emptyDrafts());
+      setDropped(allowed ? draftRetire() : [null, null, null]);
       stampFlags();
     } catch {
       /* the title still renders if storage is blocked */
@@ -468,6 +500,7 @@ export function GameApp() {
       setSlots(readStore());
       setGuard(guardNotes());
       setDrafts(readDrafts());
+      setDropped(draftRetire());
       stampFlags();
     };
     window.addEventListener("storage", onStorage);
@@ -670,6 +703,7 @@ export function GameApp() {
     setSlots(next);
     setGuard(guardNotes());
     setDrafts(readDrafts());
+      setDropped(draftRetire());
     if (tossSlot === index) setTossSlot(null);
     if (slotIndex === index) setSlotIndex(null);
     stampFlags();
@@ -746,6 +780,7 @@ export function GameApp() {
     writeDraftSlot(index, null);
     setTossSlot(null);
     setDrafts(readDrafts());
+      setDropped(draftRetire());
     stampFlags();
   };
 
@@ -756,6 +791,7 @@ export function GameApp() {
     const next = fresh(1);
     held = { seat: seatAttr(), view: "title", game: next, slotIndex: null, count, heart, global, stars };
     setDrafts(readDrafts());
+      setDropped(draftRetire());
     stampFlags();
     setSlotIndex(null);
     setGame(next);
@@ -798,6 +834,7 @@ export function GameApp() {
         writeDraftSlot(index, null);
         if (slotIndex !== null && slotIndex !== index) writeDraftSlot(slotIndex, null);
         setDrafts(readDrafts());
+      setDropped(draftRetire());
         document.documentElement.setAttribute("data-lh-save", "1");
         setSaveError(null);
         held = { seat: seatAttr(), view: "title", game: stamped, slotIndex: index, count, heart, global, stars };
@@ -826,6 +863,7 @@ export function GameApp() {
         <div className="relative z-10 w-full max-w-xl text-center">
           <p className="font-display text-xs tracking-[0.42em] text-copper">SPRING 1856</p>
           <h1 className="mt-4 font-display text-5xl leading-none text-parchment sm:text-6xl">London Horror v{VER}</h1>
+          {draftNote ? <p data-smuggler-draft="" className="mx-auto mt-4 max-w-md text-parchment">{draftNote}</p> : null}
           <p className="mt-3 font-display text-lg tracking-wide text-copper-bright">The Veil Across the World</p>
           {view === "slots" ? null : (
             <p className="mx-auto mt-6 max-w-md text-xl italic leading-snug text-parchment-dim">
@@ -872,6 +910,7 @@ export function GameApp() {
                 onDiscardYes={discardDraftAt}
                 onDiscardNo={() => setTossSlot(null)}
                 drafts={drafts}
+                dropped={dropped}
                 tossSlot={tossSlot}
                 onBack={() => { setWarn(null); setViewing(null); setTossSlot(null); setView("title"); }}
               />
@@ -1058,7 +1097,7 @@ export function GameApp() {
 function slotLine(rec: SlotRec) {
   const g = rec?.game;
   if (!g) return "";
-  const name = g.players.map((p) => p.name).filter(Boolean).join(", ") || "Unnamed";
+  const name = g.players.map((p) => shownName(p.professionId, p.name)).filter(Boolean).join(", ") || "Unnamed";
   const act = g.act ?? (g.day <= 3 ? 1 : g.day <= 6 ? 2 : 3);
   return `${name} · Day ${g.day} · Act ${act} · v${g.displayVersion} · ${whenPlayed(rec!.savedAt)}`;
 }
@@ -1079,6 +1118,7 @@ function SlotBoard({
   slots,
   notes,
   drafts,
+  dropped,
   warn,
   viewing,
   tossSlot,
@@ -1098,6 +1138,7 @@ function SlotBoard({
   slots: SlotRec[];
   notes: (string | null)[];
   drafts: (DraftHold | null)[];
+  dropped: (string | null)[];
   warn: Warn;
   viewing: number | null;
   tossSlot: number | null;
@@ -1129,6 +1170,7 @@ function SlotBoard({
           return (
             <article key={i} className="border border-line p-3">
               <p className="font-display text-lg text-parchment">{rec ? slotLine(rec) : draftOnly ? `Draft · ${investigatorName(draft)}` : `Slot ${i + 1} · empty`}</p>
+              {dropped[i] ? <p data-smuggler-draft="" className="mt-2 text-parchment">{dropped[i]}</p> : null}
               {notes[i] ? <p data-unreadable="" className="mt-2 text-parchment">{notes[i]}</p> : null}
               {viewing === i && rec ? (
                 <p className="mt-2 text-sm text-parchment-dim">
@@ -1219,9 +1261,11 @@ function MourningCard({ id }: { id: string }) {
   const src = PORTRAIT[id];
   if (!src) return null;
   const name = PROF_BY_ID[id]?.name ?? "Investigator";
+  const alt = PORTRAIT_ALT[id];
   return (
     <figure className="lh-cabinet lh-cabinet-lg mx-auto mt-4 w-full max-w-[14rem]">
-      <img src={src} alt={`${name}, mourning cabinet card`} />
+      {alt ? <figcaption className="mb-2 text-center text-sm leading-snug text-parchment-dim">{alt}</figcaption> : null}
+      <img src={src} alt={alt || `${name}, mourning cabinet card`} />
     </figure>
   );
 }
@@ -1303,7 +1347,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                   <button key={p.id} type="button" disabled={!!d.professionId && d.professionId !== p.id} onClick={() => go((g) => draftProf(g, p.id))} className={`flex gap-3 border p-3 text-left disabled:opacity-40 ${on ? "border-copper bg-panel-2" : "border-line"}`}>
                     {PORTRAIT[p.id] ? (
                       <span className="lh-cabinet h-28 w-20 shrink-0 overflow-hidden">
-                        <img src={PORTRAIT[p.id]} alt="" className="h-full w-full object-cover" />
+                        <img src={PORTRAIT[p.id]} alt={PORTRAIT_ALT[p.id] ?? ""} className="h-full w-full object-cover" />
                       </span>
                     ) : null}
                     <span className="min-w-0">
@@ -1401,9 +1445,12 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             {cabinet ? (
               <>
                 <h1 className="font-display text-3xl text-parchment">Keep a boon and a bane</h1>
+                {d.professionId === "smuggler" ? (
+                  <p data-traits-line="" className="mt-2 text-parchment-dim">Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.</p>
+                ) : null}
                 <p className="mt-2 text-parchment-dim">Choose 1 Boon and 1 Bane from 5 Boons and 5 Banes. A second Boon is allowed only with a second Bane. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test.</p>
                 <p className="mt-2 text-parchment-dim">Quick Study only changes what Training costs. It does not raise any score, and it does not count as naming a skill when you choose a Boon and a Bane.</p>
-                <p className="mt-2 text-sm text-parchment-dim"><LockMark /> Missing a Boon? No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.</p>
+                <p className="mt-2 text-sm text-parchment-dim"><LockMark /> Missing a Boon? No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.{d.professionId === "smuggler" ? " The Smuggler starts at Perception 7 and Streetwise 4." : ""}</p>
                 <p className="mt-2 text-copper">{cabinetNote(d.professionId, d.traitIds)}</p>
               </>
             ) : (

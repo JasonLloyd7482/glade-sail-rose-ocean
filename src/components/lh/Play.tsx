@@ -72,7 +72,7 @@ import { Instructions } from "@/components/lh/Instructions";
 import { LondonMap, type MapFocus } from "@/components/lh/LondonMap";
 import { ANTAGONISTS, HOLDINGS, MANIFESTS, SITE_BY_ID, SITES } from "@/game/world";
 import { COMMISSION_BY_ID, IMP_BY_ID, PRESSURES } from "@/game/cards";
-import { BACKSTORIES, COMP_BY_ID, PORTRAIT, PROF_BY_ID, TRAITS, pastEffect, trainOffer } from "@/game/people";
+import { BACKSTORIES, COMP_BY_ID, PORTRAIT, PORTRAIT_ALT, PROF_BY_ID, TRAITS, pastEffect, trainOffer } from "@/game/people";
 import type { Approach, Cost, Game, Player, SiteStateName } from "@/game/types";
 
 const BORDER: Record<SiteStateName, string> = {
@@ -471,7 +471,8 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
       {portrait && PORTRAIT[p.professionId] ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={() => setPortrait(false)}>
           <figure className="lh-cabinet lh-cabinet-lg w-full max-w-[18rem]" onClick={(e) => e.stopPropagation()}>
-            <img src={PORTRAIT[p.professionId]} alt={prof?.name ?? "Mourning cabinet card"} />
+            {PORTRAIT_ALT[p.professionId] ? <figcaption className="px-3 pb-2 pt-3 text-center text-sm leading-snug text-parchment-dim">{PORTRAIT_ALT[p.professionId]}</figcaption> : null}
+            <img src={PORTRAIT[p.professionId]} alt={PORTRAIT_ALT[p.professionId] || prof?.name || "Mourning cabinet card"} />
             <figcaption className="px-3 pb-4 pt-2 text-center font-display text-sm tracking-wide text-parchment-dim" style={{ lineHeight: 1.4 }}>
               <p>{p.name} · {prof?.name}</p>
               <button type="button" className="mt-2 min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={() => setPortrait(false)} aria-label="Close the mourning cabinet card">Close</button>
@@ -583,7 +584,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             <div className="flex items-start gap-2">
               {PORTRAIT[p.professionId] ? (
                 <button type="button" className="lh-cabinet h-14 w-11 shrink-0 overflow-hidden p-0" onClick={() => setPortrait(true)} aria-label="Open the mourning cabinet card">
-                  <img src={PORTRAIT[p.professionId]} alt="" className="h-full w-full object-cover" />
+                  <img src={PORTRAIT[p.professionId]} alt={PORTRAIT_ALT[p.professionId] ?? ""} className="h-full w-full object-cover" />
                 </button>
               ) : null}
               <div className="min-w-0">
