@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugScore, debugSeason, debugSite, debugStanding, debugTriggerNight, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
 import { ENCOUNTERS, IMP_BY_ID } from "@/game/cards";
 import { COMPANIONS, TRAITS } from "@/game/people";
@@ -6,6 +6,7 @@ import { ANTAGONISTS, ITEMS, SITES } from "@/game/world";
 import type { Game } from "@/game/types";
 
 const PHASES = ["dawn", "day", "night"] as const;
+const GIVE_ITEMS = ITEMS.filter((item, i, all) => all.findIndex((other) => other.id === item.id) === i);
 const SITE_STATES = ["Calm", "Tense", "Blighted", "Infested", "Corrupted"] as const;
 const WEATHERS = [
   ["fog", "Thick Fog"],
@@ -68,6 +69,8 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
   const [bond, setBond] = useState("0");
   const [purse, setPurse] = useState("");
   const [packNote, setPackNote] = useState("");
+  const giftId = useRef("");
+  const giftAt = useRef(0);
   const [nightFace, setNightFace] = useState("1");
   const [nightArmed, setNightArmed] = useState<number | null>(null);
   const [site, setSite] = useState("L-WC1");
@@ -455,6 +458,10 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
                   const id = e.target.value;
                   e.target.value = "";
                   if (!id || !game) return;
+                  const now = Date.now();
+                  if (giftId.current === id && now - giftAt.current < 50) return;
+                  giftId.current = id;
+                  giftAt.current = now;
                   const who = game.players[game.active];
                   const held = who?.items.filter((i) => !i.legacy).length ?? 0;
                   const limit = who?.traits.includes("sm-mule") || who?.traits.includes("cp-mule") ? 5 : 4;
@@ -467,7 +474,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
                 }}
               >
                 <option value="">Give item</option>
-                {ITEMS.map((item) => (
+                {GIVE_ITEMS.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
                   </option>

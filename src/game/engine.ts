@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.337",
+    displayVersion: "1.338",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -3993,7 +3993,11 @@ function nightChoice(g: Game, p: Player): Modal {
     detail: anchored ? `No rest. +1 ${kind} Evidence, −2 on the roll.${exposed}` : `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightOdds(high, false)}${exposed}`,
     ...(anchored ? { blocked: ANCHOR_WATCH } : {}),
   });
-  options.push({ id: "watch-sleep", label: "Sleep", detail: "You rest as usual. The Night Roll is unchanged." });
+  options.push({
+    id: "watch-sleep",
+    label: "Sleep",
+    detail: anchored ? "You rest as usual. You ride at anchor, so the night does not roll." : "You rest as usual. The Night Roll is unchanged.",
+  });
   return { kind: "fork", title: "Night", text: anchored ? ANCHOR_NIGHT : nightThreshold(g), options };
 }
 function refreshOpenNight(g: Game) {
@@ -7732,10 +7736,11 @@ function tonightOdds(g: Game, p: Player): string {
       ? `Tonight's Omen on ${omenName} is warded and will not worsen.`
       : `Tonight's Omen will worsen ${omenName} unless it is warded.`;
   }
+  if (nightAnchored(g)) return `${bed} ${omen}`;
   const roll =
     g.quietStreak >= 3
-      ? "Night-roll risk: Paranoia, two dice, keep the lower. A low face raises Terror."
-      : "Night-roll risk: one die. A low face raises Terror. A high face is a quiet night.";
+      ? "Night-roll risk: Paranoia, two dice, keep the lower. A low face raises Terror. Paranoia holds until a Night Roll raises Terror."
+      : `Night-roll risk: one die. A low face raises Terror. Quiet nights in a row: ${g.quietStreak} of 3.`;
   return `${bed} ${omen} ${roll}`;
 }
 function ritualDetail(g: Game, p: Player): { detail: string; enabled: boolean } {
