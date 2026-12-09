@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.339",
+    displayVersion: "1.340",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -441,6 +441,7 @@ export function draftProf(g0: Game, id: string): Game {
   if (!id) {
     d.professionId = null;
     d.backId = null;
+    d.hint = undefined;
     return g;
   }
   if (g.players.some((p) => p.professionId === id)) return g;
@@ -492,6 +493,7 @@ export function draftStep(g0: Game, step: Draft["step"]): Game {
   const g = clone(g0);
   if (!g.draft) return g;
   if (g.flags.includes("heir") && !g.draft.backId && (step === "temper" || step === "train" || step === "confirm")) return g;
+  if (g.draft.step !== step) g.draft.hint = undefined;
   g.draft.step = step;
   return g;
 }
@@ -7697,8 +7699,6 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   const holdOn = p.hours >= 1 && !!s.holding && p.holdings.length < 3 && !g.holdingSites[p.site];
   const holdDetail = !s.holding ? "nothing here to acquire" : p.holdings.length >= 3 ? "already hold three" : g.holdingSites[p.site] ? "already acquired here" : p.hours < 1 ? "needs 1 hour" : "1 hour, the listed price.";
   add("holding", "Acquire a holding", holdDetail, holdOn);
-  const conf = confidenceWhy(g, p);
-  add("confidence", "Shared confidence", conf.detail, conf.enabled);
   const riteDef = PROF_BY_ID[p.professionId]?.rite;
   const riteName = riteDef?.name ?? "Rite";
   const paper = !!riteDef && riteDef.id === "warrant" && p.traits.includes("in-paper");
@@ -7707,6 +7707,8 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   const anchorUsed = !!riteDef && riteDef.id === "anchor" && p.used.rite;
   const riteDetail = anchorUsed ? "" : p.used.rite ? "once per Act, done" : p.hours < riteHours ? (paper ? "needs 2 hours" : "needs 1 hour") : paper ? "2 hours. Paper Trail. Using the Warrant Card costs +1 Hour." : "1 hour, once an Act.";
   add("rite", anchorUsed ? "Used this Act" : riteName, riteDetail, riteOn);
+  const conf = confidenceWhy(g, p);
+  add("confidence", "Shared confidence", conf.detail, conf.enabled);
   if (p.hours >= 1) add("pass", "Pass the day", passDetail, true);
   if (remembersFace(p)) {
     const secrets = g.antagonists.some((a) => a.gone === 0) || !!p.companion;
