@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.335",
+    displayVersion: "1.336",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -5137,6 +5137,10 @@ export function repairLoaded(g0: Game): Game {
     if (pl.loan > 0 && !((pl.loanDue ?? 0) > 0)) pl.loanDue = 4;
   }
   renameDefaults(g);
+  const offer = g.modal;
+  if (offer?.kind === "roll" && !offer.loanOffer && offer.approaches.some((a) => !a.blocked && a.full.some((e) => e.op === "loan"))) {
+    offer.loanOffer = freshLoanTerms(g);
+  }
   scrubCardPiles(g);
   const open = openCardId(g.modal) ?? (g.pending ? openCardId(g.pending) : undefined);
   if (!open || CARD_BY_ID[open]) return g;

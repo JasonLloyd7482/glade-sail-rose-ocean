@@ -43,7 +43,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.335";
+const VER = "1.336";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -253,11 +253,64 @@ function validDraft(s: unknown): DraftHold | null {
   return h;
 }
 let draftRetireNotes: (string | null)[] = [null, null, null];
+function noticeKey() {
+  const id = seatAttr();
+  return id ? `londonhorror.draft-notice.v1.${id}` : "londonhorror.draft-notice.v1";
+}
+function readNoticeFile(): { slots: (string | null)[]; title: string | null } {
+  const empty = { slots: [null, null, null] as (string | null)[], title: null as string | null };
+  try {
+    const raw = localStorage.getItem(noticeKey());
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw) as { slots?: unknown[]; title?: unknown };
+    const list = Array.isArray(parsed?.slots) ? parsed.slots : [];
+    return {
+      slots: [0, 1, 2].map((i) => (typeof list[i] === "string" && list[i] ? (list[i] as string) : null)),
+      title: typeof parsed?.title === "string" && parsed.title ? parsed.title : null,
+    };
+  } catch {
+    return empty;
+  }
+}
+export function readDraftNotice(): (string | null)[] {
+  return readNoticeFile().slots;
+}
+export function readDraftTitle(): string | null {
+  return readNoticeFile().title;
+}
+function writeDraftNotice(slots: (string | null)[], title: string | null = readDraftTitle()) {
+  const kept = [0, 1, 2].map((i) => (typeof slots[i] === "string" && slots[i] ? slots[i] : null));
+  draftRetireNotes = kept;
+  try {
+    if (kept.every((n) => !n) && !title) localStorage.removeItem(noticeKey());
+    else localStorage.setItem(noticeKey(), JSON.stringify({ slots: kept, title: title || null }));
+  } catch {
+    /* the words still sit in memory for this visit */
+  }
+}
 export function draftRetire(): (string | null)[] {
-  return draftRetireNotes.slice();
+  return readDraftNotice();
 }
 export function clearDraftNotice() {
   draftRetireNotes = [null, null, null];
+  try {
+    localStorage.removeItem(noticeKey());
+  } catch {
+    /* this visit still clears its own copy */
+  }
+}
+/** Where a game that is already underway is written. Null means every slot is full and nothing is written. */
+export function saveSlot(slotIndex: number | null, slots: (unknown | null)[]): number | null {
+  if (slotIndex === 0 || slotIndex === 1 || slotIndex === 2) return slotIndex;
+  return emptySlot(slots);
+}
+/** Where a new investigation is placed. Null means every slot is full and nothing is written. */
+export function emptySlot(slots: (unknown | null)[]): number | null {
+  const index = slots.findIndex((s) => !s);
+  return index >= 0 ? index : null;
+}
+export function overwriteLine(name: string, act: number, slot: number) {
+  return `Overwrite Slot ${slot} (${name}, Act ${act})? The one in the slot will be gone.`;
 }
 export function readDrafts(): (DraftHold | null)[] {
   const slots = emptyDrafts();
@@ -266,20 +319,24 @@ export function readDrafts(): (DraftHold | null)[] {
     if (!raw) return slots;
     const parsed = JSON.parse(raw) as { slots?: unknown[] };
     const list = Array.isArray(parsed?.slots) ? parsed.slots : [];
+    const notes = readDraftNotice();
     let dropped = false;
     list.slice(0, 3).forEach((s, i) => {
       const hold = validDraft(s);
       if (hold && retiredSmugglerDraft(hold.game)) {
         slots[i] = null;
-        draftRetireNotes[i] = SMUGGLER_DRAFT_RETIRED;
+        notes[i] = SMUGGLER_DRAFT_RETIRED;
         dropped = true;
       } else if (hold && retiredApothecaryDraft(hold.game)) {
         slots[i] = null;
-        draftRetireNotes[i] = APOTHECARY_DRAFT_RETIRED;
+        notes[i] = APOTHECARY_DRAFT_RETIRED;
         dropped = true;
       } else slots[i] = hold;
     });
-    if (dropped) writeDrafts(slots);
+    if (dropped) {
+      writeDrafts(slots);
+      writeDraftNotice(notes);
+    }
   } catch {
     /* an unreadable draft is simply absent */
   }
@@ -314,7 +371,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -440,6 +497,7 @@ export function GameApp() {
   const [manual, setManual] = useState(false);
   const [draftNote, setDraftNote] = useState<string | null>(null);
   const [dropped, setDropped] = useState<(string | null)[]>(() => [null, null, null]);
+  const [pendingSave, setPendingSave] = useState(false);
   const [liveBoot, setLiveBoot] = useState(false);
   const restoredGame = useRef<string | null>(null);
   const seenPlain = useRef<string | null>(null);
@@ -456,13 +514,17 @@ export function GameApp() {
     if (!memory && live) {
       const retiredNote = retiredSmugglerDraft(live.game) ? SMUGGLER_DRAFT_RETIRED : retiredApothecaryDraft(live.game) ? APOTHECARY_DRAFT_RETIRED : "";
       if (retiredNote) {
+        const notes = readDraftNotice();
         if (live.slotIndex !== null) {
           try {
             writeDraftSlot(live.slotIndex, null);
           } catch {
             /* the draft is still dropped from this tab */
           }
-        }
+          notes[live.slotIndex] = retiredNote;
+          writeDraftNotice(notes, null);
+        } else writeDraftNotice(notes, retiredNote);
+        setDropped(readDraftNotice());
         setDraftNote(retiredNote);
         setView("title");
       } else {
@@ -496,6 +558,7 @@ export function GameApp() {
       setGuard(allowed ? guardNotes() : [null, null, null]);
       setDrafts(allowed ? readDrafts() : emptyDrafts());
       setDropped(allowed ? draftRetire() : [null, null, null]);
+      setDraftNote((cur) => cur || readDraftTitle());
       stampFlags();
     } catch {
       /* the title still renders if storage is blocked */
@@ -548,13 +611,6 @@ export function GameApp() {
         return;
       }
       if (game.screen === "epilogue" || game.result) {
-        if (slotIndex !== null && readGuard()[slotIndex] !== UNREADABLE) {
-          const next = readStore();
-          next[slotIndex] = null;
-          writeStore(next);
-          writeDraftSlot(slotIndex, null);
-          setSlots(next);
-        }
         stampFlags();
         return;
       }
@@ -629,6 +685,7 @@ export function GameApp() {
       /* the next random deal simply has no memory of this one */
     }
     g = beginCreation(g);
+    setPendingSave(false);
     forgetDraftNotice();
     setGame(g);
     setView("table");
@@ -662,6 +719,7 @@ export function GameApp() {
     setSlotIndex(index);
     setGame(repaired);
     setSaveError(null);
+    setPendingSave(false);
     forgetDraftNotice();
     setView("table");
   };
@@ -739,14 +797,27 @@ export function GameApp() {
     setView("title");
   };
 
+  const showSlots = () => {
+    setSlots(readStore());
+    setGuard(guardNotes());
+    setDrafts(readDrafts());
+    setDropped(draftRetire());
+    setDraftNote((cur) => cur || readDraftTitle());
+    setWarn(null);
+    setView("slots");
+  };
+
   const startNew = () => {
     held = null;
-    if (slotIndex !== null) eraseSlot(slotIndex);
     setTossCreate(false);
     setTossSlot(null);
+    setPendingSave(false);
     const live = readStore();
-    const empty = live.findIndex((s) => !s);
-    const index = empty >= 0 ? empty : 0;
+    const index = emptySlot(live);
+    if (index === null) {
+      showSlots();
+      return;
+    }
     releaseSlot(index);
     const next = fresh(1);
     forgetDraftNotice();
@@ -758,9 +829,10 @@ export function GameApp() {
 
   const freshSlot = () => {
     const live = readStore();
-    const empty = live.findIndex((s) => !s);
-    if (empty < 0) {
-      setView("slots");
+    const empty = emptySlot(live);
+    setPendingSave(false);
+    if (empty === null) {
+      showSlots();
       return;
     }
     releaseSlot(empty);
@@ -794,6 +866,7 @@ export function GameApp() {
     setTossCreate(false);
     setTossSlot(null);
     setGame(d.game);
+    setPendingSave(false);
     forgetDraftNotice();
     setView(d.view);
   };
@@ -830,10 +903,11 @@ export function GameApp() {
           return;
         }
         const next = readStore();
-        let index = slotIndex;
-        if (index === null || index < 0 || index > 2) {
-          index = next.findIndex((s) => !s);
-          if (index < 0) index = 0;
+        const index = saveSlot(slotIndex, next);
+        if (index === null) {
+          setPendingSave(true);
+          showSlots();
+          return;
         }
         const repairing = slotIndex !== null && index === slotIndex && readGuard()[index] === UNREADABLE;
         const played = repairing || owedNote.current ? withDamagedSaveNote(game) : game;
@@ -859,6 +933,7 @@ export function GameApp() {
       setDropped(draftRetire());
         document.documentElement.setAttribute("data-lh-save", "1");
         setSaveError(null);
+        setPendingSave(false);
         held = { seat: seatAttr(), view: "title", game: stamped, slotIndex: index, count, heart, global, stars };
         stampFlags();
       } else {
@@ -885,9 +960,11 @@ export function GameApp() {
         <div className="relative z-10 w-full max-w-xl text-center">
           <p className="font-display text-xs tracking-[0.42em] text-copper">SPRING 1856</p>
           <h1 className="mt-4 font-display text-5xl leading-none text-parchment sm:text-6xl">London Horror v{VER}</h1>
-          {[draftNote, ...dropped].filter((text, i, all): text is string => !!text && all.indexOf(text) === i).map((text) => (
-            <p key={text} data-smuggler-draft="" className="mx-auto mt-4 max-w-md text-parchment">{text}</p>
-          ))}
+          {view === "title"
+            ? [draftNote, ...dropped].filter((text, i, all): text is string => !!text && all.indexOf(text) === i).map((text) => (
+              <p key={text} data-smuggler-draft="" className="mx-auto mt-4 max-w-md text-parchment">{text}</p>
+            ))
+            : null}
           <p className="mt-3 font-display text-lg tracking-wide text-copper-bright">The Veil Across the World</p>
           {view === "slots" ? null : (
             <p className="mx-auto mt-6 max-w-md text-xl italic leading-snug text-parchment-dim">
@@ -918,6 +995,38 @@ export function GameApp() {
                   setWarn(null);
                   setTossCreate(false);
                   setTossSlot(null);
+                  if (pendingSave && dawnBegun(game)) {
+                    try {
+                      const id = seatAttr();
+                      if (id && !claimSeat(id)) {
+                        setSeatFull(true);
+                        setSaveError("This table is full.");
+                        return;
+                      }
+                      const next = readStore();
+                      const stamped: Game = { ...game, displayVersion: VER, breached: game.breached ?? [] };
+                      next[i] = { game: stamped, savedAt: Date.now() };
+                      if (!writeStore(next)) {
+                        setSeatFull(true);
+                        setSaveError("This table is full.");
+                        return;
+                      }
+                      const notes = guardNotes();
+                      notes[i] = null;
+                      writeGuard(notes);
+                      setGuard(guardNotes());
+                      setSlotIndex(i);
+                      setSlots(next);
+                      setPendingSave(false);
+                      setSaveError(null);
+                      held = { seat: seatAttr(), view: "title", game: stamped, slotIndex: i, count, heart, global, stars };
+                      stampFlags();
+                      setView("title");
+                    } catch {
+                      setSaveError(SAVE_FAILED);
+                    }
+                    return;
+                  }
                   releaseSlot(i);
                   const next = readStore();
                   next[i] = null;
@@ -937,7 +1046,7 @@ export function GameApp() {
                 drafts={drafts}
                 dropped={dropped}
                 tossSlot={tossSlot}
-                onBack={() => { setWarn(null); setViewing(null); setTossSlot(null); setView("title"); }}
+                onBack={() => { setWarn(null); setPendingSave(false); setViewing(null); setTossSlot(null); setView("title"); }}
               />
             ) : (
               <div className="mt-8 flex flex-col items-center gap-3">
@@ -958,7 +1067,7 @@ export function GameApp() {
                 <button type="button" className="lh-continue min-h-11 w-full max-w-xs border border-copper px-4 font-display tracking-wide text-parchment" onClick={continueSaved}>
                   Continue
                 </button>
-                <button type="button" className="min-h-11 w-full max-w-xs border border-line px-4 font-display tracking-wide text-parchment" onClick={() => { setTossSlot(null); setView("slots"); }}>
+                <button type="button" className="min-h-11 w-full max-w-xs border border-line px-4 font-display tracking-wide text-parchment" onClick={() => { setTossSlot(null); setPendingSave(false); setView("slots"); }}>
                   Save slots
                 </button>
                 <button type="button" data-instructions-open="" className="min-h-11 w-full max-w-xs border border-copper px-4 font-display tracking-wide text-parchment" onClick={() => { setEraseAsk(null); setManual(true); }}>
@@ -1202,7 +1311,7 @@ function SlotBoard({
                   Terror {rec.game.terror}. {rec.game.phase}. {old ? "This save is from an older version and cannot be continued." : "The lamp is where you left it."}
                 </p>
               ) : null}
-              {asking?.kind === "overwrite" ? <p className="mt-2">Overwrite this investigation? The one in the slot will be gone.</p> : null}
+              {asking?.kind === "overwrite" && rec ? <p className="mt-2">{overwriteLine(rec.game.players.map((p) => shownName(p.professionId, p.name)).filter(Boolean).join(", ") || "Unnamed", rec.game.act ?? (rec.game.day <= 3 ? 1 : rec.game.day <= 6 ? 2 : 3), i + 1)}</p> : null}
               {asking?.kind === "delete" ? <p className="mt-2">Delete this slot? It stays empty, and it will not appear in another slot.</p> : null}
               {draftOnly && tossSlot === i ? <p className="mt-2">Discard this investigator?</p> : null}
               <div className="mt-3 flex flex-wrap gap-2">
