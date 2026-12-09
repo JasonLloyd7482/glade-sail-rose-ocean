@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.340",
+    displayVersion: "1.341",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -5137,6 +5137,30 @@ export function retiredApothecaryDraft(g: { screen?: string; displayVersion?: st
   return v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326" || v === "";
 }
 
+function bareNightTelegram(g: Game): boolean {
+  if (g.modal?.kind !== "night") return false;
+  if (nightTelegram(g).length > 0) return false;
+  const paused = g.nightQ.some((c) => c.t === "choice");
+  const ready = g.flags.includes("telegram-ready") && !paused;
+  return !ready && !paused;
+}
+function nightChoiceStillWaiting(g: Game): Player | undefined {
+  if (g.phase !== "night" || !g.nightQ.some((c) => c.t === "watch")) return undefined;
+  const current = g.players[g.active];
+  if (current?.alive && !current.flags.includes("night-watch")) return current;
+  return g.players.find((pl) => pl.alive && !pl.flags.includes("night-watch"));
+}
+function reopenBareNight(g: Game) {
+  if (!bareNightTelegram(g)) return;
+  const who = nightChoiceStillWaiting(g);
+  if (who) g.modal = nightChoice(g, who);
+}
+export function repairEmptyNight(g0: Game): Game {
+  if (!bareNightTelegram(g0)) return g0;
+  const g = clone(g0);
+  reopenBareNight(g);
+  return g.modal === g0.modal ? g0 : g;
+}
 export function repairLoaded(g0: Game): Game {
   const g = clone(g0);
   for (const pl of g.players) {
@@ -5148,6 +5172,7 @@ export function repairLoaded(g0: Game): Game {
     offer.loanOffer = freshLoanTerms(g);
   }
   scrubCardPiles(g);
+  reopenBareNight(g);
   const open = openCardId(g.modal) ?? (g.pending ? openCardId(g.pending) : undefined);
   if (!open || CARD_BY_ID[open]) return g;
   g.modal = null;
@@ -7316,7 +7341,7 @@ export function dismissChooser(g0: Game): Game {
   if (m.kind === "fork") {
     if (m.options.some((o) => o.id === "case-spend" || o.id === "case-back" || o.id === "case-deliver")) return backOutSpend(g);
     const lodging = m.title === "Safe lodging" || m.options.some((o) => o.id === "lodge-health" || o.id === "lodge-sanity");
-    if (lodging) return g0;
+    if (lodging || m.title === "Night") return g0;
     g.modal = g.phase === "night" ? { kind: "night" } : null;
     return g;
   }

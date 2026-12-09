@@ -18,6 +18,7 @@ import {
   patch,
   professionXp,
   renameDefaults,
+  repairEmptyNight,
   repairLoaded,
   retiredApothecaryDraft,
   retiredSmugglerDraft,
@@ -43,7 +44,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.340";
+const VER = "1.341";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -382,7 +383,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -539,16 +540,17 @@ export function GameApp() {
         setDraftNote(retiredNote);
         setView("title");
       } else {
-      renameDefaults(live.game);
-      if (live.view === "table") restoredGame.current = JSON.stringify(live.game);
-      setGame(live.game);
+      const fixed = repairEmptyNight(live.game);
+      renameDefaults(fixed);
+      if (live.view === "table") restoredGame.current = JSON.stringify(fixed);
+      setGame(fixed);
       setView(live.view);
       setSlotIndex(live.slotIndex);
       setCount(live.count);
       setHeart(live.heart);
       setGlobal(live.global);
       setStars(live.stars);
-      held = live;
+      held = { ...live, game: fixed };
       }
     }
     setLiveBoot(true);
@@ -1436,22 +1438,41 @@ function CallingPortrait({ id }: { id: string }) {
   );
 }
 
+function useMourningReady(src: string) {
+  const [ready, setReady] = useState(false);
+  const finish = (img: HTMLImageElement) => {
+    const show = () => {
+      if (img.naturalWidth > 0) setReady(true);
+    };
+    if (typeof img.decode === "function") void img.decode().then(show, show);
+    else show();
+  };
+  return {
+    style: ready ? undefined : { background: PORTRAIT_WAIT },
+    imgStyle: ready ? undefined : { opacity: 0 },
+    ref: (img: HTMLImageElement | null) => {
+      if (img?.complete && img.naturalWidth > 0) finish(img);
+    },
+    onLoad: (e: { currentTarget: HTMLImageElement }) => finish(e.currentTarget),
+  };
+}
+
 function MourningCard({ id }: { id: string }) {
   const src = PORTRAIT[id];
   const [open, setOpen] = useState(false);
-  const shot = usePortraitReady(src ?? "");
-  const wide = usePortraitReady(src ?? "");
+  const shot = useMourningReady(src ?? "");
+  const wide = useMourningReady(src ?? "");
   if (!src) return null;
   const alt = PORTRAIT_ALT[id] || `${PROF_BY_ID[id]?.name ?? "Investigator"}, mourning cabinet card`;
   return (
     <>
       <button type="button" className="lh-cabinet mx-auto mt-4 block h-44 w-32 overflow-hidden p-0" style={shot.style} onClick={() => setOpen(true)}>
-        <img ref={shot.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" />
+        <img ref={shot.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" style={shot.imgStyle} />
       </button>
       {open ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={() => setOpen(false)}>
           <figure className="lh-cabinet lh-cabinet-lg w-full max-w-[18rem]" style={wide.style} onClick={(e) => e.stopPropagation()}>
-            <img ref={wide.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={wide.onLoad} />
+            <img ref={wide.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={wide.onLoad} style={wide.imgStyle} />
             <figcaption className="px-3 pb-4 pt-2 text-center" style={{ lineHeight: 1.4 }}>
               <button type="button" className="min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={() => setOpen(false)}>
                 Close

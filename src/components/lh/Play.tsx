@@ -21,6 +21,7 @@ import {
   dismissDawn,
   dismissNotice,
   dismissChooser,
+  repairEmptyNight,
   doAction,
   parkEncounter,
   finalStand,
@@ -423,6 +424,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
         }
         const m = game.modal;
         if (!m) return;
+        if (m.kind === "fork" && m.title === "Night") return;
         if (m.kind === "choice" || m.kind === "fork" || m.kind === "opening") {
           go(dismissChooser);
           return;
@@ -905,7 +907,8 @@ function Modals({
   assist: boolean;
   setAssist: (v: boolean) => void;
 }) {
-  const m = game.modal;
+  const opened = repairEmptyNight(game);
+  const m = opened.modal;
   const p = game.players[game.active];
   const season = seasonCard(game.season);
   const [showRoll, setShowRoll] = useState(false);
@@ -913,6 +916,9 @@ function Modals({
   useEffect(() => {
     setShowRoll(false);
   }, [rollKey]);
+  useLayoutEffect(() => {
+    if (opened !== game) go(repairEmptyNight);
+  }, [opened, game, go]);
   if (!m || !p) return null;
   const prof = PROF_BY_ID[p.professionId];
 
@@ -1332,7 +1338,7 @@ function Modals({
       <Shell title={m.title} onClose={lodging || nightChoice || harbour ? undefined : () => go(dismissChooser)}>
         <p>{readLedger(m.text)}</p>
         {m.options.map((o) => (
-          <button key={o.id} type="button" autoFocus={o.id.startsWith("harbour-pay:")} data-night-choice={nightChoice ? o.id : undefined} data-harbour={harbour ? o.id : undefined} disabled={!!o.blocked} className="min-h-11 w-full border border-line px-3 py-2 text-left disabled:pointer-events-none disabled:opacity-40" onClick={() => go((g) => fork(g, o.id))}>
+          <button key={o.id} type="button" autoFocus={o.id.startsWith("harbour-pay:")} data-night-choice={nightChoice ? o.id : undefined} data-harbour={harbour ? o.id : undefined} disabled={!!o.blocked} className="min-h-11 w-full border border-line px-3 py-2 text-left disabled:pointer-events-none disabled:opacity-40" onClick={() => go((g) => fork(repairEmptyNight(g), o.id))}>
             <span className="font-display">{readLedger(o.label)}</span>
             <span className="mt-0.5 block text-sm text-parchment-dim">{readLedger(o.blocked || o.detail)}</span>
           </button>
