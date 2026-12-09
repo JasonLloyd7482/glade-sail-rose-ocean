@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.332",
+    displayVersion: "1.333",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -503,20 +503,28 @@ export function draftClearTrain(g0: Game): Game {
   return g;
 }
 
+/** Calling level, plus and minus the Past, plus training bought on this draft. */
+export function draftBuiltSkill(professionId: string | null | undefined, backId: string | null | undefined, added: Partial<Record<SkillId, number>> | undefined, id: SkillId): number {
+  const prof = professionId ? PROF_BY_ID[professionId] : undefined;
+  const back = BACKSTORIES.find((b) => b.id === backId);
+  let n = (prof?.skills[id] ?? 0) + (added?.[id] ?? 0);
+  if (back?.skill?.id === id) n += back.skill.n;
+  for (const s of back?.skills ?? []) if (s.id === id) n += s.n;
+  return Math.max(0, n);
+}
+
 export function draftAddSkill(g0: Game, id: SkillId): Game {
   const g = clone(g0);
   const d = g.draft;
   if (!d?.professionId) return g;
-  const prof = PROF_BY_ID[d.professionId]!;
   const granted = BACKSTORIES.find((b) => b.id === d.backId)?.skill?.id;
   if (id === granted) return g;
-  const base = prof.skills[id] ?? 0;
-  const add = d.added[id] ?? 0;
-  if (base + add >= 10) return g;
-  const cost = base + add + 1;
-  if (d.xpSpent + cost > d.xp) return g;
-  d.added[id] = add + 1;
-  d.xpSpent += cost;
+  const level = draftBuiltSkill(d.professionId, d.backId, d.added, id);
+  if (level >= 10) return g;
+  const offer = trainOffer(d.professionId, d.traitIds, id, level);
+  if (d.xpSpent + offer.cost > d.xp) return g;
+  d.added[id] = (d.added[id] ?? 0) + 1;
+  d.xpSpent += offer.cost;
   return g;
 }
 

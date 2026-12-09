@@ -7,6 +7,7 @@ import {
   debugFillLog,
   debugOpenUnknownCard,
   draftAddSkill,
+  draftBuiltSkill,
   draftBack,
   draftClearTrain,
   draftName,
@@ -27,7 +28,7 @@ import {
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SKILL_NAME, STAT_NAME } from "@/game/labels";
-import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT, PORTRAIT_ALT, bandWord, cabinetNote, cabinetReady, callingStars, focusLocked, isCabinet, pastEffect } from "@/game/people";
+import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT, PORTRAIT_ALT, bandWord, cabinetNote, cabinetReady, callingStars, focusLocked, isCabinet, pastEffect, trainOffer } from "@/game/people";
 import { shuffle } from "@/game/rng";
 import { SITE_BY_ID } from "@/game/world";
 import type { Draft, Game, SkillId } from "@/game/types";
@@ -40,7 +41,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.332";
+const VER = "1.333";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -249,12 +250,14 @@ function validDraft(s: unknown): DraftHold | null {
   return h;
 }
 let draftRetireNotes: (string | null)[] = [null, null, null];
-function draftRetire(): (string | null)[] {
+export function draftRetire(): (string | null)[] {
   return draftRetireNotes.slice();
 }
-function readDrafts(): (DraftHold | null)[] {
-  const slots = emptyDrafts();
+export function clearDraftNotice() {
   draftRetireNotes = [null, null, null];
+}
+export function readDrafts(): (DraftHold | null)[] {
+  const slots = emptyDrafts();
   try {
     const raw = localStorage.getItem(draftKey());
     if (!raw) return slots;
@@ -304,7 +307,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -591,6 +594,12 @@ export function GameApp() {
       return next;
     });
 
+  const forgetDraftNotice = () => {
+    clearDraftNotice();
+    setDraftNote(null);
+    setDropped([null, null, null]);
+  };
+
   const start = () => {
     let seed = (Date.now() ^ 0x9e3779b9) >>> 0;
     if (!seed) seed = 1;
@@ -612,6 +621,7 @@ export function GameApp() {
       /* the next random deal simply has no memory of this one */
     }
     g = beginCreation(g);
+    forgetDraftNotice();
     setGame(g);
     setView("table");
   };
@@ -644,6 +654,7 @@ export function GameApp() {
     setSlotIndex(index);
     setGame(repaired);
     setSaveError(null);
+    forgetDraftNotice();
     setView("table");
   };
 
@@ -730,6 +741,7 @@ export function GameApp() {
     const index = empty >= 0 ? empty : 0;
     releaseSlot(index);
     const next = fresh(1);
+    forgetDraftNotice();
     held = { seat: seatAttr(), view: "setup", game: next, slotIndex: index, count, heart, global, stars };
     setSlotIndex(index);
     setGame(next);
@@ -744,6 +756,7 @@ export function GameApp() {
       return;
     }
     releaseSlot(empty);
+    forgetDraftNotice();
     setSlotIndex(empty);
     setTossCreate(false);
     setTossSlot(null);
@@ -773,6 +786,7 @@ export function GameApp() {
     setTossCreate(false);
     setTossSlot(null);
     setGame(d.game);
+    forgetDraftNotice();
     setView(d.view);
   };
 
@@ -864,6 +878,7 @@ export function GameApp() {
           <p className="font-display text-xs tracking-[0.42em] text-copper">SPRING 1856</p>
           <h1 className="mt-4 font-display text-5xl leading-none text-parchment sm:text-6xl">London Horror v{VER}</h1>
           {draftNote ? <p data-smuggler-draft="" className="mx-auto mt-4 max-w-md text-parchment">{draftNote}</p> : null}
+          {!draftNote && dropped.some(Boolean) ? <p data-smuggler-draft="" className="mx-auto mt-4 max-w-md text-parchment">{dropped.find(Boolean)}</p> : null}
           <p className="mt-3 font-display text-lg tracking-wide text-copper-bright">The Veil Across the World</p>
           {view === "slots" ? null : (
             <p className="mx-auto mt-6 max-w-md text-xl italic leading-snug text-parchment-dim">
@@ -887,7 +902,7 @@ export function GameApp() {
                 viewing={viewing}
                 onView={setViewing}
                 onContinue={(i) => openRec(slots[i] ?? null, i)}
-                onNew={(i) => { releaseSlot(i); setTossCreate(false); setTossSlot(null); setSlotIndex(i); setView("setup"); }}
+                onNew={(i) => { releaseSlot(i); setTossCreate(false); setTossSlot(null); setSlotIndex(i); forgetDraftNotice(); setView("setup"); }}
                 onAsk={(kind, index) => setWarn({ kind, index })}
                 onCancel={() => setWarn(null)}
                 onOverwrite={(i) => {
@@ -902,6 +917,7 @@ export function GameApp() {
                   setGuard(guardNotes());
                   stampFlags();
                   setSlotIndex(i);
+                  forgetDraftNotice();
                   setView("setup");
                 }}
                 onDelete={(i) => { setWarn(null); eraseSlot(i); setViewing(null); }}
@@ -1259,14 +1275,27 @@ function LockMark() {
 
 function MourningCard({ id }: { id: string }) {
   const src = PORTRAIT[id];
+  const [open, setOpen] = useState(false);
   if (!src) return null;
-  const name = PROF_BY_ID[id]?.name ?? "Investigator";
-  const alt = PORTRAIT_ALT[id];
+  const alt = PORTRAIT_ALT[id] || `${PROF_BY_ID[id]?.name ?? "Investigator"}, mourning cabinet card`;
   return (
-    <figure className="lh-cabinet lh-cabinet-lg mx-auto mt-4 w-full max-w-[14rem]">
-      {alt ? <figcaption className="mb-2 text-center text-sm leading-snug text-parchment-dim">{alt}</figcaption> : null}
-      <img src={src} alt={alt || `${name}, mourning cabinet card`} />
-    </figure>
+    <>
+      <button type="button" className="lh-cabinet mx-auto mt-4 block h-44 w-32 overflow-hidden p-0" onClick={() => setOpen(true)}>
+        <img src={src} alt={alt} className="h-full w-full object-cover" />
+      </button>
+      {open ? (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={() => setOpen(false)}>
+          <figure className="lh-cabinet lh-cabinet-lg w-full max-w-[18rem]" onClick={(e) => e.stopPropagation()}>
+            <img src={src} alt={alt} />
+            <figcaption className="px-3 pb-4 pt-2 text-center" style={{ lineHeight: 1.4 }}>
+              <button type="button" className="min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={() => setOpen(false)}>
+                Close
+              </button>
+            </figcaption>
+          </figure>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -1508,12 +1537,12 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
               {(Object.keys(SKILL_NAME) as SkillId[]).map((id) => {
                 const granted = BACKSTORIES.find((b) => b.id === d.backId)?.skill?.id;
                 const past = id === granted;
-                const base = prof?.skills[id] ?? 0;
-                const add = d.added[id] ?? 0;
-                const cost = base + add + 1;
+                const level = draftBuiltSkill(d.professionId, d.backId, d.added, id);
+                const offer = trainOffer(d.professionId, d.traitIds, id, level);
+                const suffix = offer.barred ? " · Quick Study: not for skills you started at 3+" : `${offer.named ? " · Quick Study" : ""}${offer.bethlem ? " · Bethlem" : ""}`;
                 return (
-                  <button key={id} type="button" disabled={past || !prof || d.xpSpent + cost > d.xp || base + add >= 10} className="min-h-11 border border-line px-3 text-left disabled:opacity-35" onClick={() => go((g) => draftAddSkill(g, id))}>
-                    {past ? `${SKILL_NAME[id]} — your past already grants this.` : `${SKILL_NAME[id]} ${base + add} → ${base + add + 1} · ${cost} XP`}
+                  <button key={id} type="button" disabled={past || !prof || d.xpSpent + offer.cost > d.xp || level >= 10} className="min-h-11 border border-line px-3 text-left disabled:opacity-35" onClick={() => go((g) => draftAddSkill(g, id))}>
+                    {past ? `${SKILL_NAME[id]} — your past already grants this.` : `${SKILL_NAME[id]} ${level} → ${level + 1} · ${offer.cost} XP${suffix}`}
                   </button>
                 );
               })}
