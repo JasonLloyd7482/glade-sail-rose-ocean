@@ -43,7 +43,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.336";
+const VER = "1.337";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -312,6 +312,15 @@ export function emptySlot(slots: (unknown | null)[]): number | null {
 export function overwriteLine(name: string, act: number, slot: number) {
   return `Overwrite Slot ${slot} (${name}, Act ${act})? The one in the slot will be gone.`;
 }
+export const SLOT_HINT = "Choose a slot to continue, overwrite, or delete.";
+export const TITLE_DELETE = "Delete this slot? The saved investigation will be gone.";
+export function filledSlotLine(slot: number, body: string) {
+  return `Slot ${slot} · ${body}`;
+}
+export function draftSlotLine(slot: number, calling: string | null | undefined) {
+  const name = calling?.trim();
+  return `Slot ${slot} · Draft · ${name || "Unnamed"}`;
+}
 export function readDrafts(): (DraftHold | null)[] {
   const slots = emptyDrafts();
   try {
@@ -371,7 +380,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1081,19 +1090,19 @@ export function GameApp() {
                       {guard[i] ? <p data-unreadable="" className="mt-2 text-parchment">{guard[i]}</p> : null}
                       {eraseAsk === i ? (
                         <div className="mt-2 border border-copper p-3">
-                          <p>Erase this slot? The saved investigation will be gone.</p>
+                          <p>{TITLE_DELETE}</p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={() => setEraseAsk(null)}>
                               Cancel
                             </button>
                             <button type="button" data-erase-slot={i} className="min-h-11 bg-copper px-3 font-display text-ink" onClick={() => { setEraseAsk(null); eraseSlot(i); }}>
-                              Erase
+                              Delete
                             </button>
                           </div>
                         </div>
                       ) : (
                         <button type="button" className="mt-2 min-h-11 w-full border border-line px-3 font-display text-parchment-dim" onClick={() => setEraseAsk(i)}>
-                          Erase
+                          Delete
                         </button>
                       )}
                     </div>
@@ -1295,6 +1304,7 @@ function SlotBoard({
         <h2 className="font-display text-3xl text-parchment">Save slots</h2>
         <button type="button" className="min-h-11 text-sm text-parchment-dim" onClick={onBack}>Back</button>
       </div>
+      <p className="mt-3 text-parchment-dim">{SLOT_HINT}</p>
       <div className="mt-4 grid gap-3">
         {slots.map((rec, i) => {
           const old = !!rec && !loadableVersion(rec.game.displayVersion);
@@ -1303,7 +1313,7 @@ function SlotBoard({
           const draftOnly = !rec && !!draft;
           return (
             <article key={i} className="border border-line p-3">
-              <p className="font-display text-lg text-parchment">{rec ? slotLine(rec) : draftOnly ? `Draft · ${investigatorName(draft)}` : `Slot ${i + 1} · empty`}</p>
+              <p className="font-display text-lg text-parchment">{rec ? filledSlotLine(i + 1, slotLine(rec)) : draftOnly ? draftSlotLine(i + 1, PROF_BY_ID[draft?.game.draft?.professionId ?? ""]?.name) : `Slot ${i + 1} · empty`}</p>
               {dropped[i] ? <p data-smuggler-draft="" className="mt-2 text-parchment">{dropped[i]}</p> : null}
               {notes[i] ? <p data-unreadable="" className="mt-2 text-parchment">{notes[i]}</p> : null}
               {viewing === i && rec ? (

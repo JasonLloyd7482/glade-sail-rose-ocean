@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.336",
+    displayVersion: "1.337",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
