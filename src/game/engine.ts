@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.338",
+    displayVersion: "1.339",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -3996,7 +3996,7 @@ function nightChoice(g: Game, p: Player): Modal {
   options.push({
     id: "watch-sleep",
     label: "Sleep",
-    detail: anchored ? "You rest as usual. You ride at anchor, so the night does not roll." : "You rest as usual. The Night Roll is unchanged.",
+    detail: anchored ? "You rest as usual. Safe Anchorage: you ride at anchor. No Night Roll tonight." : "You rest as usual. The Night Roll is unchanged.",
   });
   return { kind: "fork", title: "Night", text: anchored ? ANCHOR_NIGHT : nightThreshold(g), options };
 }
@@ -7739,8 +7739,8 @@ function tonightOdds(g: Game, p: Player): string {
   if (nightAnchored(g)) return `${bed} ${omen}`;
   const roll =
     g.quietStreak >= 3
-      ? "Night-roll risk: Paranoia, two dice, keep the lower. A low face raises Terror. Paranoia holds until a Night Roll raises Terror."
-      : `Night-roll risk: one die. A low face raises Terror. Quiet nights in a row: ${g.quietStreak} of 3.`;
+      ? "Night-roll risk: Paranoia, two dice, keep the lower. A low face raises Terror. Paranoia ends when a Night Roll raises Terror."
+      : `Night-roll risk: one die. A low face raises Terror. Night Rolls in a row without Terror rising: ${g.quietStreak} of 3. At 3, Paranoia starts.`;
   return `${bed} ${omen} ${roll}`;
 }
 function ritualDetail(g: Game, p: Player): { detail: string; enabled: boolean } {

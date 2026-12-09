@@ -43,7 +43,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.338";
+const VER = "1.339";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -372,7 +372,9 @@ function writeDraftSlot(index: number, hold: DraftHold | null) {
 }
 function investigatorName(hold: DraftHold | null) {
   const n = hold?.game.draft?.name?.trim();
-  return n || "Unnamed";
+  if (n) return n;
+  const calling = PROF_BY_ID[hold?.game.draft?.professionId ?? ""]?.name?.trim();
+  return calling || "Unnamed";
 }
 function playable(rec: SlotRec) {
   const g = rec?.game;
@@ -380,7 +382,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1086,7 +1088,7 @@ export function GameApp() {
                   const rec = slots[i];
                   return (
                     <div key={i} className={`lh-slot-erase lh-slot-erase-${i} w-full max-w-xs border border-line p-3 text-left`}>
-                      <p className="font-display text-parchment">{rec ? slotLine(rec) : `Slot ${i + 1}`}</p>
+                      <p className="font-display text-parchment">{rec ? filledSlotLine(i + 1, slotLine(rec)) : `Slot ${i + 1}`}</p>
                       {guard[i] ? <p data-unreadable="" className="mt-2 text-parchment">{guard[i]}</p> : null}
                       {eraseAsk === i ? (
                         <div className="mt-2 border border-copper p-3">
@@ -1322,7 +1324,7 @@ function SlotBoard({
                 </p>
               ) : null}
               {asking?.kind === "overwrite" && rec ? <p className="mt-2">{overwriteLine(rec.game.players.map((p) => shownName(p.professionId, p.name)).filter(Boolean).join(", ") || "Unnamed", rec.game.act ?? (rec.game.day <= 3 ? 1 : rec.game.day <= 6 ? 2 : 3), i + 1)}</p> : null}
-              {asking?.kind === "delete" ? <p className="mt-2">Delete this slot? It stays empty, and it will not appear in another slot.</p> : null}
+              {asking?.kind === "delete" ? <p className="mt-2">{TITLE_DELETE}</p> : null}
               {draftOnly && tossSlot === i ? <p className="mt-2">Discard this investigator?</p> : null}
               <div className="mt-3 flex flex-wrap gap-2">
                 {asking ? (
