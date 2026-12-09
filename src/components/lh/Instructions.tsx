@@ -83,7 +83,7 @@ export const MANUAL_PAGES: ManualPage[] = [
     sections: [
       {
         heading: "What woke",
-        text: "A new game may roll A Heart in London, A Doom Abroad, or both. Dawn 1 names what woke. The roll carries no penalty. The Calling list may open on Beginners only; choose Show every board for the fuller roster. Scotland Yard Inspector, East End Street Urchin, Grizzled Retired Army Officer, Thames Dock Strongman, Society Darling, Discreet Private Inquiry Agent, Stoic Asylum Keeper, Harley Street Surgeon, Cursed Naval Captain, and Wily Thames Smuggler choose 1 of 4 Pasts, then Boons and Banes as Page 3 describes.",
+        text: "A new game may roll A Heart in London, A Doom Abroad, or both. Dawn 1 names what woke. The roll carries no penalty. The Calling list may open on Beginners only; choose Show every board for the fuller roster. Scotland Yard Inspector, East End Street Urchin, Grizzled Retired Army Officer, Thames Dock Strongman, Society Darling, Discreet Private Inquiry Agent, Stoic Asylum Keeper, Harley Street Surgeon, Cursed Naval Captain, Wily Thames Smuggler, and Back-Alley Apothecary choose 1 of 4 Pasts, then Boons and Banes as Page 3 describes.",
       },
       {
         heading: "Morning",

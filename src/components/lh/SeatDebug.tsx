@@ -73,7 +73,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
   const [site, setSite] = useState("L-WC1");
   const [state, setState] = useState<(typeof SITE_STATES)[number]>("Calm");
   const pins = [
-    ...TRAITS.filter((t) => t.calling === "inspector" || t.calling === "urchin" || t.calling === "officer" || t.calling === "agent" || t.calling === "keeper" || t.calling === "surgeon" || t.calling === "captain" || t.calling === "smuggler"),
+    ...TRAITS.filter((t) => t.calling === "inspector" || t.calling === "urchin" || t.calling === "officer" || t.calling === "agent" || t.calling === "keeper" || t.calling === "surgeon" || t.calling === "captain" || t.calling === "smuggler" || t.calling === "apothecary"),
     ...TRAITS.filter((t) => t.id === "dl-delicate"),
   ];
   const [trait, setTrait] = useState(pins[0]?.id ?? "");

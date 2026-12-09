@@ -19,8 +19,10 @@ import {
   professionXp,
   renameDefaults,
   repairLoaded,
+  retiredApothecaryDraft,
   retiredSmugglerDraft,
   shownName,
+  APOTHECARY_DRAFT_RETIRED,
   SMUGGLER_DRAFT_RETIRED,
   rollScenarios,
   withDamagedSaveNote,
@@ -41,7 +43,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.333";
+const VER = "1.334";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -270,6 +272,10 @@ export function readDrafts(): (DraftHold | null)[] {
         slots[i] = null;
         draftRetireNotes[i] = SMUGGLER_DRAFT_RETIRED;
         dropped = true;
+      } else if (hold && retiredApothecaryDraft(hold.game)) {
+        slots[i] = null;
+        draftRetireNotes[i] = APOTHECARY_DRAFT_RETIRED;
+        dropped = true;
       } else slots[i] = hold;
     });
     if (dropped) writeDrafts(slots);
@@ -307,7 +313,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -447,7 +453,8 @@ export function GameApp() {
     const memory = heldForThisSeat();
     const live = memory ?? readLive();
     if (!memory && live) {
-      if (retiredSmugglerDraft(live.game)) {
+      const retiredNote = retiredSmugglerDraft(live.game) ? SMUGGLER_DRAFT_RETIRED : retiredApothecaryDraft(live.game) ? APOTHECARY_DRAFT_RETIRED : "";
+      if (retiredNote) {
         if (live.slotIndex !== null) {
           try {
             writeDraftSlot(live.slotIndex, null);
@@ -455,7 +462,7 @@ export function GameApp() {
             /* the draft is still dropped from this tab */
           }
         }
-        setDraftNote(SMUGGLER_DRAFT_RETIRED);
+        setDraftNote(retiredNote);
         setView("title");
       } else {
       renameDefaults(live.game);
@@ -877,8 +884,9 @@ export function GameApp() {
         <div className="relative z-10 w-full max-w-xl text-center">
           <p className="font-display text-xs tracking-[0.42em] text-copper">SPRING 1856</p>
           <h1 className="mt-4 font-display text-5xl leading-none text-parchment sm:text-6xl">London Horror v{VER}</h1>
-          {draftNote ? <p data-smuggler-draft="" className="mx-auto mt-4 max-w-md text-parchment">{draftNote}</p> : null}
-          {!draftNote && dropped.some(Boolean) ? <p data-smuggler-draft="" className="mx-auto mt-4 max-w-md text-parchment">{dropped.find(Boolean)}</p> : null}
+          {[draftNote, ...dropped].filter((text, i, all): text is string => !!text && all.indexOf(text) === i).map((text) => (
+            <p key={text} data-smuggler-draft="" className="mx-auto mt-4 max-w-md text-parchment">{text}</p>
+          ))}
           <p className="mt-3 font-display text-lg tracking-wide text-copper-bright">The Veil Across the World</p>
           {view === "slots" ? null : (
             <p className="mx-auto mt-6 max-w-md text-xl italic leading-snug text-parchment-dim">
@@ -1479,7 +1487,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 ) : null}
                 <p className="mt-2 text-parchment-dim">Choose 1 Boon and 1 Bane from 5 Boons and 5 Banes. A second Boon is allowed only with a second Bane. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test.</p>
                 <p className="mt-2 text-parchment-dim">Quick Study only changes what Training costs. It does not raise any score, and it does not count as naming a skill when you choose a Boon and a Bane.</p>
-                <p className="mt-2 text-sm text-parchment-dim"><LockMark /> Missing a Boon? No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.{d.professionId === "smuggler" ? " The Smuggler starts at Perception 7 and Streetwise 4." : ""}</p>
+                <p className="mt-2 text-sm text-parchment-dim"><LockMark /> Missing a Boon? No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.{d.professionId === "smuggler" ? " The Smuggler starts at Perception 7 and Streetwise 4." : ""}{d.professionId === "apothecary" ? " The Apothecary starts at Perception 7, Intelligence 7 and Medicine 3." : ""}</p>
                 <p className="mt-2 text-copper">{cabinetNote(d.professionId, d.traitIds)}</p>
               </>
             ) : (

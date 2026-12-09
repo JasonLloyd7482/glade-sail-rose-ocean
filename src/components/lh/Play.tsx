@@ -42,7 +42,7 @@ import {
   performRitual,
   plans,
   previewRoll,
-  reagentCost,
+  reagentReading,
   readAndRise,
   ritualQuote,
   relicDef,
@@ -1111,7 +1111,7 @@ function Modals({
           })}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Ghost onClick={() => go(buyReagent)}>{`Buy a reagent · ${shillings(reagentCost(game))}`}</Ghost>
+          <Ghost onClick={() => go(buyReagent)}>{`Buy a reagent · ${reagentReading(game)}`}</Ghost>
         </div>
         {p.items.length ? <p className="font-display text-sm text-copper">Sell from your pockets</p> : null}
         {p.items.map((it, i) => (
