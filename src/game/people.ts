@@ -320,7 +320,7 @@ export const TRAITS: TraitDef[] = [
   { id: "sg-debt", name: "In Debt: Southwark", kind: "bane", band: 1, calling: "smuggler", text: "Market prices are +1s in Southwark. This debt is not Infamy." },
   { id: "sg-marked", name: "Marked by the Fog", kind: "bane", band: 2, calling: "smuggler", text: "If you lodge Exposed, a d6 of 1–2 raises a Fog-Wraith at your site." },
   { id: "ap-latin", name: "Apothecary's Latin", kind: "boon", band: 1, calling: "apothecary", names: [{ skill: "occult" }], text: "+1 to Occult Rituals scores when you test it with Lore." },
-  { id: "ap-grip", name: "Gatherer's Grip", kind: "boon", band: 1, calling: "apothecary", names: [{ skill: "survival" }], text: "+1 to Survival & Tracking scores when you test it with Strength at Necropolis and Wilderness Sites." },
+  { id: "ap-grip", name: "Gatherer's Grip", kind: "boon", band: 1, calling: "apothecary", names: [{ skill: "survival" }], text: "+1 to Survival & Tracking scores at Necropolis and Wilderness Sites." },
   { id: "ap-name", name: "A Good Name in the Back Alleys", kind: "boon", band: 2, calling: "apothecary", names: [{ stat: "CHA" }, { skill: "streetwise" }], text: "Once per Day, reroll a failed Charm + Streetwise test." },
   { id: "ap-mule", name: "Pack Mule", kind: "boon", band: 1, calling: "apothecary", text: "Carry up to 5 Items." },
   { id: "ap-quick", name: "Quick Study", kind: "boon", band: 2, calling: "apothecary", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },

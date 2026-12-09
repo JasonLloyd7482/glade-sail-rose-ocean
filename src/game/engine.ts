@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.334",
+    displayVersion: "1.335",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -3673,7 +3673,7 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   if (p.traits.includes("sg-wherry") && skill === "survival" && stat === "STR") traitPlus.push("FOR YOU · The Wherry's Back +1");
   if (p.traits.includes("sg-tide") && skill === "navigation" && stat === "INT") traitPlus.push("FOR YOU · Tide-Tables by Heart +1");
   if (p.traits.includes("ap-latin") && skill === "occult" && stat === "LOR") traitPlus.push("FOR YOU · Apothecary's Latin +1");
-  if (p.traits.includes("ap-grip") && skill === "survival" && stat === "STR" && (type === "necropolis" || type === "wilderness")) traitPlus.push("FOR YOU · Gatherer's Grip +1");
+  if (p.traits.includes("ap-grip") && skill === "survival" && (type === "necropolis" || type === "wilderness")) traitPlus.push("FOR YOU · Gatherer's Grip +1");
   if (traitPlus.length) {
     score += 1;
     lines.push(traitPlus[0]!);
@@ -3771,7 +3771,7 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   }
   if (weak(p, "w_no_dose") && stat === "WIL" && !p.flags.includes("dosed-today") && !p.used.dose) {
     score -= 1;
-    lines.push("Undosed −1");
+    lines.push("Undosed −1 (The sealed letter)");
   }
   if (weak(p, "w_isolated_cha") && isolated(g, p) && stat === "CHA") {
     score -= 1;
@@ -6700,6 +6700,7 @@ function useRite(g: Game): Game {
   } else if (id === "vial") {
     p.reagents = clamp(p.reagents + 2, 0, 6);
     hurt(g, p, 0, 1);
+    p.flags.push("dosed-today");
   } else if (id === "casefile") {
     const imp = g.imperatives[0];
     const def = imp ? IMP_BY_ID[imp.id] : undefined;

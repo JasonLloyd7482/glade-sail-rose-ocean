@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { EVIDENCE_NOTE, WithEvidence } from "@/components/lh/EvidenceNote";
+import { QUICK_STUDY_TEXT } from "@/game/people";
 
 type Swatch = "gold" | "gutter" | "cold" | "sick" | "out";
 
@@ -25,6 +26,7 @@ const VEIL =
 const CLAUSES = [
   "Quick Study never discounts a skill a calling starts at 3 or higher, and it applies only to the Train action, not to Start XP at creation.",
   "Quick Study only changes what Training costs. It does not raise any score, and it does not count as naming a skill when you choose a Boon and a Bane.",
+  QUICK_STUDY_TEXT,
   "If a Calling would start with no Experience, it starts with 2.",
   "A score bonus never counts toward a skill-level requirement, so Knows Every Alley never unlocks Navigation 4.",
   "An effect that ignores Weather, Peril, or a Night Table result never cancels a Trait, so Shell-Shock, Doss-House Thief, and Sleepwalker still fire.",

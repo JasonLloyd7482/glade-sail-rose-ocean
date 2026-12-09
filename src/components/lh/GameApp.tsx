@@ -43,7 +43,8 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.334";
+const VER = "1.335";
+const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
 const SAVE_FAILED = "The game could not be saved just now. Play goes on.";
@@ -313,7 +314,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1482,9 +1483,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             {cabinet ? (
               <>
                 <h1 className="font-display text-3xl text-parchment">Keep a boon and a bane</h1>
-                {d.professionId === "smuggler" ? (
-                  <p data-traits-line="" className="mt-2 text-parchment-dim">Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.</p>
-                ) : null}
+                <p data-traits-line="" className="mt-2 text-parchment-dim">{TRAITS_LINE}</p>
                 <p className="mt-2 text-parchment-dim">Choose 1 Boon and 1 Bane from 5 Boons and 5 Banes. A second Boon is allowed only with a second Bane. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test.</p>
                 <p className="mt-2 text-parchment-dim">Quick Study only changes what Training costs. It does not raise any score, and it does not count as naming a skill when you choose a Boon and a Bane.</p>
                 <p className="mt-2 text-sm text-parchment-dim"><LockMark /> Missing a Boon? No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.{d.professionId === "smuggler" ? " The Smuggler starts at Perception 7 and Streetwise 4." : ""}{d.professionId === "apothecary" ? " The Apothecary starts at Perception 7, Intelligence 7 and Medicine 3." : ""}</p>
