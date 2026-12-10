@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.357",
+    displayVersion: "1.358",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -616,6 +616,10 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
     const cane = ITEMS.find((i) => i.id === "cane");
     if (cane) items.push({ id: cane.id, uses: cane.uses });
   }
+  if (prof.id === "occultist" && !items.some((i) => i.id === "chalk")) {
+    const chalk = ITEMS.find((i) => i.id === "chalk");
+    if (chalk) items.push({ id: chalk.id, uses: chalk.uses });
+  }
   const made: Player = {
     id: `p${index + 1}`,
     name: d.name.trim() || prof.sample,
@@ -636,7 +640,7 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
     vp: 0,
     personalVp: 0,
     evidence: { T: back.clue === "T" ? 1 : 0, F: back.clue === "F" ? 1 : 0, A: (back.clue === "A" ? 1 : 0) + (prof.id === "scholar" ? 1 : 0), C: back.clue === "C" ? 1 : 0 },
-    reagents: prof.id === "apothecary" ? 2 : 0,
+    reagents: prof.id === "apothecary" || prof.id === "occultist" ? 2 : 0,
     items,
     relics: [],
     holdings: [],
@@ -2705,10 +2709,10 @@ function evidencePassiveLines(g: Game, p: Player, approach: Approach, outcome: "
       lines.push(`${name}: +1 Arcane Evidence.`);
     }
   }
-  if (approach.test.skill === "occult" && has(p, "s_occult_A") && !p.flags.includes("occult-a")) {
+  if (approach.test.skill === "occult" && (has(p, "s_occult_A") || has(p, "occult_clue")) && !p.flags.includes("occult-a")) {
     p.flags.push("occult-a");
     gainEv(g, p, "A", 1);
-    lines.push("The sealed letter: +1 Arcane Evidence.");
+    lines.push(has(p, "occult_clue") ? "Names in the Ash: +1 Arcane Evidence." : "The sealed letter: +1 Arcane Evidence.");
   }
   return lines;
 }
