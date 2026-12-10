@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.358",
+    displayVersion: "1.359",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -588,7 +588,7 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
     const letter = ITEMS.find((i) => i.id === "letter");
     if (letter) items.push({ id: letter.id, uses: letter.uses });
   }
-  if (prof.id === "apothecary" && !items.some((i) => i.id === "laudanum")) {
+  if ((prof.id === "apothecary" || prof.id === "novelist") && !items.some((i) => i.id === "laudanum")) {
     const vial = ITEMS.find((i) => i.id === "laudanum");
     if (vial) items.push({ id: vial.id, uses: vial.uses });
   }
@@ -1633,6 +1633,12 @@ function appendHarbour(g: Game, line: string) {
   else g.nightLog.push({ title: "Harbour Dues", text: line });
   log(g, line);
 }
+function novelMaterial(g: Game, p: Player) {
+  if (!strong(p, "s_journal_xp") || p.flags.includes("novel-xp")) return;
+  p.flags.push("novel-xp");
+  p.xp += 1;
+  log(g, "Material for the book: +1 XP.");
+}
 function addStanding(g: Game, p: Player, area: string, n: number, silent = false): string {
   const text = standingResult(g, p, area, n);
   if (n > 0 && p.taint >= 6 && g.moods[area] === "sanctified") {
@@ -1652,6 +1658,7 @@ function addStanding(g: Game, p: Player, area: string, n: number, silent = false
     inf[p.id] = Math.min(3, (inf[p.id] ?? 0) + 1);
   }
   if (!silent && text) log(g, `${p.name}: ${text}`);
+  if (n > 0 && (box[p.id] ?? 0) > before) novelMaterial(g, p);
   return text;
 }
 function holdingDisc(p: Player, area: string) {
@@ -3380,7 +3387,11 @@ function resolvePressure(g: Game, p: Player, uid: string, ok: boolean, skipDraw 
       const item = ITEMS.find((i) => i.id === "chalk")!;
       p.items.push({ id: item.id, uses: item.uses });
     }
-    if (pr.id === "P2" && p.companion) p.companion.bond = Math.min(3, p.companion.bond + 1);
+    if (pr.id === "P2" && p.companion) {
+      const beforeBond = p.companion.bond;
+      p.companion.bond = Math.min(3, p.companion.bond + 1);
+      if (p.companion.bond > beforeBond) novelMaterial(g, p);
+    }
     if (pr.id === "P8") {
       const imp = g.imperatives[0];
       if (imp) {
@@ -3526,6 +3537,7 @@ function applyEffs(g: Game, p: Player, effs: Eff[]): string[] {
     } else if (e.op === "contact") {
       if (p.contacts < 3) {
         p.contacts += 1;
+        novelMaterial(g, p);
         notes.push("A contact remains.");
       }
     } else if (e.op === "commission") notes.push(giveCommission(g, p) ?? "No commission remains.");
@@ -3533,7 +3545,9 @@ function applyEffs(g: Game, p: Player, effs: Eff[]): string[] {
       g.moods[areaOf(p.site)] = e.id;
       notes.push("The district's mood shifts.");
     } else if (e.op === "bond" && p.companion) {
+      const beforeBond = p.companion.bond;
       p.companion.bond = clamp(p.companion.bond + e.n, 0, 3);
+      if (p.companion.bond > beforeBond) novelMaterial(g, p);
       notes.push(`Bond ${e.n > 0 ? "+" : ""}${e.n}`);
     } else if (e.op === "clock") {
       const imp = [...g.imperatives].sort((a, b) => b.clock - a.clock)[0];
@@ -5896,7 +5910,7 @@ function applyDawn(g: Game): string[] {
     p.passed = false;
     p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
     p.lastTest = null;
-    p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a"].includes(f));
+    p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a", "novel-xp"].includes(f));
     p.flags = p.flags.filter((f) => !["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "patter-used", "alleys-used", "tick-used", "shadow-used", "calm-used", "work-smell"].includes(f));
     if (g.day === 1 || g.day === 4 || g.day === 7) p.flags = p.flags.filter((f) => !["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent"].includes(f));
     if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
@@ -6846,6 +6860,7 @@ function confidence(g: Game): Game {
   spendHours(g, p, 1);
   p.used.confidence = true;
   p.companion.bond += 1;
+  novelMaterial(g, p);
   if (strong(p, "s_bond_up")) stepEmotion(p, 1);
   const name = COMP_BY_ID[p.companion.id]?.name ?? "My companion";
   log(g, `${p.name} spends 1 hour in shared confidence with ${name}. Hours left ${p.hours}. Bond is now ${p.companion.bond}.`);
