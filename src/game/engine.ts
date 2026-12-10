@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.343",
+    displayVersion: "1.344",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -583,6 +583,10 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
   if (prof.id === "inspector" && !items.some((i) => i.id === "pass")) {
     const pass = ITEMS.find((i) => i.id === "pass");
     if (pass) items.push({ id: pass.id, uses: pass.uses });
+  }
+  if (prof.id === "darling" && !items.some((i) => i.id === "letter")) {
+    const letter = ITEMS.find((i) => i.id === "letter");
+    if (letter) items.push({ id: letter.id, uses: letter.uses });
   }
   const made: Player = {
     id: `p${index + 1}`,
@@ -2660,6 +2664,39 @@ function evidencePassiveLines(g: Game, p: Player, approach: Approach, outcome: "
   return lines;
 }
 
+/** Standing and a Friendly shilling. A test keeps at most one bonus Standing from every source. */
+function socialLines(
+  g: Game,
+  p: Player,
+  approach: Approach,
+  outcome: "full" | "complicated" | "failure",
+  ctx: RollCtx,
+  cardId: string | undefined,
+  stoodArea: string,
+  standingBefore: number,
+): string[] {
+  const lines: string[] = [];
+  if (outcome === "full" && approach.test?.stat === "CHA" && siteOf(p.site).type === "society" && has(p, "society_standing")) {
+    const name = passiveName(p, "society_standing");
+    const area = areaOf(p.site);
+    const gained = (g.standing[area]?.[p.id] ?? 0) - (area === stoodArea ? standingBefore : 0);
+    if (name && gained <= 0) {
+      const before = g.standing[area]?.[p.id] ?? 0;
+      addStanding(g, p, area, 1, true);
+      const after = g.standing[area]?.[p.id] ?? 0;
+      if (after > before) lines.push(`${name}: +1 Standing in ${AREA_NAME[area] ?? area}.`);
+    }
+  }
+  if (outcome === "full" && ctx.type === "encounter" && has(p, "friendly_coin")) {
+    const name = passiveName(p, "friendly_coin");
+    if (name && cardId && CARD_BY_ID[cardId]?.category === "friendly") {
+      p.shillings += 1;
+      lines.push(`${name}: +1s.`);
+    }
+  }
+  return lines;
+}
+
 function applyOutcome(
   g: Game,
   p: Player,
@@ -2670,13 +2707,16 @@ function applyOutcome(
 ): { notes: string[]; prose: string } {
   const notes: string[] = [];
   let prose = "";
+  const stoodArea = areaOf(p.site);
+  const standingBefore = g.standing[stoodArea]?.[p.id] ?? 0;
   const mend = () => medicineHealLine(p, approach, outcome);
   const glean = () => evidencePassiveLines(g, p, approach, outcome);
+  const social = () => socialLines(g, p, approach, outcome, ctx, cardId, stoodArea, standingBefore);
   if (cardId && isHoldMind(cardId) && ctx.type === "encounter") {
     const held = applyHoldMind(g, p, approach, outcome);
     const line = mend();
     if (line) held.notes.push(line);
-    held.notes.push(...glean());
+    held.notes.push(...glean(), ...social());
     return held;
   }
   if (ctx.type === "pressure") {
@@ -2685,7 +2725,7 @@ function applyOutcome(
       const answered = applyPhenomenon(g, p, outcome, phen);
       const line = mend();
       if (line) answered.notes.push(line);
-      answered.notes.push(...glean());
+      answered.notes.push(...glean(), ...social());
       return answered;
     }
   }
@@ -2799,7 +2839,7 @@ function applyOutcome(
   }
   const healed = mend();
   if (healed) notes.push(healed);
-  notes.push(...glean());
+  notes.push(...glean(), ...social());
   if (!notes.length && ctx.type !== "confront") notes.push(actProse(approach.label, outcome, siteOf(p.site).name, ctx.type));
   braveTheDark(g, p, ctx, outcome, notes);
   return { notes: foldXp(notes, bonusXp), prose };
