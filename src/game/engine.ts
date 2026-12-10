@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.344",
+    displayVersion: "1.345",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -588,6 +588,18 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
     const letter = ITEMS.find((i) => i.id === "letter");
     if (letter) items.push({ id: letter.id, uses: letter.uses });
   }
+  if (prof.id === "apothecary" && !items.some((i) => i.id === "laudanum")) {
+    const vial = ITEMS.find((i) => i.id === "laudanum");
+    if (vial) items.push({ id: vial.id, uses: vial.uses });
+  }
+  if (prof.id === "captain" && !items.some((i) => i.id === "compass")) {
+    const compass = ITEMS.find((i) => i.id === "compass");
+    if (compass) items.push({ id: compass.id, uses: compass.uses });
+  }
+  if (prof.id === "smuggler" && !items.some((i) => i.id === "brandy")) {
+    const brandy = ITEMS.find((i) => i.id === "brandy");
+    if (brandy) items.push({ id: brandy.id, uses: brandy.uses });
+  }
   const made: Player = {
     id: `p${index + 1}`,
     name: d.name.trim() || prof.sample,
@@ -608,7 +620,7 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
     vp: 0,
     personalVp: 0,
     evidence: { T: back.clue === "T" ? 1 : 0, F: back.clue === "F" ? 1 : 0, A: back.clue === "A" ? 1 : 0, C: back.clue === "C" ? 1 : 0 },
-    reagents: 0,
+    reagents: prof.id === "apothecary" ? 2 : 0,
     items,
     relics: [],
     holdings: [],
@@ -2409,6 +2421,7 @@ export function cast(g0: Game, approachId: string, lead: boolean): Game {
     p.lastTest = { stat: test.stat, ...(test.skill ? { skill: test.skill } : {}), action: modal.ctx.type };
     if (p.flags.includes("advantage")) p.flags = p.flags.filter((f) => f !== "advantage");
     if (p.flags.includes("disadvantage")) p.flags = p.flags.filter((f) => f !== "disadvantage");
+    if (p.flags.includes("brandy-1")) p.flags = p.flags.filter((f) => f !== "brandy-1");
     if (approach.id === "jaw" && !p.flags.includes("jaw-used")) p.flags.push("jaw-used");
     const word = outcome === "full" ? "Full Success" : outcome === "complicated" ? "Complicated Success" : "Failure";
     const kept = prep.adv ? ("lower" as const) : prep.dis ? ("higher" as const) : undefined;
@@ -3845,6 +3858,10 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   if (stat === "WIL" && p.flags.includes("dose")) {
     score += 2;
     lines.push("The dose +2");
+  }
+  if (p.flags.includes("brandy-1")) {
+    score -= 1;
+    lines.push("Ship's Brandy −1");
   }
   if (has(p, "wil_institution") && type === "institution" && stat === "WIL") {
     score += 1;
@@ -7174,10 +7191,10 @@ export function useItem(g0: Game, index: number): Game {
   } else if (id === "brandy") {
     const before = p.sanity;
     heal(p, 0, 2);
-    p.flags.push("disadvantage");
+    p.flags.push("brandy-1");
     item.uses -= 1;
     const gained = p.sanity - before;
-    log(g, `${p.name} uses ${ITEMS.find((i) => i.id === id)?.name ?? id}. ${gained > 0 ? `+${gained} Sanity (now ${p.sanity}/${p.maxSanity}). ` : "Sanity is already full. "}The next test is at a disadvantage.`);
+    log(g, `${p.name} uses ${ITEMS.find((i) => i.id === id)?.name ?? id}. ${gained > 0 ? `+${gained} Sanity (now ${p.sanity}/${p.maxSanity}). ` : "Sanity is already full. "}Your next test is at −1.`);
     if (item.uses <= 0) p.items.splice(index, 1);
     return g;
   } else if (id === "chalk") {
