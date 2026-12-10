@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.359",
+    displayVersion: "1.360",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -5063,6 +5063,7 @@ export function debugJump(g0: Game, day: number, phase: "dawn" | "day" | "night"
     p.passed = false;
     p.hours = hoursMax(g, p);
   }
+  clearDaySpent(g);
   if (phase === "dawn") {
     assignOmen(g);
     const lines = ["The Morning Chronicle.", rumourLine(g.day), `Terror stands at ${g.terror}.`];
@@ -5811,6 +5812,29 @@ function lingerLine(id: string) {
   if (id === "drizzle") return "The drizzle does not end.";
   return "The weather holds.";
 }
+const DAY_FLAGS = ["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a", "novel-xp"];
+const USED_FLAGS = ["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "patter-used", "alleys-used", "tick-used", "shadow-used", "calm-used", "work-smell"];
+const ACT_FLAGS = ["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent"];
+function clearDaySpent(g: Game) {
+  if (g.day === 4 || g.day === 7) {
+    for (const p of g.players) {
+      p.used.primary = false;
+      p.used.confidence = false;
+      p.used.rite = false;
+    }
+  }
+  for (const p of g.players) {
+    if (!p.alive || p.heir) continue;
+    p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
+    p.lastTest = null;
+    const actDay = g.day === 1 || g.day === 4 || g.day === 7;
+    p.flags = p.flags.filter((f) => !DAY_FLAGS.includes(f) && !USED_FLAGS.includes(f) && !(actDay && ACT_FLAGS.includes(f)));
+    if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
+    g.seenToday[p.id] = [];
+    for (const s of Object.values(g.sites)) s.slots = [];
+  }
+  g.flags = g.flags.filter((f) => f !== "lose-hour" && f !== "lamplit");
+}
 function applyDawn(g: Game): string[] {
   const lines: string[] = [`Terror stands at ${g.terror}.`];
   if (g.day > 1) {
@@ -5826,12 +5850,7 @@ function applyDawn(g: Game): string[] {
   if (g.day === 4 || g.day === 7) {
     g.docksBend = false;
     g.cityIgnore = false;
-    for (const p of g.players) {
-      p.used.primary = false;
-      p.used.confidence = false;
-      p.used.rite = false;
-      p.flags = p.flags.filter((f) => f !== "canopic-used" && f !== "faces-used");
-    }
+    for (const p of g.players) p.flags = p.flags.filter((f) => f !== "canopic-used" && f !== "faces-used");
     const low = [...g.players].sort((a, b) => a.vp + a.personalVp - (b.vp + b.personalVp))[0];
     if (low) {
       const grace = grantGrace(g);
@@ -5908,12 +5927,6 @@ function applyDawn(g: Game): string[] {
       log(g, pension);
     }
     p.passed = false;
-    p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
-    p.lastTest = null;
-    p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a", "novel-xp"].includes(f));
-    p.flags = p.flags.filter((f) => !["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "patter-used", "alleys-used", "tick-used", "shadow-used", "calm-used", "work-smell"].includes(f));
-    if (g.day === 1 || g.day === 4 || g.day === 7) p.flags = p.flags.filter((f) => !["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent"].includes(f));
-    if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
     if (weak(p, "w_purse") && p.shillings > 6) {
       loseMoney(p, 1);
       const debt = `${p.name} pays an old debt. −1s. Purse ${p.shillings}s.`;
@@ -5933,14 +5946,12 @@ function applyDawn(g: Game): string[] {
       const line = `${p.name}: ${deed}. Testimony ${p.evidence.T}.`;
       lines.push(line);
     }
-    if (p.atSea || p.flags.includes("arriving")) {
+    if (p.atSea) {
       p.atSea = false;
       lines.push(`${p.name} makes landfall at ${siteOf(p.site).name}.`);
     }
-    g.seenToday[p.id] = [];
-    for (const s of Object.values(g.sites)) s.slots = [];
   }
-  g.flags = g.flags.filter((f) => f !== "lose-hour" && f !== "lamplit");
+  clearDaySpent(g);
   g.breathing = false;
   g.active = g.firstPlayer;
   refillRows(g);

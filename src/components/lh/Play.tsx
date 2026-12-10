@@ -74,7 +74,7 @@ import { Instructions } from "@/components/lh/Instructions";
 import { LondonMap, type MapFocus } from "@/components/lh/LondonMap";
 import { ANTAGONISTS, HOLDINGS, MANIFESTS, SITE_BY_ID, SITES } from "@/game/world";
 import { COMMISSION_BY_ID, IMP_BY_ID, PRESSURES } from "@/game/cards";
-import { BACKSTORIES, COMP_BY_ID, PORTRAIT, PORTRAIT_ALT, PROF_BY_ID, TRAITS, pastEffect, trainOffer } from "@/game/people";
+import { BACKSTORIES, COMP_BY_ID, PORTRAIT, PORTRAIT_ALT, PROFESSIONS, PROF_BY_ID, TRAITS, pastEffect, trainOffer } from "@/game/people";
 import type { Approach, Cost, Game, Player, SiteStateName } from "@/game/types";
 
 const BORDER: Record<SiteStateName, string> = {
@@ -411,6 +411,12 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   const [quit, setQuit] = useState(false);
   const [manual, setManual] = useState(false);
   const [portrait, setPortrait] = useState(false);
+  const portraitBtn = useRef<HTMLButtonElement>(null);
+  const restorePortrait = useRef(false);
+  const closePortrait = () => {
+    restorePortrait.current = true;
+    setPortrait(false);
+  };
   const narrow = useNarrowPhone();
   const [phoneSlot, setPhoneSlot] = useState<HTMLDivElement | null>(null);
   const p = game.players[game.active];
@@ -427,6 +433,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
           return;
         }
         if (portrait) {
+          restorePortrait.current = true;
           setPortrait(false);
           return;
         }
@@ -457,6 +464,11 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [go, game.modal, quit, manual, portrait]);
+  useEffect(() => {
+    if (portrait || !restorePortrait.current) return;
+    restorePortrait.current = false;
+    portraitBtn.current?.focus();
+  }, [portrait]);
 
   if (!p) return null;
   const site = SITE_BY_ID[p.site];
@@ -483,13 +495,13 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
       <div ref={setPhoneSlot} className="lh-vp-phone" />
       <div className="fog-veil" style={{ opacity: fog }} />
       {portrait && PORTRAIT[p.professionId] ? (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={() => setPortrait(false)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={closePortrait}>
           <figure className="lh-cabinet lh-cabinet-lg w-full max-w-[18rem]" onClick={(e) => e.stopPropagation()}>
             {PORTRAIT_ALT[p.professionId] ? <figcaption className="px-3 pb-2 pt-3 text-center text-sm leading-snug text-parchment-dim">{PORTRAIT_ALT[p.professionId]}</figcaption> : null}
-            <img src={PORTRAIT[p.professionId]} alt={PORTRAIT_ALT[p.professionId] || prof?.name || "Mourning cabinet card"} />
+            <img src={PORTRAIT[p.professionId]} alt={PORTRAIT_ALT[p.professionId] || prof?.name || "Mourning cabinet card"} onClick={closePortrait} />
             <figcaption className="px-3 pb-4 pt-2 text-center font-display text-sm tracking-wide text-parchment-dim" style={{ lineHeight: 1.4 }}>
               <p>{p.name} · {prof?.name}</p>
-              <button type="button" className="mt-2 min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={() => setPortrait(false)} aria-label="Close the mourning cabinet card">Close</button>
+              <button type="button" className="mt-2 min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={closePortrait} aria-label="Close the mourning cabinet card">Close</button>
             </figcaption>
           </figure>
         </div>
@@ -597,7 +609,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             <p className="font-display text-xs tracking-[0.22em] text-copper">INVESTIGATOR</p>
             <div className="flex items-start gap-2">
               {PORTRAIT[p.professionId] ? (
-                <button type="button" className="lh-cabinet h-14 w-11 shrink-0 overflow-hidden p-0" onClick={() => setPortrait(true)} aria-label="Open the mourning cabinet card">
+                <button ref={portraitBtn} type="button" className="lh-cabinet h-14 w-11 shrink-0 overflow-hidden p-0" onClick={() => setPortrait(true)} aria-label="Open the mourning cabinet card">
                   <img src={PORTRAIT[p.professionId]} alt={PORTRAIT_ALT[p.professionId] ?? ""} className="h-full w-full object-cover" />
                 </button>
               ) : null}
@@ -759,7 +771,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
                 {game.log.map((l, i) => (
                   <li key={`${l.day}-${i}`} className="text-sm leading-snug text-parchment-dim">
-                    <span className="text-copper">D{l.day}</span> {readLedger(l.text)}
+                    <span className="text-copper">D{l.day}</span> <PassiveLine text={l.text} />
                   </li>
                 ))}
               </ul>
@@ -866,6 +878,45 @@ function Ghost({ children, onClick }: { children: string; onClick: () => void })
   );
 }
 
+const PASSIVE_LEADS = [
+  ...PROFESSIONS.flatMap((p) => [p.rite.name, ...p.passives.map((x) => x.name)]),
+  "Material for the book",
+  "The sealed letter",
+]
+  .filter((name, i, all) => !!name && all.indexOf(name) === i)
+  .sort((a, b) => b.length - a.length);
+
+export function passiveReading(text: string): { before: string; mark: string; rest: string } {
+  const shown = readLedger(text);
+  for (const name of PASSIVE_LEADS) {
+    let from = 0;
+    while (from < shown.length) {
+      const at = shown.indexOf(name, from);
+      if (at < 0) break;
+      const beforeOk = at === 0 || /[^A-Za-z]/.test(shown[at - 1] ?? "");
+      const cut = shown[at + name.length];
+      if (beforeOk && (cut === ":" || cut === ".")) {
+        const end = at + name.length + 1;
+        return { before: shown.slice(0, at), mark: shown.slice(at, end), rest: shown.slice(end) };
+      }
+      from = at + name.length;
+    }
+  }
+  return { before: shown, mark: "", rest: "" };
+}
+
+function PassiveLine({ text }: { text: string }) {
+  const { before, mark, rest } = passiveReading(text);
+  if (!mark) return <>{before}</>;
+  return (
+    <>
+      {before}
+      <span className="text-copper">{mark}</span>
+      {rest}
+    </>
+  );
+}
+
 const PLATE_ALT: Record<string, string> = {
   st4: "A foggy, empty street at night with the same gas lamp repeating farther down.",
   wc4: "An open doss-house door onto a dark room of empty cots and one candle.",
@@ -877,9 +928,10 @@ const PLATE_ALT: Record<string, string> = {
 
 function EncounterPlate({ id }: { id: string }) {
   const alt = PLATE_ALT[id];
+  if (!alt) return null;
   return (
-    <div className="lh-plate mb-3" data-plate={alt ? id : "plain"}>
-      {alt ? <img src={`/plates/${id}.jpg`} alt={alt} /> : null}
+    <div className="lh-plate mb-3" data-plate={id}>
+      <img src={`/plates/${id}.jpg`} alt={alt} />
     </div>
   );
 }
@@ -1062,7 +1114,7 @@ function Modals({
           <>
             <p className="text-[1.15rem] leading-snug text-parchment">{view.prose}</p>
             <ul className="text-sm text-parchment-dim">
-              {view.notes.length ? view.notes.map((n) => <li key={n}>{readLedger(n)}</li>) : <li>No change on the ledger.</li>}
+              {view.notes.length ? view.notes.map((n) => <li key={n}><PassiveLine text={n} /></li>) : <li>No change on the ledger.</li>}
             </ul>
             {view.formula === "No roll. Costs 1 Sanity. No reward." ? (
               <p className="break-words text-sm leading-snug text-parchment">{view.formula}</p>
@@ -1518,7 +1570,7 @@ function Modals({
         {p.journal.length === 0 ? <p>The first page is still blank.</p> : null}
         {p.journal.map((e, i) => (
           <p key={`${e.day}-${i}`} className="break-words">
-            <span className="text-copper">Day {e.day}.</span> {readLedger(e.text)}
+            <span className="text-copper">Day {e.day}.</span> <PassiveLine text={e.text} />
           </p>
         ))}
       </Shell>

@@ -69,8 +69,8 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
   const [bond, setBond] = useState("0");
   const [purse, setPurse] = useState("");
   const [packNote, setPackNote] = useState("");
-  const giftId = useRef("");
-  const giftAt = useRef(0);
+  const [gift, setGift] = useState("");
+  const giftLock = useRef(false);
   const [nightFace, setNightFace] = useState("1");
   const [nightArmed, setNightArmed] = useState<number | null>(null);
   const [site, setSite] = useState("L-WC1");
@@ -452,16 +452,19 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <select
                 className={field}
                 aria-label="Give item"
-                defaultValue=""
+                value={gift}
                 disabled={!live}
+                onPointerDown={() => {
+                  giftLock.current = false;
+                }}
+                onKeyDown={() => {
+                  giftLock.current = false;
+                }}
                 onChange={(e) => {
                   const id = e.target.value;
-                  e.target.value = "";
-                  if (!id || !game) return;
-                  const now = Date.now();
-                  if (giftId.current === id && now - giftAt.current < 50) return;
-                  giftId.current = id;
-                  giftAt.current = now;
+                  setGift("");
+                  if (!id || !game || giftLock.current) return;
+                  giftLock.current = true;
                   const who = game.players[game.active];
                   const held = who?.items.filter((i) => !i.legacy).length ?? 0;
                   const limit = who?.traits.includes("sm-mule") || who?.traits.includes("cp-mule") ? 5 : 4;

@@ -44,7 +44,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.359";
+const VER = "1.360";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -383,7 +383,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1246,7 +1246,8 @@ function slotLine(rec: SlotRec) {
   if (!g) return "";
   const name = g.players.map((p) => shownName(p.professionId, p.name)).filter(Boolean).join(", ") || "Unnamed";
   const act = g.act ?? (g.day <= 3 ? 1 : g.day <= 6 ? 2 : 3);
-  return `${name} · Day ${g.day} · Act ${act} · v${g.displayVersion} · ${whenPlayed(rec!.savedAt)}`;
+  const versionBit = g.displayVersion === VER ? "" : ` · v${g.displayVersion}`;
+  return `${name} · Day ${g.day} · Act ${act}${versionBit} · ${whenPlayed(rec!.savedAt)}`;
 }
 
 function DiscardAsk({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
@@ -1460,21 +1461,45 @@ function useMourningReady(src: string) {
 function MourningCard({ id }: { id: string }) {
   const src = PORTRAIT[id];
   const [open, setOpen] = useState(false);
+  const thumb = useRef<HTMLButtonElement>(null);
+  const restore = useRef(false);
   const shot = useMourningReady(src ?? "");
   const wide = useMourningReady(src ?? "");
+  const close = () => {
+    restore.current = true;
+    setOpen(false);
+  };
+  useEffect(() => {
+    if (!open) {
+      if (!restore.current) return;
+      restore.current = false;
+      thumb.current?.focus();
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      e.preventDefault();
+      e.stopPropagation();
+      restore.current = true;
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   if (!src) return null;
   const alt = PORTRAIT_ALT[id] || `${PROF_BY_ID[id]?.name ?? "Investigator"}, mourning cabinet card`;
   return (
     <>
-      <button type="button" className="lh-cabinet mx-auto mt-4 block h-44 w-32 overflow-hidden p-0" style={shot.style} onClick={() => setOpen(true)}>
+      <button ref={thumb} type="button" className="lh-cabinet mx-auto mt-4 block h-44 w-32 overflow-hidden p-0" style={shot.style} onClick={() => setOpen(true)}>
         <img ref={shot.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" style={shot.imgStyle} />
       </button>
       {open ? (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={close}>
           <figure className="lh-cabinet lh-cabinet-lg w-full max-w-[18rem]" style={wide.style} onClick={(e) => e.stopPropagation()}>
-            <img ref={wide.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={wide.onLoad} style={wide.imgStyle} />
+            <img ref={wide.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={wide.onLoad} style={wide.imgStyle} onClick={close} />
             <figcaption className="px-3 pb-4 pt-2 text-center" style={{ lineHeight: 1.4 }}>
-              <button type="button" className="min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={() => setOpen(false)}>
+              <button type="button" className="min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={close}>
                 Close
               </button>
             </figcaption>
