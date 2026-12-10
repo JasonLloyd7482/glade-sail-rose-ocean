@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.356",
+    displayVersion: "1.357",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -611,6 +611,10 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
   if ((prof.id === "reporter" || prof.id === "antiquarian") && !items.some((i) => i.id === "lantern")) {
     const lantern = ITEMS.find((i) => i.id === "lantern");
     if (lantern) items.push({ id: lantern.id, uses: lantern.uses });
+  }
+  if (prof.id === "aristocrat" && !items.some((i) => i.id === "cane")) {
+    const cane = ITEMS.find((i) => i.id === "cane");
+    if (cane) items.push({ id: cane.id, uses: cane.uses });
   }
   const made: Player = {
     id: `p${index + 1}`,

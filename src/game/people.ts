@@ -182,8 +182,8 @@ export const PROFESSIONS: Profession[] = [
     "Disgraced Aristocrat",
     "Aristocrat",
     false,
-    "Lady Honoria Vane",
-    "Faded silk. The ancestral portrait has begun to watch the door.",
+    "Lady Honoria Ashcombe",
+    "Faded silk and jet. The ancestor behind her has begun to watch the door.",
     "L-MB2",
     4,
     12,
@@ -392,6 +392,7 @@ export const PORTRAIT: Record<string, string> = {
   barrister: "/portraits/barrister.jpg",
   antiquarian: "/portraits/antiquarian.jpg",
   siren: "/portraits/siren.jpg",
+  aristocrat: "/portraits/aristocrat.jpg",
 };
 
 export const PORTRAIT_ALT: Record<string, string> = {
@@ -404,6 +405,7 @@ export const PORTRAIT_ALT: Record<string, string> = {
   barrister: "A severe Victorian barrister in a curled horsehair wig and black gown, with the smoky shadow of a toothed gavel behind him.",
   antiquarian: "A plump, fussy white-haired Victorian antiquarian with side-whiskers and pince-nez, in a brocade dressing gown, with a loupe on a cord and a small weeping mask at his chest.",
   siren: "A lively young Victorian music-hall performer with a knowing smile, ostrich plumes in her piled ringlets, pearls over a high lace collar and a brocade bodice with ribbon rosettes, lit by a soft limelight.",
+  aristocrat: "A haughty Victorian lady in her fifties in faded silk and jet mourning jewellery, with the ghostly likeness of a powdered-wig ancestor looming behind her.",
 };
 
 const QUICK_SKILLS = new Set<SkillId>(["investigation", "forensics", "medicine", "navigation", "ancient", "occult"]);
