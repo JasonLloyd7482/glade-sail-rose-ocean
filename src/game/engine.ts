@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.341",
+    displayVersion: "1.342",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -575,6 +575,10 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
   if (back.item) {
     const def = ITEMS.find((i) => i.id === back.item);
     if (def) items.push({ id: def.id, uses: def.uses });
+  }
+  if (prof.id === "surgeon" && !items.some((i) => i.id === "kit")) {
+    const kit = ITEMS.find((i) => i.id === "kit");
+    if (kit) items.push({ id: kit.id, uses: kit.uses });
   }
   const made: Player = {
     id: `p${index + 1}`,
@@ -2619,6 +2623,13 @@ function applyPhenomenon(g: Game, p: Player, outcome: "full" | "complicated" | "
   return { notes: ["−1 Arcane", look], prose: `Full: it is answered. +3 VP, a Seal, and a look at what comes next. ${look}` };
 }
 
+function medicineHealLine(p: Player, approach: Approach, outcome: "full" | "complicated" | "failure"): string | null {
+  if (outcome !== "full" || approach.test?.skill !== "medicine" || !has(p, "medicine_heal")) return null;
+  if (p.health >= p.maxHealth) return null;
+  heal(p, 1, 0);
+  return "Do No Harm, Mostly: +1 Health.";
+}
+
 function applyOutcome(
   g: Game,
   p: Player,
@@ -2629,10 +2640,21 @@ function applyOutcome(
 ): { notes: string[]; prose: string } {
   const notes: string[] = [];
   let prose = "";
-  if (cardId && isHoldMind(cardId) && ctx.type === "encounter") return applyHoldMind(g, p, approach, outcome);
+  const mend = () => medicineHealLine(p, approach, outcome);
+  if (cardId && isHoldMind(cardId) && ctx.type === "encounter") {
+    const held = applyHoldMind(g, p, approach, outcome);
+    const line = mend();
+    if (line) held.notes.push(line);
+    return held;
+  }
   if (ctx.type === "pressure") {
     const phen = g.pressures.find((item) => item.uid === ctx.uid);
-    if (phen?.id === "P8") return applyPhenomenon(g, p, outcome, phen);
+    if (phen?.id === "P8") {
+      const answered = applyPhenomenon(g, p, outcome, phen);
+      const line = mend();
+      if (line) answered.notes.push(line);
+      return answered;
+    }
   }
   if (ctx.type === "confront") {
     const settled = settleConfront(g, outcome, approach.id);
@@ -2742,6 +2764,8 @@ function applyOutcome(
     const place = siteOf(p.site).name;
     prose = outcome === "failure" ? `${approach.label}. ${place} refuses the rite.` : ctx.ritual === "cleanse" ? `${approach.label}. ${place} is pushed back.` : `${approach.label}. ${place} is made sacred.`;
   }
+  const healed = mend();
+  if (healed) notes.push(healed);
   if (!notes.length && ctx.type !== "confront") notes.push(actProse(approach.label, outcome, siteOf(p.site).name, ctx.type));
   braveTheDark(g, p, ctx, outcome, notes);
   return { notes: foldXp(notes, bonusXp), prose };

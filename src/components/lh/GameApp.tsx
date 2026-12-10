@@ -44,7 +44,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.341";
+const VER = "1.342";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -383,7 +383,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1619,6 +1619,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                         <p>
                           <span className="text-copper">{p.rite.name}.</span> {p.rite.text}
                         </p>
+                        {p.id === "surgeon" ? <p>Starts with: Surgeon's Kit</p> : null}
                         <p className="italic text-parchment-dim">A sealed letter waits under the board. You do not read it yet.</p>
                       </div>
                     ) : null}
@@ -1761,7 +1762,10 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <p className="mt-2">
               {(() => {
                 const back = BACKSTORIES.find((b) => b.id === d.backId);
-                return back ? <WithEvidence text={`${back.name}. ${pastEffect(back)}.`} /> : "No past chosen.";
+                if (!back) return "No past chosen.";
+                const effect = pastEffect(back);
+                const kit = prof.id === "surgeon" && !effect.includes("Starts with: Surgeon's Kit") ? " Starts with: Surgeon's Kit." : "";
+                return <WithEvidence text={`${back.name}. ${effect}.${kit}`} />;
               })()}
             </p>
             {d.traitIds.map((id) => {
