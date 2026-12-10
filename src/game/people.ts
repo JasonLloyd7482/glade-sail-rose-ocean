@@ -389,6 +389,7 @@ export const PORTRAIT: Record<string, string> = {
   medium: "/portraits/medium.jpg",
   vicar: "/portraits/vicar.jpg",
   reporter: "/portraits/reporter.jpg",
+  barrister: "/portraits/barrister.jpg",
 };
 
 export const PORTRAIT_ALT: Record<string, string> = {
@@ -398,6 +399,7 @@ export const PORTRAIT_ALT: Record<string, string> = {
   medium: "A pale young Victorian woman in a sheer veil, with a ghostly spectral hand resting on her shoulder.",
   vicar: "A haggard Victorian Anglican vicar with an askew clerical collar and a cracked cross hanging at his chest.",
   reporter: "A sharp young Victorian Fleet Street reporter in a dark boater hat and tweed jacket, ink on her collar, a pencil behind her ear and a plain notebook at her chest.",
+  barrister: "A severe Victorian barrister in a curled horsehair wig and black gown, with the smoky shadow of a toothed gavel behind him.",
 };
 
 const QUICK_SKILLS = new Set<SkillId>(["investigation", "forensics", "medicine", "navigation", "ancient", "occult"]);
