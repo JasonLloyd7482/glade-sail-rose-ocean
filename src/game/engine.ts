@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.353",
+    displayVersion: "1.354",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -3909,7 +3909,7 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   }
   if (skill === "investigation" && afterDark(p) && p.items.some((i) => i.id === "lantern")) {
     score += 1;
-    lines.push("Lantern +1");
+    lines.push("Bull's-Eye Lantern +1");
   }
   if (opt?.ward && p.flags.includes("holy")) {
     score += 2;
@@ -7257,7 +7257,7 @@ export function useItem(g0: Game, index: number): Game {
     item.uses -= 1;
   } else if (id === "salts") {
     if (p.flags.includes("salts")) {
-      log(g, "Your salts are already ready.");
+      log(g, "Your Smelling Salts are already in hand. No use spent.");
       return g;
     }
     p.flags.push("salts");
@@ -7287,7 +7287,7 @@ export function useItem(g0: Game, index: number): Game {
           ? `${siteOf(p.site).name} is warded.`
           : id === "holy"
             ? "Holy water is ready for a ward."
-            : "Smelling salts are ready.";
+            : "Smelling Salts are ready.";
   log(g, `${p.name} uses ${name}. ${note}`);
   return g;
 }

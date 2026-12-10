@@ -392,6 +392,17 @@ function stakesOf(g: Game, p: Player, a: Approach) {
   return listedStakes(g, p, a);
 }
 
+function pocketLine(id: string, name: string, uses: number, text: string, saltsReady: boolean): string {
+  const ready = id === "salts" && saltsReady;
+  const mark = ready && uses <= 0 ? "ready" : ready && uses === 1 ? "ready · 1 use" : ready ? `ready · ${uses} uses` : uses >= 99 ? "no limit" : uses === 1 ? "1 use" : uses > 1 ? `${uses} uses` : "";
+  const note = id === "pass" ? `${text} It is used for you when you hire a hansom.` : text;
+  return mark ? `${name} · ${mark}. ${note}` : `${name}. ${note}`;
+}
+
+function pocketUse(id: string, uses: number): boolean {
+  return id !== "kit" && id !== "letter" && id !== "pass" && uses < 99;
+}
+
 export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSaveTest }: { game: Game; go: (fn: (g: Game) => Game) => void; retire: () => void; saveAndReturn: () => void; version: string; saveNote?: string | null; onSaveTest?: (which: string) => void }) {
   const [map, setMap] = useState<"london" | "world">("london");
   const [focus, setFocus] = useState<MapFocus | null>(null);
@@ -1461,20 +1472,21 @@ function Modals({
         )}
         <p className="font-display text-sm text-copper">Pockets</p>
         {p.items.length === 0 && !p.flags.includes("salts") ? <p className="text-sm text-parchment-dim">Empty.</p> : null}
-        {p.items.map((it, i) => (
-          <div key={`${it.id}-${i}`} className="flex items-center justify-between gap-2 text-sm">
-            <span>
-              {itemDef(it.id)?.name} · {it.id === "salts" && p.flags.includes("salts") ? "readied" : it.uses === 1 ? "1 use" : `${it.uses} uses`}. {itemDef(it.id)?.text}
-            </span>
-            {it.id === "kit" || it.id === "letter" ? null : (
-              <button type="button" className="min-h-11 shrink-0 px-2 text-copper" onClick={() => go((g) => useItem(g, i))}>
-                Use
-              </button>
-            )}
-          </div>
-        ))}
+        {p.items.map((it, i) => {
+          const def = itemDef(it.id);
+          return (
+            <div key={`${it.id}-${i}`} className="flex items-center justify-between gap-2 text-sm">
+              <span>{pocketLine(it.id, def?.name ?? it.id, it.uses, def?.text ?? "", p.flags.includes("salts"))}</span>
+              {pocketUse(it.id, it.uses) ? (
+                <button type="button" className="min-h-11 shrink-0 px-2 text-copper" onClick={() => go((g) => useItem(g, i))}>
+                  Use
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
         {p.flags.includes("salts") && !p.items.some((it) => it.id === "salts") ? (
-          <p className="text-sm">Smelling Salts · readied. {itemDef("salts")?.text}</p>
+          <p className="text-sm">{pocketLine("salts", "Smelling Salts", 0, itemDef("salts")?.text ?? "", true)}</p>
         ) : null}
         <p className="font-display text-sm text-copper">Relics and holdings</p>
         {p.relics.map((id) => (

@@ -424,7 +424,7 @@ export function pastEffect(b: BackstoryDef): string {
   else if (b.clue === "T") bits.push("Starts with: 1 Testimony Evidence");
   if (b.purse) bits.push(`Starts with: ${b.purse} shilling${b.purse === 1 ? "" : "s"}`);
   if (b.item === "salts") bits.push("Starts with: Smelling Salts");
-  else if (b.item === "lantern") bits.push("Starts with: Lantern");
+  else if (b.item === "lantern") bits.push("Starts with: Bull's-Eye Lantern");
   else if (b.item === "holy") bits.push("Starts with: Holy Water");
   else if (b.item === "compass") bits.push("Starts with: Pocket Compass");
   else if (b.item === "kit") bits.push("Starts with: Surgeon's Kit");
