@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.349",
+    displayVersion: "1.350",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -1130,11 +1130,10 @@ function hurt(g: Game, p: Player, health: number, sanity: number, flat = false) 
   if (sanity > 0) {
     let s = sanity;
     if (!flat && isolated(g, p)) s += 1;
-    if (p.flags.includes("salts") && s > 0) {
-      const prevented = 1;
-      s = Math.max(0, s - prevented);
+    if (p.flags.includes("salts") && s > 0 && s <= 2 && p.sanity > 0) {
       p.flags = p.flags.filter((f) => f !== "salts");
-      log(g, `Smelling salts prevent ${prevented} Sanity.`);
+      log(g, `Smelling Salts: ${s} Sanity loss prevented.`);
+      s = 0;
     }
     p.sanity = clamp(p.sanity - s, 0, p.maxSanity);
     if (p.sanity <= 5) p.revealed = true;
@@ -3438,16 +3437,16 @@ function applyEffs(g: Game, p: Player, effs: Eff[]): string[] {
         else if (delta < 0) notes.push(`−${-delta} Health`);
         else notes.push(e.health > 0 ? "Health is already full." : "No Health is lost.");
       }
-      const hadSalts = (e.sanity ?? 0) < 0 && p.flags.includes("salts");
+      const saltsReady = (e.sanity ?? 0) < 0 && p.flags.includes("salts");
       let sanityNote = "";
       if (e.sanity) {
         const beforeS = p.sanity;
         if (e.sanity > 0) heal(p, 0, e.sanity);
         else hurt(g, p, 0, -e.sanity, !!e.flat);
         const delta = p.sanity - beforeS;
+        const saltsTookIt = saltsReady && !p.flags.includes("salts");
         if (delta > 0) sanityNote = `+${delta} Sanity`;
-        else if (hadSalts && delta === 0) sanityNote = "Smelling salts prevent 1 Sanity. None is lost.";
-        else if (hadSalts && delta < 0) sanityNote = `Smelling salts prevent 1 Sanity. −${-delta} Sanity.`;
+        else if (saltsTookIt) sanityNote = "";
         else if (delta < 0) {
           const asked = -e.sanity;
           const alone = asked > 0 && -delta > asked ? ` (the card lists −${asked}; being alone adds ${-delta - asked})` : "";
@@ -3914,7 +3913,7 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   }
   if (p.flags.includes("brandy-1")) {
     score -= 1;
-    lines.push("Ship's Brandy −1");
+    lines.push("Ship's Brandy: −1");
   }
   if (has(p, "wil_institution") && type === "institution" && stat === "WIL") {
     score += 1;
@@ -5884,7 +5883,7 @@ function applyDawn(g: Game): string[] {
     p.passed = false;
     p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
     p.lastTest = null;
-    p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "salts", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a"].includes(f));
+    p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a"].includes(f));
     p.flags = p.flags.filter((f) => !["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "patter-used", "alleys-used", "tick-used", "shadow-used", "calm-used", "work-smell"].includes(f));
     if (g.day === 1 || g.day === 4 || g.day === 7) p.flags = p.flags.filter((f) => !["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent"].includes(f));
     if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
@@ -7249,6 +7248,7 @@ export function useItem(g0: Game, index: number): Game {
     if (id === "opium" && g.terror >= 10) addTaint(g, p, 1);
     item.uses -= 1;
   } else if (id === "salts") {
+    if (p.flags.includes("salts")) return g0;
     p.flags.push("salts");
     item.uses -= 1;
   } else if (id === "brandy") {

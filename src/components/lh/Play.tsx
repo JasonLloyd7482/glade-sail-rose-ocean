@@ -1464,7 +1464,7 @@ function Modals({
         {p.items.map((it, i) => (
           <div key={`${it.id}-${i}`} className="flex items-center justify-between gap-2 text-sm">
             <span>
-              {itemDef(it.id)?.name} · {it.uses} uses. {itemDef(it.id)?.text}
+              {itemDef(it.id)?.name} · {it.uses === 1 ? "1 use" : `${it.uses} uses`}. {itemDef(it.id)?.text}
             </span>
             {it.id === "kit" || it.id === "letter" ? null : (
               <button type="button" className="min-h-11 shrink-0 px-2 text-copper" onClick={() => go((g) => useItem(g, i))}>
