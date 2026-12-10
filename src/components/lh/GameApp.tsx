@@ -44,7 +44,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.354";
+const VER = "1.355";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -383,7 +383,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1630,7 +1630,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                         {p.id === "scholar" ? <p>Starts with: 1 Arcane Evidence</p> : null}
                         {p.id === "medium" ? <p>Starts with: Smelling Salts</p> : null}
                         {p.id === "vicar" ? <p>Starts with: Holy Water</p> : null}
-                        {p.id === "reporter" ? <p>Starts with: Bull's-Eye Lantern</p> : null}
+                        {p.id === "reporter" || p.id === "antiquarian" ? <p>Starts with: Bull's-Eye Lantern</p> : null}
                         <p className="italic text-parchment-dim">A sealed letter waits under the board. You do not read it yet.</p>
                       </div>
                     ) : null}
@@ -1785,7 +1785,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 const arcane = prof.id === "scholar" && !effect.includes("Starts with: 1 Arcane Evidence") ? " Starts with: 1 Arcane Evidence." : "";
                 const salts = prof.id === "medium" && !effect.includes("Starts with: Smelling Salts") ? " Starts with: Smelling Salts." : "";
                 const water = prof.id === "vicar" && !effect.includes("Starts with: Holy Water") ? " Starts with: Holy Water." : "";
-                const lantern = prof.id === "reporter" && !effect.includes("Starts with: Bull's-Eye Lantern") ? " Starts with: Bull's-Eye Lantern." : "";
+                const lantern = (prof.id === "reporter" || prof.id === "antiquarian") && !effect.includes("Starts with: Bull's-Eye Lantern") ? " Starts with: Bull's-Eye Lantern." : "";
                 return <WithEvidence text={`${back.name}. ${effect}.${kit}${pass}${letter}${vial}${reagents}${compass}${brandy}${arcane}${salts}${water}${lantern}`} />;
               })()}
             </p>
