@@ -386,12 +386,14 @@ export const PORTRAIT: Record<string, string> = {
   smuggler: "/portraits/smuggler.jpg",
   apothecary: "/portraits/apothecary.jpg",
   scholar: "/portraits/scholar.jpg",
+  medium: "/portraits/medium.jpg",
 };
 
 export const PORTRAIT_ALT: Record<string, string> = {
   smuggler: "A weathered Thames smuggler in a damp oilskin and knitted cap, a coil of rope over one shoulder, a scar on her cheek.",
   apothecary: "A lean, mustachioed 1850s apothecary with unlabelled dark bottles in his pocket and a faintly smoking bottle beside him.",
   scholar: "A middle-aged Victorian scholar in spectacles, ink blots on her lace bodice, holding a plain dark folio at her chest with a wisp of smoke rising from it.",
+  medium: "A pale young Victorian woman in a sheer veil, with a ghostly spectral hand resting on her shoulder.",
 };
 
 const QUICK_SKILLS = new Set<SkillId>(["investigation", "forensics", "medicine", "navigation", "ancient", "occult"]);
