@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.355",
+    displayVersion: "1.356",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -600,7 +600,7 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
     const brandy = ITEMS.find((i) => i.id === "brandy");
     if (brandy) items.push({ id: brandy.id, uses: brandy.uses });
   }
-  if (prof.id === "medium" && !items.some((i) => i.id === "salts")) {
+  if ((prof.id === "medium" || prof.id === "siren") && !items.some((i) => i.id === "salts")) {
     const salts = ITEMS.find((i) => i.id === "salts");
     if (salts) items.push({ id: salts.id, uses: salts.uses });
   }
@@ -951,12 +951,9 @@ function gainEv(g: Game, p: Player, key: "T" | "F" | "A" | "C", n: number) {
       }
       if (weak(p, "w_testimony_sanity") && !p.flags.includes("t-tax")) {
         p.flags.push("t-tax");
-        // Readied salts are for a loss on the result. This daily tax must not spend them or move Sanity.
-        if (!p.flags.includes("salts")) {
-          const before = p.sanity;
-          hurt(g, p, 0, 1);
-          if (p.sanity !== before) log(g, `${p.name}'s first Testimony today costs −${before - p.sanity} Sanity. Now ${p.sanity}/${p.maxSanity}.`);
-        }
+        const before = p.sanity;
+        hurt(g, p, 0, 1);
+        if (p.sanity !== before) log(g, `${p.name}'s first Testimony today costs −${before - p.sanity} Sanity. Now ${p.sanity}/${p.maxSanity}.`);
       }
     }
     const gained = caseSets(p) - beforeSets;
