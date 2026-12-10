@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.350",
+    displayVersion: "1.351",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -947,9 +947,12 @@ function gainEv(g: Game, p: Player, key: "T" | "F" | "A" | "C", n: number) {
       }
       if (weak(p, "w_testimony_sanity") && !p.flags.includes("t-tax")) {
         p.flags.push("t-tax");
-        const before = p.sanity;
-        hurt(g, p, 0, 1);
-        if (p.sanity !== before) log(g, `${p.name}'s first Testimony today costs −${before - p.sanity} Sanity. Now ${p.sanity}/${p.maxSanity}.`);
+        // Readied salts are for a loss on the result. This daily tax must not spend them or move Sanity.
+        if (!p.flags.includes("salts")) {
+          const before = p.sanity;
+          hurt(g, p, 0, 1);
+          if (p.sanity !== before) log(g, `${p.name}'s first Testimony today costs −${before - p.sanity} Sanity. Now ${p.sanity}/${p.maxSanity}.`);
+        }
       }
     }
     const gained = caseSets(p) - beforeSets;
@@ -1130,12 +1133,13 @@ function hurt(g: Game, p: Player, health: number, sanity: number, flat = false) 
   if (sanity > 0) {
     let s = sanity;
     if (!flat && isolated(g, p)) s += 1;
-    if (p.flags.includes("salts") && s > 0 && s <= 2 && p.sanity > 0) {
+    const before = p.sanity;
+    const after = clamp(before - s, 0, p.maxSanity);
+    const lost = before - after;
+    if (p.flags.includes("salts") && lost >= 1 && lost <= 2) {
       p.flags = p.flags.filter((f) => f !== "salts");
-      log(g, `Smelling Salts: ${s} Sanity loss prevented.`);
-      s = 0;
-    }
-    p.sanity = clamp(p.sanity - s, 0, p.maxSanity);
+      log(g, `Smelling Salts: ${lost} Sanity loss prevented.`);
+    } else p.sanity = after;
     if (p.sanity <= 5) p.revealed = true;
     if (p.sanity <= 3) p.flags.push("phobia");
   }
@@ -7248,7 +7252,10 @@ export function useItem(g0: Game, index: number): Game {
     if (id === "opium" && g.terror >= 10) addTaint(g, p, 1);
     item.uses -= 1;
   } else if (id === "salts") {
-    if (p.flags.includes("salts")) return g0;
+    if (p.flags.includes("salts")) {
+      log(g, "Your salts are already ready.");
+      return g;
+    }
     p.flags.push("salts");
     item.uses -= 1;
   } else if (id === "brandy") {

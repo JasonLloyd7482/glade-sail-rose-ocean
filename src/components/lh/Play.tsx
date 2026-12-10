@@ -1460,11 +1460,11 @@ function Modals({
           </>
         )}
         <p className="font-display text-sm text-copper">Pockets</p>
-        {p.items.length === 0 ? <p className="text-sm text-parchment-dim">Empty.</p> : null}
+        {p.items.length === 0 && !p.flags.includes("salts") ? <p className="text-sm text-parchment-dim">Empty.</p> : null}
         {p.items.map((it, i) => (
           <div key={`${it.id}-${i}`} className="flex items-center justify-between gap-2 text-sm">
             <span>
-              {itemDef(it.id)?.name} · {it.uses === 1 ? "1 use" : `${it.uses} uses`}. {itemDef(it.id)?.text}
+              {itemDef(it.id)?.name} · {it.id === "salts" && p.flags.includes("salts") ? "readied" : it.uses === 1 ? "1 use" : `${it.uses} uses`}. {itemDef(it.id)?.text}
             </span>
             {it.id === "kit" || it.id === "letter" ? null : (
               <button type="button" className="min-h-11 shrink-0 px-2 text-copper" onClick={() => go((g) => useItem(g, i))}>
@@ -1473,6 +1473,9 @@ function Modals({
             )}
           </div>
         ))}
+        {p.flags.includes("salts") && !p.items.some((it) => it.id === "salts") ? (
+          <p className="text-sm">Smelling Salts · readied. {itemDef("salts")?.text}</p>
+        ) : null}
         <p className="font-display text-sm text-copper">Relics and holdings</p>
         {p.relics.map((id) => (
           <p key={id} className="text-sm">
