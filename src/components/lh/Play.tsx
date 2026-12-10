@@ -394,7 +394,7 @@ function stakesOf(g: Game, p: Player, a: Approach) {
 
 function pocketLine(id: string, name: string, uses: number, text: string, saltsReady: boolean): string {
   const ready = id === "salts" && saltsReady;
-  const mark = ready && uses <= 0 ? "ready" : ready && uses === 1 ? "ready · 1 use" : ready ? `ready · ${uses} uses` : uses >= 99 ? "no limit" : uses === 1 ? "1 use" : uses > 1 ? `${uses} uses` : "";
+  const mark = ready && uses <= 0 ? "ready" : ready && uses === 1 ? "ready · 1 use" : ready ? `ready · ${uses} uses` : uses >= 99 ? "always on" : uses === 1 ? "1 use" : uses > 1 ? `${uses} uses` : "";
   const note = id === "pass" ? `${text} It is used for you when you hire a hansom.` : text;
   return mark ? `${name} · ${mark}. ${note}` : `${name}. ${note}`;
 }
@@ -1513,8 +1513,13 @@ function Modals({
         <p className="font-display text-sm text-copper">The sealed letter</p>
         {p.revealed ? (
           <>
-            <p className="text-sm">{prof?.strength.text}</p>
-            <p className="text-sm">{prof?.weakness.text}</p>
+            <p className="text-sm">
+              <span className="text-copper">Strength.</span> {prof?.strength.id === "s_journal_xp" ? <span className="text-copper">Material for the book. </span> : null}
+              {prof?.strength.text}
+            </p>
+            <p className="text-sm">
+              <span className="text-copper">Weakness.</span> {prof?.weakness.text}
+            </p>
           </>
         ) : (
           <>

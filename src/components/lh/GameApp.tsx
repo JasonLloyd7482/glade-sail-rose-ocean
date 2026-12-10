@@ -44,7 +44,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.360";
+const VER = "1.361";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -383,7 +383,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1510,6 +1510,21 @@ function MourningCard({ id }: { id: string }) {
   );
 }
 
+function LetterLines({ prof, className }: { prof: { strength: { id: string; text: string }; weakness: { text: string } }; className?: string }) {
+  const named = prof.strength.id === "s_journal_xp";
+  return (
+    <>
+      <p className={className}>
+        <span className="text-copper">Strength.</span> {named ? <span className="text-copper">Material for the book. </span> : null}
+        {prof.strength.text}
+      </p>
+      <p className={className}>
+        <span className="text-copper">Weakness.</span> {prof.weakness.text}
+      </p>
+    </>
+  );
+}
+
 function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDiscard }: { game: Game; go: (fn: (g: Game) => Game) => void; stars: boolean; setStars: (v: boolean) => void; tossing: boolean; onAskCancel: () => void; onKeep: () => void; onDiscard: () => void }) {
   const d = game.draft as Draft;
   const prof = d.professionId ? PROF_BY_ID[d.professionId] : undefined;
@@ -1645,6 +1660,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                         <p>
                           <span className="text-copper">{p.rite.name}.</span> {p.rite.text}
                         </p>
+                        <LetterLines prof={p} />
                         {p.id === "surgeon" ? <p>Starts with: Surgeon's Kit</p> : null}
                         {p.id === "inspector" ? <p>Starts with: Hansom Pass</p> : null}
                         {p.id === "darling" || p.id === "barrister" ? <p>Starts with: Letter of Introduction</p> : null}
@@ -1838,6 +1854,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 return `${k} ${n}`;
               }).join(" · ")}
             </p>
+            <LetterLines prof={prof} className="mt-2 text-sm" />
             {successor && fallen ? (
               <p className="mt-2 text-sm">
                 The purse comes with you ({shillings(fallen.shillings)}{fallen.banked ? `, and ${shillings(fallen.banked)} in the vault` : ""}). The deeds come with you ({fallen.vp}). The one who fell does not.

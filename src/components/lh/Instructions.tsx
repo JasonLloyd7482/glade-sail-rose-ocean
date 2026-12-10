@@ -246,6 +246,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "The Morning Chronicle opens the day: Terror as it stands, a rumour, then any live crisis and its Answer.",
       "Underdog's Grace, on Days 4 and 7, pays the investigator with the lowest tally +2 shillings and +1 XP.",
       "The Terror gauge notches at 8 and at 12. At Terror 8, tests gain +1 Peril. At Terror 12, they gain +2 Peril.",
+      "At Terror 10 and above, a natural 12 also lets the city slip. The test fails as usual, and one more thing happens: your next test is at a disadvantage, you lose 2 Sanity, you lose 1 Standing here, or the World Imperative's next page opens. The Gothic Novelist's weakness lets the city slip on a natural 12 at any Terror.",
       "As Terror climbs past 4 and 8, the table darkens, the gaslamps gutter, and the city's tone turns stark.",
     ],
     rows: [

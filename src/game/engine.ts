@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.360",
+    displayVersion: "1.361",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -2496,7 +2496,7 @@ export function cast(g0: Game, approachId: string, lead: boolean): Game {
       formula: extra ? `${core}. ${extra}` : core,
     };
     if (face === 12 && (g.terror >= 10 || weak(p, "w_natural12"))) {
-      modal.view.glitch = "The day misfires.";
+      modal.view.glitch = g.terror >= 10 ? "A natural 12 at Terror 10 or more. The city slips." : "Your weakness: a natural 12 lets the city slip.";
     }
   } else {
     const looked = isHoldMind(modal.cardId) && approach.id === "B";
@@ -3111,20 +3111,20 @@ function glitch(g: Game, p: Player): string[] {
   g.seed = r.seed;
   if (r.n === 0) {
     p.flags.push("disadvantage");
-    return ["Glitch: your next test is disadvantaged."];
+    return ["The city slips: your next test is disadvantaged."];
   }
   if (r.n === 1) {
     hurt(g, p, 0, 2);
-    return ["Glitch: the fog speaks your name. −2 Sanity."];
+    return ["The city slips: the fog speaks your name. −2 Sanity."];
   }
   if (r.n === 2) {
     addStanding(g, p, areaOf(p.site), -1);
-    return ["Glitch: this place forgets you. −1 Standing."];
+    return ["The city slips: this place forgets you. −1 Standing."];
   }
   const imp = g.imperatives[0];
   const def = imp ? IMP_BY_ID[imp.id] : undefined;
   const title = def?.stages[Math.min(def.stages.length - 1, imp!.stage + 1)]?.title;
-  return [`Glitch: a locked page opens. Next of ${def?.name ?? "the doom"}: ${title ?? "the end"}.`];
+  return [`The city slips: a locked page opens. Next of ${def?.name ?? "the doom"}: ${title ?? "the end"}.`];
 }
 
 function follow(g: Game, ctx: RollCtx, outcome: "full" | "complicated" | "failure", approachId: string): Game {

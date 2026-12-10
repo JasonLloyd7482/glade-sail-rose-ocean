@@ -250,7 +250,7 @@ export const RELICS: RelicDef[] = [
   { id: "basalt", name: "Basalt Idol", region: "oceania", text: "+1 on Ward approaches. Once per game, cancel a Breach.", whispering: true },
   { id: "quipu", name: "Quipu of the Knotted Dead", region: "south_america", text: "Counts as one missing evidence type in a single Casebook." },
   { id: "witch", name: "Salem Witch-Bottle", region: "north_america", text: "Once per Act, a Sanctified site you stand in ignores an Omen." },
-  { id: "mirror", name: "Dejima Bronze Mirror", region: "asia", text: "Cancel one Reality Glitch.", whispering: true },
+  { id: "mirror", name: "Dejima Bronze Mirror", region: "asia", text: "Once per Day, when the city slips, the mirror takes it: the roll still fails, but nothing else goes wrong.", whispering: true },
   { id: "mortsafe", name: "Greyfriars Mortsafe Key", region: "europe", text: "+1 on tests at Necropolis sites." },
   { id: "compass_ice", name: "Erebus Ice-Compass", region: "polar", text: "Polar expedition hazards pass.", whispering: true },
 ];
