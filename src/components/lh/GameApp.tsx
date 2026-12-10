@@ -44,7 +44,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.345";
+const VER = "1.346";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -383,7 +383,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1502,6 +1502,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
   const boon = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind === "boon");
   const shade = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind !== "boon");
   const cabinet = isCabinet(d.professionId);
+  const pictured = !!d.professionId && !!PORTRAIT[d.professionId];
   const temperOk = cabinet ? cabinetReady(d.professionId, d.traitIds) : d.traitIds.length === 2 && boon && shade;
   const successor = game.flags.includes("heir");
   const fallen = successor ? game.players[game.createIndex] : undefined;
@@ -1626,6 +1627,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                         {p.id === "apothecary" ? <p>Starts with: 2 Reagents</p> : null}
                         {p.id === "captain" ? <p>Starts with: Pocket Compass</p> : null}
                         {p.id === "smuggler" ? <p>Starts with: Ship's Brandy</p> : null}
+                        {p.id === "scholar" ? <p>Starts with: 1 Arcane Evidence</p> : null}
                         <p className="italic text-parchment-dim">A sealed letter waits under the board. You do not read it yet.</p>
                       </div>
                     ) : null}
@@ -1668,7 +1670,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <button type="button" disabled={!d.backId} className="mt-4 min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "temper"))}>
               Traits
             </button>
-            {cabinet && d.professionId ? <MourningCard id={d.professionId} /> : null}
+            {pictured && d.professionId ? <MourningCard id={d.professionId} /> : null}
           </section>
         ) : null}
 
@@ -1706,7 +1708,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 );
               })}
             </div>
-            {cabinet && d.professionId ? <MourningCard id={d.professionId} /> : null}
+            {pictured && d.professionId ? <MourningCard id={d.professionId} /> : null}
             <button
               type="button"
               disabled={!temperOk}
@@ -1764,7 +1766,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <p className="font-display text-xs tracking-[0.22em]">{successor ? "THE COAT, TAKEN UP" : "BEFORE THE FIRST DAWN"}</p>
             <h1 className="font-display text-3xl">{d.name}</h1>
             <p className="italic">{prof.name}</p>
-            {cabinet && d.professionId ? <MourningCard id={d.professionId} /> : null}
+            {pictured && d.professionId ? <MourningCard id={d.professionId} /> : null}
             <p className="mt-2">
               {(() => {
                 const back = BACKSTORIES.find((b) => b.id === d.backId);
@@ -1777,7 +1779,8 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 const reagents = prof.id === "apothecary" && !effect.includes("Starts with: 2 Reagents") ? " Starts with: 2 Reagents." : "";
                 const compass = prof.id === "captain" && !effect.includes("Starts with: Pocket Compass") ? " Starts with: Pocket Compass." : "";
                 const brandy = prof.id === "smuggler" && !effect.includes("Starts with: Ship's Brandy") ? " Starts with: Ship's Brandy." : "";
-                return <WithEvidence text={`${back.name}. ${effect}.${kit}${pass}${letter}${vial}${reagents}${compass}${brandy}`} />;
+                const arcane = prof.id === "scholar" && !effect.includes("Starts with: 1 Arcane Evidence") ? " Starts with: 1 Arcane Evidence." : "";
+                return <WithEvidence text={`${back.name}. ${effect}.${kit}${pass}${letter}${vial}${reagents}${compass}${brandy}${arcane}`} />;
               })()}
             </p>
             {d.traitIds.map((id) => {

@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.345",
+    displayVersion: "1.346",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -619,7 +619,7 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
     loan: 0,
     vp: 0,
     personalVp: 0,
-    evidence: { T: back.clue === "T" ? 1 : 0, F: back.clue === "F" ? 1 : 0, A: back.clue === "A" ? 1 : 0, C: back.clue === "C" ? 1 : 0 },
+    evidence: { T: back.clue === "T" ? 1 : 0, F: back.clue === "F" ? 1 : 0, A: (back.clue === "A" ? 1 : 0) + (prof.id === "scholar" ? 1 : 0), C: back.clue === "C" ? 1 : 0 },
     reagents: prof.id === "apothecary" ? 2 : 0,
     items,
     relics: [],
@@ -2673,6 +2673,18 @@ function evidencePassiveLines(g: Game, p: Player, approach: Approach, outcome: "
       gainEv(g, p, "F", 1);
       lines.push(`${name}: +1 Forensic Evidence.`);
     }
+  }
+  if (approach.test.skill === "ancient" && has(p, "ancient_clue")) {
+    const name = passiveName(p, "ancient_clue");
+    if (name) {
+      gainEv(g, p, "A", 1);
+      lines.push(`${name}: +1 Arcane Evidence.`);
+    }
+  }
+  if (approach.test.skill === "occult" && has(p, "s_occult_A") && !p.flags.includes("occult-a")) {
+    p.flags.push("occult-a");
+    gainEv(g, p, "A", 1);
+    lines.push("The sealed letter: +1 Arcane Evidence.");
   }
   return lines;
 }
@@ -5831,7 +5843,7 @@ function applyDawn(g: Game): string[] {
     p.passed = false;
     p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
     p.lastTest = null;
-    p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "salts", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone"].includes(f));
+    p.flags = p.flags.filter((f) => !["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "salts", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a"].includes(f));
     p.flags = p.flags.filter((f) => !["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "patter-used", "alleys-used", "tick-used", "shadow-used", "calm-used", "work-smell"].includes(f));
     if (g.day === 1 || g.day === 4 || g.day === 7) p.flags = p.flags.filter((f) => !["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent"].includes(f));
     if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
