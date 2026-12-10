@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.342",
+    displayVersion: "1.343",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -579,6 +579,10 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
   if (prof.id === "surgeon" && !items.some((i) => i.id === "kit")) {
     const kit = ITEMS.find((i) => i.id === "kit");
     if (kit) items.push({ id: kit.id, uses: kit.uses });
+  }
+  if (prof.id === "inspector" && !items.some((i) => i.id === "pass")) {
+    const pass = ITEMS.find((i) => i.id === "pass");
+    if (pass) items.push({ id: pass.id, uses: pass.uses });
   }
   const made: Player = {
     id: `p${index + 1}`,
@@ -2630,6 +2634,32 @@ function medicineHealLine(p: Player, approach: Approach, outcome: "full" | "comp
   return "Do No Harm, Mostly: +1 Health.";
 }
 
+function passiveName(p: Player, id: string): string | null {
+  return PROF_BY_ID[p.professionId]?.passives.find((x) => x.id === id)?.name ?? null;
+}
+
+/** One extra evidence after a full success. The line uses the Calling's printed passive name. */
+function evidencePassiveLines(g: Game, p: Player, approach: Approach, outcome: "full" | "complicated" | "failure"): string[] {
+  if (outcome !== "full" || !approach.test) return [];
+  const lines: string[] = [];
+  if (approach.test.skill === "investigation" && has(p, "investigation_plus")) {
+    const name = passiveName(p, "investigation_plus");
+    if (name) {
+      const key = evOf(siteOf(p.site).type);
+      gainEv(g, p, key, 1);
+      lines.push(`${name}: +1 ${evidenceKind(key)} Evidence.`);
+    }
+  }
+  if (approach.test.skill === "forensics" && has(p, "forensics_plus")) {
+    const name = passiveName(p, "forensics_plus");
+    if (name) {
+      gainEv(g, p, "F", 1);
+      lines.push(`${name}: +1 Forensic Evidence.`);
+    }
+  }
+  return lines;
+}
+
 function applyOutcome(
   g: Game,
   p: Player,
@@ -2641,10 +2671,12 @@ function applyOutcome(
   const notes: string[] = [];
   let prose = "";
   const mend = () => medicineHealLine(p, approach, outcome);
+  const glean = () => evidencePassiveLines(g, p, approach, outcome);
   if (cardId && isHoldMind(cardId) && ctx.type === "encounter") {
     const held = applyHoldMind(g, p, approach, outcome);
     const line = mend();
     if (line) held.notes.push(line);
+    held.notes.push(...glean());
     return held;
   }
   if (ctx.type === "pressure") {
@@ -2653,6 +2685,7 @@ function applyOutcome(
       const answered = applyPhenomenon(g, p, outcome, phen);
       const line = mend();
       if (line) answered.notes.push(line);
+      answered.notes.push(...glean());
       return answered;
     }
   }
@@ -2766,6 +2799,7 @@ function applyOutcome(
   }
   const healed = mend();
   if (healed) notes.push(healed);
+  notes.push(...glean());
   if (!notes.length && ctx.type !== "confront") notes.push(actProse(approach.label, outcome, siteOf(p.site).name, ctx.type));
   braveTheDark(g, p, ctx, outcome, notes);
   return { notes: foldXp(notes, bonusXp), prose };
