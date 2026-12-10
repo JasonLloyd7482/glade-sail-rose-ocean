@@ -42,6 +42,7 @@ import {
   nightTelegram,
   performRitual,
   plans,
+  presentLetter,
   previewRoll,
   reagentReading,
   readAndRise,
@@ -1038,6 +1039,9 @@ function Modals({
             <p data-result-pending="">Not yet applied. Accept to apply.</p>
             <div className="flex flex-wrap gap-2">
               <Btn onClick={() => { setAssist(false); go(accept); }}>Accept the result</Btn>
+              {view.outcome === "complicated" && SITE_BY_ID[p.site]?.type === "society" && p.items.some((i) => i.id === "letter" && i.uses > 0) ? (
+                <Btn onClick={() => { setAssist(false); go(presentLetter); }}>Present your Letter of Introduction: make it a full success</Btn>
+              ) : null}
               {view.outcome === "failure" && rerollReady(game) ? (
                 <Ghost onClick={() => go(reroll)}>Reroll, once</Ghost>
               ) : null}
@@ -1062,11 +1066,15 @@ function Modals({
 
   if (m.kind === "travel") {
     const list = plans(game, cab);
+    const passLeft = p.items.find((i) => i.id === "pass" && i.uses > 0)?.uses;
+    const cabLabel = passLeft
+      ? `Hire a hansom for walks (1 hour, free with your Hansom Pass, ${passLeft} left)`
+      : `Hire a hansom for walks (1 hour, ${shillings(1)})`;
     return (
       <Shell title="Travel" onClose={() => go(closeModal)}>
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" checked={cab} onChange={(e) => setCab(e.target.checked)} />
-          Hire a hansom for walks (1 hour, {shillings(1)})
+          {cabLabel}
         </label>
         {list.length === 0 ? <p>No route you can pay for with the hours you have left.</p> : null}
         <div className="grid max-h-[50vh] gap-2 overflow-y-auto overscroll-contain pr-1" onWheel={(e) => e.stopPropagation()}>
@@ -1458,9 +1466,11 @@ function Modals({
             <span>
               {itemDef(it.id)?.name} · {it.uses} uses. {itemDef(it.id)?.text}
             </span>
-            <button type="button" className="min-h-11 shrink-0 px-2 text-copper" onClick={() => go((g) => useItem(g, i))}>
-              Use
-            </button>
+            {it.id === "kit" || it.id === "letter" ? null : (
+              <button type="button" className="min-h-11 shrink-0 px-2 text-copper" onClick={() => go((g) => useItem(g, i))}>
+                Use
+              </button>
+            )}
           </div>
         ))}
         <p className="font-display text-sm text-copper">Relics and holdings</p>

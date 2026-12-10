@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.348",
+    displayVersion: "1.349",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -1849,11 +1849,19 @@ function confirmTravelNow(g0: Game, siteId: string, cab: boolean, stopShort: boo
       overnight: false,
     };
   }
+  const onFoot = cab ? plans(g, false).find((pl) => pl.site === use.site && !!pl.overnight === !!use.overnight) : undefined;
   spendHours(g, p, use.hours);
   loseMoney(p, use.fare);
-  if (use.legs.some((l) => l.type === "walk" && l.fare === 0 && cab)) {
-    const pass = p.items.find((i) => i.id === "pass" && i.uses > 0);
-    if (pass) pass.uses -= 1;
+  if (cab) {
+    const changed = !onFoot || onFoot.hours !== use.hours || onFoot.fare !== use.fare;
+    const covered = use.legs.some((l) => l.type === "walk" && l.fare === 0);
+    if (changed && covered) {
+      const pass = p.items.find((i) => i.id === "pass" && i.uses > 0);
+      if (pass) {
+        pass.uses -= 1;
+        log(g, `Hansom Pass: the cab is free (${pass.uses} left).`);
+      }
+    }
   }
   if (p.flags.includes("tide")) p.flags = p.flags.filter((f) => f !== "tide");
   if (p.flags.includes("cheap_ticket")) p.flags = p.flags.filter((f) => f !== "cheap_ticket");
@@ -2912,6 +2920,30 @@ function foldXp(notes: string[], extra: number): string[] {
   return cleaned;
 }
 
+export function presentLetter(g0: Game): Game {
+  return vpCall(g0, () => presentLetterNow(g0));
+}
+function presentLetterNow(g0: Game): Game {
+  const modal = g0.modal;
+  if (!modal || modal.kind !== "roll" || !modal.view || modal.view.settled) return g0;
+  const who = P(g0);
+  if (modal.view.outcome !== "complicated" || siteOf(who.site).type !== "society") return g0;
+  if (!who.items.some((i) => i.id === "letter" && i.uses > 0)) return g0;
+  const g = clone(g0);
+  const p = P(g);
+  const open = g.modal;
+  if (!open || open.kind !== "roll" || !open.view) return g0;
+  const idx = p.items.findIndex((i) => i.id === "letter" && i.uses > 0);
+  const item = p.items[idx];
+  if (!item) return g0;
+  item.uses -= 1;
+  if (item.uses <= 0) p.items.splice(idx, 1);
+  p.flags = p.flags.filter((f) => f !== "letter");
+  open.view.outcome = "full";
+  log(g, "Letter of Introduction: the complicated success becomes a full success.");
+  return acceptNow(g);
+}
+
 export function accept(g0: Game): Game {
   return vpCall(g0, () => acceptNow(g0));
 }
@@ -2923,7 +2955,8 @@ function acceptNow(g0: Game): Game {
   modal.approaches = dressApproaches(g, modal.approaches, modal.category);
   const approach = modal.approaches.find((a) => a.id === modal.view!.approachId)!;
   let outcome = modal.view.outcome;
-  if (p.flags.includes("letter") && outcome === "complicated" && siteOf(p.site).type === "society") {
+  const holdsLetter = p.items.some((i) => i.id === "letter" && i.uses > 0);
+  if (!holdsLetter && p.flags.includes("letter") && outcome === "complicated" && siteOf(p.site).type === "society") {
     p.flags = p.flags.filter((f) => f !== "letter");
     outcome = "full";
     modal.view.outcome = "full";
@@ -6922,11 +6955,21 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
   if (which === "sanity" && has(p, "rest_sanity")) n += 1;
   if (p.companion?.id === "margaret") n += 2;
   let scurvy = false;
+  let kitNote = "";
   if (which === "health") {
     const kit = p.items.find((i) => i.id === "kit" && i.uses > 0);
     if (kit) {
-      n += 2;
-      kit.uses -= 1;
+      const room = Math.max(0, p.maxHealth - p.health);
+      const plain = p.traits.includes("cp-scurvy") && n > 1 ? n - 1 : n;
+      const boostedRaw = n + 2;
+      const boosted = p.traits.includes("cp-scurvy") && boostedRaw > 1 ? boostedRaw - 1 : boostedRaw;
+      const extra = Math.min(room, boosted) - Math.min(room, plain);
+      if (extra > 0) {
+        n += 2;
+        kit.uses -= 1;
+        if (kit.uses <= 0) p.items = p.items.filter((i) => i !== kit);
+        kitNote = `Surgeon's Kit: +${extra} Health.`;
+      }
     }
     if (p.traits.includes("cp-scurvy") && n > 1) {
       n -= 1;
@@ -6939,7 +6982,7 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
   if (p.sanity > beforeS) gained.push(`+${p.sanity - beforeS} Sanity`);
   if (p.health === beforeH && which === "health") gained.push("Health already whole");
   if (p.sanity === beforeS && which === "sanity") gained.push("Sanity already whole");
-  log(g, `${p.name} rests. ${gained.join(", ")}. Health ${p.health}/${p.maxHealth}. Sanity ${p.sanity}/${p.maxSanity}.`);
+  log(g, `${p.name} rests. ${gained.join(", ")}. Health ${p.health}/${p.maxHealth}. Sanity ${p.sanity}/${p.maxSanity}.${kitNote ? ` ${kitNote}` : ""}`);
   if (scurvy) log(g, "Scurvy Gums −1");
   journal(g, p, which === "health" ? "I give the body two hours it was owed." : "I sit two hours, until the noise is merely noise.");
   spillExtended(g, p, 2);
@@ -7223,9 +7266,6 @@ export function useItem(g0: Game, index: number): Game {
   } else if (id === "holy") {
     p.flags.push("holy");
     item.uses -= 1;
-  } else if (id === "letter") {
-    p.flags.push("letter");
-    item.uses -= 1;
   } else return g0;
   if (item.uses <= 0) p.items.splice(index, 1);
   const name = ITEMS.find((i) => i.id === id)?.name ?? id;
@@ -7236,9 +7276,7 @@ export function useItem(g0: Game, index: number): Game {
           ? `${siteOf(p.site).name} is warded.`
           : id === "holy"
             ? "Holy water is ready for a ward."
-            : id === "salts"
-              ? "Smelling salts are ready."
-              : "A sealed letter is open.";
+            : "Smelling salts are ready.";
   log(g, `${p.name} uses ${name}. ${note}`);
   return g;
 }
