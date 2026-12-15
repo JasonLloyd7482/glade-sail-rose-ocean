@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.361",
+    displayVersion: "1.362",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -3767,15 +3767,78 @@ function improve(g: Game, id: string) {
   return `${siteOf(id).name} improves to ${STATE_LABEL[rt.state]}.`;
 }
 
+function markHorror(g: Game) {
+  if (!g.flags.includes("horror-seen")) g.flags.push("horror-seen");
+}
 function spawn(g: Game, id: string) {
-  const rt = g.sites[id]!;
-  if (rt.manifestation) return;
+  const rt = g.sites[id];
+  if (!rt || rt.manifestation) return;
   const pool = MANIFESTS.filter((m) => (g.act >= 2 ? true : m.act === 1));
   const prefer = siteOf(id).water && g.act >= 2 ? pool.find((m) => m.id === "herald") : siteOf(id).area === "polar" && g.act >= 2 ? pool.find((m) => m.id === "sailors") : undefined;
   const r = pick(g.seed, pool);
   g.seed = r.seed;
   const man = prefer ?? r.item;
   rt.manifestation = { id: man.id, hits: 0 };
+  markHorror(g);
+}
+function siteOnBoard(g: Game, id: string) {
+  const def = SITE_BY_ID[id];
+  if (!def || !g.sites[id]) return false;
+  if (def.hidden && !g.hidden[id]) return false;
+  return true;
+}
+function investigatorStands(g: Game, id: string) {
+  return g.players.some((p) => p.alive && !p.atSea && p.site === id);
+}
+/** Mayfair, the City's first omen, and a site already held this night would not worsen. A ward is not one of these: the Omen still falls there and spends it. */
+function omenWouldSpare(g: Game, id: string) {
+  const rt = g.sites[id];
+  const def = SITE_BY_ID[id];
+  if (!rt || !def) return true;
+  if (g.flags.includes(`omen-held:${id}`)) return true;
+  if (def.area === "mayfair" && g.terror < 8 && rt.state === "tense") return true;
+  if (def.area === "city" && rt.state === "tense" && !g.cityIgnore) return true;
+  return false;
+}
+function blightedForGuarantee(g: Game, id: string) {
+  const rt = g.sites[id];
+  if (!rt || rt.state !== "blighted" || !siteOnBoard(g, id)) return false;
+  if (omenWouldSpare(g, id)) return false;
+  if (investigatorStands(g, id) && !rt.ward) return false;
+  return true;
+}
+/**
+ * From Night 4, if no horror has appeared, Tonight's Omen worsens a Blighted site
+ * (the drawn one, when it qualifies, otherwise the first in the site list) or,
+ * failing that, seats a horror on an Infested site that has none.
+ * Returns true when that seating replaced the worsening.
+ */
+function placeGuaranteedOmen(g: Game): boolean {
+  if (g.day < 4) return false;
+  if (g.flags.includes("horror-seen")) return false;
+  if (Object.values(g.sites).some((s) => !!s?.manifestation)) return false;
+  const drawn = g.omenSite ?? "";
+  let target = drawn && blightedForGuarantee(g, drawn) ? drawn : "";
+  if (!target) {
+    const found = SITES.find((s) => blightedForGuarantee(g, s.id));
+    if (found) target = found.id;
+  }
+  if (target) {
+    if (target !== drawn) {
+      g.omenSite = target;
+      const line = `The Omen turns elsewhere: ${siteOf(target).name}.`;
+      g.nightLog.push({ title: "Tonight's Omen", text: line });
+      log(g, line);
+    }
+    return false;
+  }
+  const infested = SITES.find((s) => siteOnBoard(g, s.id) && g.sites[s.id]?.state === "infested" && !g.sites[s.id]?.manifestation);
+  if (!infested) return false;
+  spawn(g, infested.id);
+  const text = `A horror takes ${siteOf(infested.id).name}.`;
+  g.nightLog.push({ title: "Tonight's Omen", text });
+  log(g, text);
+  return true;
 }
 
 function refreshMood(g: Game, area: string) {
@@ -4530,19 +4593,21 @@ function advanceNightNow(g0: Game, depth = 0): Game {
     const text = nightEvent(g, r.n);
     if (text) g.nightLog.push({ title: "The world moves", text });
   } else if (cmd.t === "omen-named") {
-    const id = g.omenSite;
-    if (!id || !g.sites[id]) {
-      g.nightLog.push({ title: "Tonight's Omen", text: "Tonight's Omen finds no site left to name." });
-    } else {
-      const name = siteOf(id).name;
-      const warded = !!g.sites[id].ward;
-      const w = worsen(g, id, true, false);
-      if (warded) {
-        g.nightLog.push({ title: "Tonight's Omen", text: `${name} was warded. Tonight's Omen is stopped. The salt holds. The ward is spent.` });
+    if (!placeGuaranteedOmen(g)) {
+      const id = g.omenSite;
+      if (!id || !g.sites[id]) {
+        g.nightLog.push({ title: "Tonight's Omen", text: "Tonight's Omen finds no site left to name." });
       } else {
-        const text = w.text ? `Tonight's Omen falls on ${name}. ${w.text}` : `Tonight's Omen falls on ${name}.`;
-        g.nightLog.push({ title: "Tonight's Omen", text: text.replace(/\s{2,}/g, " ").trim() });
-        if (w.spread?.length) queueBreach(g, id, "Tonight's Omen opened it.");
+        const name = siteOf(id).name;
+        const warded = !!g.sites[id].ward;
+        const w = worsen(g, id, true, false);
+        if (warded) {
+          g.nightLog.push({ title: "Tonight's Omen", text: `${name} was warded. Tonight's Omen is stopped. The salt holds. The ward is spent.` });
+        } else {
+          const text = w.text ? `Tonight's Omen falls on ${name}. ${w.text}` : `Tonight's Omen falls on ${name}.`;
+          g.nightLog.push({ title: "Tonight's Omen", text: text.replace(/\s{2,}/g, " ").trim() });
+          if (w.spread?.length) queueBreach(g, id, "Tonight's Omen opened it.");
+        }
       }
     }
   } else if (cmd.t === "omen") {
@@ -5538,6 +5603,7 @@ function spawnNamed(g: Game, siteId: string, id: string, force = false) {
   if (rt.manifestation && !force) return;
   rt.manifestation = { id, hits: 0 };
   if (rt.state === "normal" || rt.state === "tense" || rt.state === "blighted") rt.state = "infested";
+  markHorror(g);
 }
 
 function nightEvent(g: Game, face: number) {
