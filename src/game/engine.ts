@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.362",
+    displayVersion: "1.363",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -3272,9 +3272,11 @@ function advanceExpose(g: Game, p: Player, ant: Game["antagonists"][number], ste
 
 function settleConfront(g: Game, outcome: "full" | "complicated" | "failure", approachId: string): { prose: string; notes: string[] } {
   const p = P(g);
-  const st = g.sites[p.site]!;
+  const stood = p.site;
+  const st = g.sites[stood]!;
   const man = manifest(g);
   if (!man || !st.manifestation) return { prose: "Nothing here has a face left.", notes: [] };
+  if (!londonSiteId(stood)) seenHorror(g);
   const notes: string[] = [];
   if (approachId === "evade" && outcome !== "failure") {
     const nxt = links(g, p.site)[0];
@@ -3767,8 +3769,20 @@ function improve(g: Game, id: string) {
   return `${siteOf(id).name} improves to ${STATE_LABEL[rt.state]}.`;
 }
 
-function markHorror(g: Game) {
+function seenHorror(g: Game) {
   if (!g.flags.includes("horror-seen")) g.flags.push("horror-seen");
+}
+/** London map sites use ids beginning L-. Every other id is a world site. */
+function londonSiteId(id: string) {
+  return id.startsWith("L-");
+}
+/**
+ * A horror on a London site counts. A horror on a world site counts only when a living
+ * investigator is standing there as it appears. The flag is never cleared.
+ */
+function markHorror(g: Game, id: string) {
+  if (!londonSiteId(id) && !investigatorStands(g, id)) return;
+  seenHorror(g);
 }
 function spawn(g: Game, id: string) {
   const rt = g.sites[id];
@@ -3779,7 +3793,7 @@ function spawn(g: Game, id: string) {
   g.seed = r.seed;
   const man = prefer ?? r.item;
   rt.manifestation = { id: man.id, hits: 0 };
-  markHorror(g);
+  markHorror(g, id);
 }
 function siteOnBoard(g: Game, id: string) {
   const def = SITE_BY_ID[id];
@@ -3800,42 +3814,75 @@ function omenWouldSpare(g: Game, id: string) {
   if (def.area === "city" && rt.state === "tense" && !g.cityIgnore) return true;
   return false;
 }
-function blightedForGuarantee(g: Game, id: string) {
+/** Day 4 or later, no horror seen, and no London site holding a horror. A world horror does not block it. */
+function guaranteeDue(g: Game) {
+  if (g.day < 4) return false;
+  if (g.flags.includes("horror-seen")) return false;
+  return !SITES.some((s) => londonSiteId(s.id) && !!g.sites[s.id]?.manifestation);
+}
+/** The dawn pick never takes a world site, a hidden site, a site someone is standing on, or a site already warded. It spends nothing. */
+function guaranteeBlocked(g: Game, id: string) {
+  if (!londonSiteId(id)) return true;
+  if (!siteOnBoard(g, id)) return true;
   const rt = g.sites[id];
-  if (!rt || rt.state !== "blighted" || !siteOnBoard(g, id)) return false;
+  if (!rt) return true;
+  if (investigatorStands(g, id)) return true;
+  if (rt.ward) return true;
+  return false;
+}
+function blightedEligible(g: Game, id: string) {
+  const rt = g.sites[id];
+  if (!rt || rt.state !== "blighted") return false;
+  if (guaranteeBlocked(g, id)) return false;
   if (omenWouldSpare(g, id)) return false;
-  if (investigatorStands(g, id) && !rt.ward) return false;
+  return true;
+}
+function infestedEligible(g: Game, id: string) {
+  const rt = g.sites[id];
+  if (!rt || rt.state !== "infested" || rt.manifestation) return false;
+  if (guaranteeBlocked(g, id)) return false;
   return true;
 }
 /**
- * From Night 4, if no horror has appeared, Tonight's Omen worsens a Blighted site
- * (the drawn one, when it qualifies, otherwise the first in the site list) or,
- * failing that, seats a horror on an Infested site that has none.
- * Returns true when that seating replaced the worsening.
+ * After the morning draw. Keeps an eligible Blighted London site, otherwise the first
+ * eligible Blighted London site, otherwise an empty Infested London site. At most one site.
  */
-function placeGuaranteedOmen(g: Game): boolean {
-  if (g.day < 4) return false;
-  if (g.flags.includes("horror-seen")) return false;
-  if (Object.values(g.sites).some((s) => !!s?.manifestation)) return false;
+function applyDawnGuarantee(g: Game) {
+  if (!guaranteeDue(g)) return;
   const drawn = g.omenSite ?? "";
-  let target = drawn && blightedForGuarantee(g, drawn) ? drawn : "";
-  if (!target) {
-    const found = SITES.find((s) => blightedForGuarantee(g, s.id));
-    if (found) target = found.id;
+  if (blightedEligible(g, drawn)) return;
+  const blighted = SITES.find((s) => blightedEligible(g, s.id));
+  if (blighted) {
+    g.omenSite = blighted.id;
+    return;
   }
-  if (target) {
-    if (target !== drawn) {
-      g.omenSite = target;
-      const line = `The Omen turns elsewhere: ${siteOf(target).name}.`;
-      g.nightLog.push({ title: "Tonight's Omen", text: line });
-      log(g, line);
-    }
-    return false;
-  }
-  const infested = SITES.find((s) => siteOnBoard(g, s.id) && g.sites[s.id]?.state === "infested" && !g.sites[s.id]?.manifestation);
-  if (!infested) return false;
-  spawn(g, infested.id);
-  const text = `A horror takes ${siteOf(infested.id).name}.`;
+  if (infestedEligible(g, drawn)) return;
+  const infested = SITES.find((s) => infestedEligible(g, s.id));
+  if (infested) g.omenSite = infested.id;
+}
+function chosenLine(g: Game) {
+  if (!guaranteeDue(g)) return "";
+  const id = g.omenSite ?? "";
+  const name = id && SITE_BY_ID[id] ? SITE_BY_ID[id].name : "";
+  if (!name) return "";
+  if (blightedEligible(g, id)) return ` The Omen has chosen ${name}, and it will not be refused.`;
+  if (SITES.some((s) => blightedEligible(g, s.id))) return "";
+  if (infestedEligible(g, id)) return ` The Omen has chosen ${name}, and it will not be refused.`;
+  return "";
+}
+/**
+ * Night of a dawn that named an empty Infested London site, while the guarantee still holds.
+ * Seats a horror with the same draw a site uses when it turns Infested, and replaces Tonight's Omen.
+ */
+function keepOmenWord(g: Game): boolean {
+  if (!guaranteeDue(g)) return false;
+  const id = g.omenSite ?? "";
+  if (!londonSiteId(id) || !siteOnBoard(g, id)) return false;
+  const rt = g.sites[id];
+  if (!rt || rt.state !== "infested" || rt.manifestation) return false;
+  spawn(g, id);
+  if (!rt.manifestation) return false;
+  const text = `The Omen keeps its word: a horror settles at ${siteOf(id).name}.`;
   g.nightLog.push({ title: "Tonight's Omen", text });
   log(g, text);
   return true;
@@ -4593,7 +4640,7 @@ function advanceNightNow(g0: Game, depth = 0): Game {
     const text = nightEvent(g, r.n);
     if (text) g.nightLog.push({ title: "The world moves", text });
   } else if (cmd.t === "omen-named") {
-    if (!placeGuaranteedOmen(g)) {
+    if (!keepOmenWord(g)) {
       const id = g.omenSite;
       if (!id || !g.sites[id]) {
         g.nightLog.push({ title: "Tonight's Omen", text: "Tonight's Omen finds no site left to name." });
@@ -5603,7 +5650,7 @@ function spawnNamed(g: Game, siteId: string, id: string, force = false) {
   if (rt.manifestation && !force) return;
   rt.manifestation = { id, hits: 0 };
   if (rt.state === "normal" || rt.state === "tense" || rt.state === "blighted") rt.state = "infested";
-  markHorror(g);
+  markHorror(g, siteId);
 }
 
 function nightEvent(g: Game, face: number) {
@@ -5837,22 +5884,25 @@ function omenCandidates(g: Game): string[] {
   }).map((s) => s.id);
 }
 function assignOmen(g: Game) {
+  // Last night's hold is dropped at dusk, before Tonight's Omen. It does not protect a site named this morning.
+  g.flags = g.flags.filter((f) => !f.startsWith("omen-held:"));
   const pool = omenCandidates(g);
   const fallback = SITES.filter((s) => isLondon(s.area) && !(s.hidden && !g.hidden[s.id])).map((s) => s.id);
   const choices = pool.length ? pool : fallback;
-  if (!choices.length) {
-    g.omenSite = "L-WC1";
-    return;
+  if (!choices.length) g.omenSite = "L-WC1";
+  else {
+    const salt = (Math.imul(g.day, 0x9e3779b1) ^ g.seed ^ 0x85ebca6b) >>> 0;
+    const r = pick(salt || 1, choices);
+    g.omenSite = r.item;
   }
-  const salt = (Math.imul(g.day, 0x9e3779b1) ^ g.seed ^ 0x85ebca6b) >>> 0;
-  const r = pick(salt || 1, choices);
-  g.omenSite = r.item;
+  applyDawnGuarantee(g);
 }
 function omenPaper(g: Game) {
   const id = g.omenSite;
   const name = id && SITE_BY_ID[id] ? SITE_BY_ID[id].name : "a London site";
-  if (id && g.sites[id]?.ward) return `Tonight's Omen: ${name} was warded. It will not worsen tonight.`;
-  return `Tonight's Omen: ${name} will worsen tonight unless it is warded.`;
+  const chosen = chosenLine(g);
+  if (id && g.sites[id]?.ward) return `Tonight's Omen: ${name} was warded. It will not worsen tonight.${chosen}`;
+  return `Tonight's Omen: ${name} will worsen tonight unless it is warded.${chosen}`;
 }
 function grantGrace(g: Game): string | null {
   if (g.day !== 4 && g.day !== 7) return null;
