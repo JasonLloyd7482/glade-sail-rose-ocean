@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.363",
+    displayVersion: "1.364",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -3671,8 +3671,7 @@ function siteChangeLine(name: string, parts: { text: string; stepped?: string }[
     stepLine = only?.text || `${name} is now ${steps[0]}.`;
   } else if (steps.length >= 2) {
     const last = steps[steps.length - 1]!;
-    const head = steps.slice(0, -1);
-    stepLine = `${name} is now ${head.join(", ")} and ${last}.`;
+    stepLine = `${name} is now ${last}.`;
   }
   return [...extras, stepLine].filter(Boolean).join(" ").replace(/\s{2,}/g, " ").trim();
 }
@@ -3873,6 +3872,7 @@ function chosenLine(g: Game) {
 /**
  * Night of a dawn that named an empty Infested London site, while the guarantee still holds.
  * Seats a horror with the same draw a site uses when it turns Infested, and replaces Tonight's Omen.
+ * A ward on that site is left for Tonight's Omen, which spends it and lets the guarantee wait.
  */
 function keepOmenWord(g: Game): boolean {
   if (!guaranteeDue(g)) return false;
@@ -3880,6 +3880,7 @@ function keepOmenWord(g: Game): boolean {
   if (!londonSiteId(id) || !siteOnBoard(g, id)) return false;
   const rt = g.sites[id];
   if (!rt || rt.state !== "infested" || rt.manifestation) return false;
+  if (rt.ward) return false;
   spawn(g, id);
   if (!rt.manifestation) return false;
   const text = `The Omen keeps its word: a horror settles at ${siteOf(id).name}.`;
@@ -4772,9 +4773,7 @@ function advanceNightNow(g0: Game, depth = 0): Game {
           if (w.spread?.length && !/ward/i.test(w.text)) breaches.push({ from: ant.site, why: "A foe opened it." });
           if (before && after && before !== after) {
             const verb = after === "blighted" ? "blights" : after === "infested" ? "infests" : after === "corrupted" ? "corrupts" : after === "tense" ? "strains" : "worsens";
-            const blow = `${def.name} ${verb} ${place}`;
-            lines.push(`${blow}.`);
-            lines.push(`${blow}, which is now ${STATE_LABEL[after]}.`);
+            lines.push(`${def.name} ${verb} ${place}, which is now ${STATE_LABEL[after]}.`);
           } else if (/ward/i.test(w.text)) {
             lines.push(`${def.name} strikes at ${place}. ${w.text}`);
           } else if (w.spread?.length) {
@@ -5006,14 +5005,6 @@ function splitStates(phrase: string): string[] {
     .filter(Boolean);
 }
 
-function joinStates(states: string[]): string {
-  const uniq: string[] = [];
-  for (const s of states) if (s && !uniq.includes(s)) uniq.push(s);
-  if (uniq.length <= 1) return uniq[0] ?? "";
-  if (uniq.length === 2) return `${uniq[0]} and ${uniq[1]}`;
-  return `${uniq.slice(0, -1).join(", ")}, and ${uniq[uniq.length - 1]}`;
-}
-
 function parseSiteNow(text: string): { prefix: string; name: string; phrase: string } | null {
   const idx = text.lastIndexOf(" is now ");
   if (idx < 0 || !text.trim().endsWith(".")) return null;
@@ -5117,14 +5108,14 @@ export function nightTelegram(g: Game): TelegramLine[] {
       const body = `${site.name} is now ${phrase}.`;
       return prefix ? `${prefix} ${body}` : body;
     };
+    const end = states[states.length - 1] ?? "";
     if (prev === undefined) {
       seen.set(site.name, merged.length);
-      merged.push({ heading: site.prefix ? line.heading : "Site Changes", text: written(site.prefix, joinStates(states)) });
+      merged.push({ heading: site.prefix ? line.heading : "Site Changes", text: written(site.prefix, end) });
     } else {
       const old = merged[prev]!;
       const oldSite = parseSiteNow(old.text);
-      const prior = oldSite ? splitStates(oldSite.phrase) : [];
-      merged[prev] = { heading: old.heading, text: written(oldSite?.prefix ?? "", joinStates([...prior, ...states])) };
+      merged[prev] = { heading: old.heading, text: written(oldSite?.prefix ?? "", end) };
     }
   }
   const sealed = g.flags.includes("telegram-ready") || g.nightLog.some((l) => /The city is quiet\./.test(l.text));
@@ -6250,8 +6241,12 @@ function ensureMarket(g: Game): string {
   if (markets.some((s) => reach.has(s.id) && tradable(s.id))) return "";
   const fallback = markets.find((s) => reach.has(s.id)) ?? markets.find((s) => isLondon(s.area));
   if (!fallback) return "";
-  g.sites[fallback.id]!.state = "tense";
-  return `${fallback.name} keeps a stall open, so reagents can still be bought.`;
+  const rt = g.sites[fallback.id];
+  if (!rt) return "";
+  const before = rt.state;
+  if (before === "tense") return `${fallback.name} keeps a stall open, so reagents can still be bought.`;
+  rt.state = "tense";
+  return `${fallback.name} eases from ${STATE_LABEL[before]} to tense: a stall stays open there, so reagents can still be bought.`;
 }
 function placePressure(g: Game, id: string) {
   const pool = reachableSites(g);
