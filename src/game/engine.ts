@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.366",
+    displayVersion: "1.367",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -434,6 +434,21 @@ export function draftName(g0: Game, name: string): Game {
   if (g.draft) g.draft.name = name.slice(0, 32);
   return g;
 }
+/** The Past choices and trait list a new investigator of this calling is offered. */
+function applyCallingSheet(d: Draft, id: string) {
+  const pasts = CALLING_PASTS[id] ?? ["widowed", "veteran"];
+  d.backOptions = [...pasts];
+  if (d.backId && !pasts.includes(d.backId)) d.backId = null;
+  if (isCabinet(id)) {
+    d.traitOptions = TRAITS.filter((t) => t.calling === id).map((t) => t.id);
+    d.traitIds = d.traitIds.filter((t) => d.traitOptions.includes(t) && canTakeTrait(id, d.traitIds.filter((x) => x !== t), t));
+  } else {
+    const dealt = (d.dealt ?? d.traitOptions).filter((t) => !TRAITS.find((x) => x.id === t)?.calling);
+    d.traitOptions = dealt;
+    d.traitIds = d.traitIds.filter((t) => dealt.includes(t));
+  }
+}
+
 export function draftProf(g0: Game, id: string): Game {
   const g = clone(g0);
   const d = g.draft;
@@ -448,17 +463,7 @@ export function draftProf(g0: Game, id: string): Game {
   d.professionId = id;
   d.hint = undefined;
   const prof = PROF_BY_ID[id]!;
-  const pasts = CALLING_PASTS[id] ?? ["widowed", "veteran"];
-  d.backOptions = [...pasts];
-  if (d.backId && !pasts.includes(d.backId)) d.backId = null;
-  if (isCabinet(id)) {
-    d.traitOptions = TRAITS.filter((t) => t.calling === id).map((t) => t.id);
-    d.traitIds = d.traitIds.filter((t) => d.traitOptions.includes(t) && canTakeTrait(id, d.traitIds.filter((x) => x !== t), t));
-  } else {
-    const dealt = (d.dealt ?? d.traitOptions).filter((t) => !TRAITS.find((x) => x.id === t)?.calling);
-    d.traitOptions = dealt;
-    d.traitIds = d.traitIds.filter((t) => dealt.includes(t));
-  }
+  applyCallingSheet(d, id);
   const spent = Object.entries(d.added).reduce((n, [k, v]) => {
     const base = prof.skills[k as SkillId] ?? 0;
     let cost = 0;
@@ -5460,8 +5465,32 @@ export function repairEmptyNight(g0: Game): Game {
   reopenBareNight(g);
   return g.modal === g0.modal ? g0 : g;
 }
+function sameIds(a: string[] | undefined, b: string[]) {
+  if (!a || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/** A successor draft saved before its calling's own Pasts and traits were applied. Picked traits that are no longer offered are dropped. */
+export function repairSuccessorDraft(g: Game): Game {
+  const d = g.draft;
+  const id = d?.professionId;
+  if (!d || !id || !g.flags.includes("heir")) return g;
+  const pasts = [...(CALLING_PASTS[id] ?? ["widowed", "veteran"])];
+  const traits = isCabinet(id)
+    ? TRAITS.filter((t) => t.calling === id).map((t) => t.id)
+    : (d.dealt ?? d.traitOptions ?? []).filter((t) => !TRAITS.find((x) => x.id === t)?.calling);
+  if (sameIds(d.backOptions, pasts) && sameIds(d.traitOptions, traits)) return g;
+  d.backOptions = d.backOptions ?? [];
+  d.traitOptions = d.traitOptions ?? [];
+  d.traitIds = d.traitIds ?? [];
+  applyCallingSheet(d, id);
+  return g;
+}
+
 export function repairLoaded(g0: Game): Game {
   const g = clone(g0);
+  repairSuccessorDraft(g);
   for (const pl of g.players) {
     if (pl.loan > 0 && !((pl.loanDue ?? 0) > 0)) pl.loanDue = 4;
   }
@@ -7826,6 +7855,7 @@ export function chooseHeir(g0: Game, profId: string): Game {
   d.professionId = profId;
   d.name = PROF_BY_ID[profId]?.sample ?? "Successor";
   d.xp = professionXp(PROF_BY_ID[profId]!);
+  applyCallingSheet(d, profId);
   d.step = "name";
   g.draft = d;
   g.screen = "create";
