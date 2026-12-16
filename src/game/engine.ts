@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.365",
+    displayVersion: "1.366",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -4898,9 +4898,8 @@ function advanceNightNow(g0: Game, depth = 0): Game {
     sealNight(g, snapT, snapC, snapL);
     const ended = doomNow(g);
     if (ended) return ended;
-    if (!g.flags.includes("telegram-ready")) g.flags.push("telegram-ready");
-    g.modal = { kind: "night" };
-    return g;
+    if (offerFinalStand(g)) return g;
+    return readyTelegram(g);
   } else if (cmd.t === "choice") {
     const name = cmd.from ? siteOf(cmd.from).name : "the corruption";
     const why = cmd.why || "The corruption will not stay put.";
@@ -4972,6 +4971,8 @@ export function readAndRise(g0: Game): Game {
   if (!g.flags.includes("telegram-ready")) return g0;
   if (g.nightQ.some((c) => c.t === "choice")) return g0;
   g.flags = g.flags.filter((f) => f !== "telegram-ready");
+  const dead = successorOwed(g);
+  if (dead) return openSuccessor(g, dead);
   return finishNight(g);
 }
 
@@ -7735,6 +7736,32 @@ export function decline(g0: Game): Game {
   return endAction(g);
 }
 
+function downedInvestigator(g: Game): Player | undefined {
+  return g.players.find((p) => p.alive && (p.health <= 0 || p.sanity <= 0));
+}
+function offerFinalStand(g: Game): boolean {
+  const down = downedInvestigator(g);
+  if (!down) return false;
+  g.active = g.players.indexOf(down);
+  g.modal = { kind: "final" };
+  return true;
+}
+function successorOwed(g: Game): Player | undefined {
+  return g.players.find((p) => p.heir && !p.alive);
+}
+function openSuccessor(g: Game, dead: Player): Game {
+  const options = shuffle(g.seed, PROFESSIONS.filter((pr) => pr.id !== dead.professionId).map((pr) => pr.id));
+  g.seed = options.seed;
+  g.active = g.players.indexOf(dead);
+  g.modal = { kind: "heir", options: [options.arr[0]!, options.arr[1]!] };
+  return g;
+}
+function readyTelegram(g: Game): Game {
+  if (!g.flags.includes("telegram-ready")) g.flags.push("telegram-ready");
+  g.modal = { kind: "night" };
+  return g;
+}
+
 export function finalStand(g0: Game, choice: string): Game {
   return vpCall(g0, () => finalStandNow(g0, choice));
 }
@@ -7780,10 +7807,13 @@ function finalStandNow(g0: Game, choice: string): Game {
   p.heir = true;
   p.passed = true;
   if (g.result) return g;
-  const options = shuffle(g.seed, PROFESSIONS.filter((pr) => pr.id !== p.professionId).map((pr) => pr.id));
-  g.seed = options.seed;
-  g.modal = { kind: "heir", options: [options.arr[0]!, options.arr[1]!] };
-  return g;
+  if (g.phase === "night") {
+    if (offerFinalStand(g)) return g;
+    if (!g.nightQ.length) return readyTelegram(g);
+    g.modal = { kind: "night" };
+    return advanceNight(g);
+  }
+  return openSuccessor(g, p);
 }
 
 export function chooseHeir(g0: Game, profId: string): Game {
@@ -7841,6 +7871,8 @@ function finishHeir(g: Game, d: Draft): Game {
   g.nightLog = g.nightLog.map((l) => ({ ...l, text: l.text.replace(exposed, "").trim() }));
   journal(g, neu, `I take up what ${dead.name} could not finish. The purse comes with me (${neu.shillings}s${neu.banked ? `, and ${neu.banked}s in the vault` : ""}). The deeds come with me (${neu.vp}).`);
   knownToPeelers(g, neu);
+  const nextDead = successorOwed(g);
+  if (nextDead) return openSuccessor(g, nextDead);
   if (g.phase === "night") {
     if (g.terror >= 15 || g.flags.some((f) => f.startsWith("doom:"))) {
       const ended = doomNow(g);
