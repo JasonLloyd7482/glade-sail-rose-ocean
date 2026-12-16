@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugScore, debugSeason, debugSite, debugStanding, debugTriggerNight, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
+import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugScore, debugSeason, debugSite, debugSpawnHorror, debugStanding, debugTriggerNight, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
 import { ENCOUNTERS, IMP_BY_ID } from "@/game/cards";
 import { COMPANIONS, TRAITS } from "@/game/people";
-import { ANTAGONISTS, ITEMS, SITES } from "@/game/world";
+import { ANTAGONISTS, ITEMS, MANIFESTS, SITES } from "@/game/world";
 import type { Game } from "@/game/types";
 
 const PHASES = ["dawn", "day", "night"] as const;
@@ -480,6 +480,27 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
                 {GIVE_ITEMS.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              Spawn horror
+              <select
+                className={field}
+                aria-label="Spawn horror"
+                defaultValue=""
+                disabled={!live}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  e.target.value = "";
+                  if (id) go((g) => debugSpawnHorror(g, id));
+                }}
+              >
+                <option value="">Spawn horror</option>
+                {MANIFESTS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
                   </option>
                 ))}
               </select>

@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.364",
+    displayVersion: "1.365",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -5560,6 +5560,25 @@ export function debugRearm(g0: Game): Game {
   g.seenCards = (g.seenCards ?? []).filter((id) => CARD_BY_ID[id]?.site !== key);
   const seen = g.seenToday[p.id];
   if (seen) g.seenToday[p.id] = seen.filter((id) => id !== key);
+  return g;
+}
+
+/** Seat one named horror, with no hits, on the investigator's site. An open encounter is left alone. */
+export function debugSpawnHorror(g0: Game, id: string): Game {
+  const g = clone(g0);
+  if (g.screen !== "play" || !g.players.length || g.result) return g0;
+  if (!MANIFESTS.some((m) => m.id === id)) return g0;
+  const held = g.pending?.kind === "roll" && (g.pending.ctx.type === "encounter" || g.pending.ctx.type === "discovery");
+  const showing = g.modal?.kind === "roll" && (g.modal.ctx.type === "encounter" || g.modal.ctx.type === "discovery");
+  if (held || showing) {
+    g.notice = "Finish the encounter first.";
+    return g;
+  }
+  const p = g.players[g.active];
+  if (!p) return g0;
+  spawnNamed(g, p.site, id, true);
+  const rt = g.sites[p.site];
+  if (rt?.manifestation?.id === id) rt.state = "infested";
   return g;
 }
 
