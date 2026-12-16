@@ -13,6 +13,7 @@ import {
   draftName,
   draftProf,
   draftStep,
+  heirOffers,
   draftTrait,
   fresh,
   patch,
@@ -45,7 +46,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.367";
+const VER = "1.368";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -384,7 +385,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1530,16 +1531,17 @@ function LetterLines({ prof, className }: { prof: { strength: { id: string; text
 function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDiscard }: { game: Game; go: (fn: (g: Game) => Game) => void; stars: boolean; setStars: (v: boolean) => void; tossing: boolean; onAskCancel: () => void; onKeep: () => void; onDiscard: () => void }) {
   const d = game.draft as Draft;
   const prof = d.professionId ? PROF_BY_ID[d.professionId] : undefined;
+  const offers = heirOffers(game);
   const taken = new Set(game.players.map((p) => p.professionId));
   const pool = PROFESSIONS.filter((p) => !taken.has(p.id));
   const dealt =
     game.playerCount >= 3
       ? shuffle((game.seed + game.createIndex * 97) >>> 0, pool.map((p) => p.id)).arr.slice(0, 3)
       : pool.map((p) => p.id);
-  const shown = (game.playerCount >= 3 ? dealt : pool.map((p) => p.id))
+  const shown = (offers ? [...offers] : game.playerCount >= 3 ? dealt : pool.map((p) => p.id))
     .map((id) => PROF_BY_ID[id])
     .filter((p): p is NonNullable<typeof p> => !!p)
-    .filter((p) => !stars || p.star || p.id === d.professionId);
+    .filter((p) => !!offers || !stars || p.star || p.id === d.professionId);
 
   const boon = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind === "boon");
   const shade = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind !== "boon");
@@ -1597,9 +1599,11 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
               placeholder={prof?.sample || "A name the street can repeat"}
               className="mt-4 w-full border border-line bg-ink px-3 py-3 text-parchment outline-none focus:border-copper"
             />
-            <button type="button" className="mt-4 min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "calling"))}>
-              Choose a calling
-            </button>
+            {offers ? null : (
+              <button type="button" className="mt-4 min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "calling"))}>
+                Choose a calling
+              </button>
+            )}
           </section>
         ) : null}
 
@@ -1611,12 +1615,12 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 {stars ? "Show every board" : "Show beginners only"}
               </button>
             </div>
-            {game.playerCount >= 3 ? <p className="mt-2 text-sm text-parchment-dim">Three boards are dealt. Keep one.</p> : null}
+            {!offers && game.playerCount >= 3 ? <p className="mt-2 text-sm text-parchment-dim">Three boards are dealt. Keep one.</p> : null}
             <div className="mt-4 grid gap-3">
               {shown.map((p) => {
                 const on = d.professionId === p.id;
                 return (
-                  <button key={p.id} type="button" disabled={!!d.professionId && d.professionId !== p.id} onClick={() => go((g) => draftProf(g, p.id))} className={`flex gap-3 border p-3 text-left disabled:opacity-40 ${on ? "border-copper bg-panel-2" : "border-line"}`}>
+                  <button key={p.id} type="button" disabled={!offers && !!d.professionId && d.professionId !== p.id} onClick={() => go((g) => draftProf(g, p.id))} className={`flex gap-3 border p-3 text-left disabled:opacity-40 ${on ? "border-copper bg-panel-2" : "border-line"}`}>
                     <CallingPortrait id={p.id} />
                     <span className="min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
@@ -1686,7 +1690,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
               })}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              {d.professionId ? (
+              {!offers && d.professionId ? (
                 <button type="button" className="min-h-11 border border-line px-4 font-display text-parchment" onClick={() => go((g) => draftProf(g, ""))}>
                   Choose a different calling
                 </button>
@@ -1859,7 +1863,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <LetterLines prof={prof} className="mt-2 text-sm" />
             {successor && fallen ? (
               <p className="mt-2 text-sm">
-                The purse comes with you ({shillings(fallen.shillings)}{fallen.banked ? `, and ${shillings(fallen.banked)} in the vault` : ""}). The deeds come with you ({fallen.vp}). The one who fell does not.
+                The purse comes with you ({shillings(fallen.shillings)}{fallen.banked ? `, and ${shillings(fallen.banked)} in the vault` : ""}). The deeds come with you ({Math.max(0, fallen.vp)}). The one who fell does not.
               </p>
             ) : (
               <p className="mt-3 text-sm italic">No encounter fires until the day begins. The sealed letter stays sealed.</p>

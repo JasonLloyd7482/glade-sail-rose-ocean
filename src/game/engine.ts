@@ -306,7 +306,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.367",
+    displayVersion: "1.368",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -449,21 +449,44 @@ function applyCallingSheet(d: Draft, id: string) {
   }
 }
 
+/** The two callings offered for this successor, in shown order. Missing, doubled, or malformed offers are ignored. */
+export function heirOffers(g: { flags?: string[] } | null | undefined): [string, string] | null {
+  if (!g?.flags?.includes("heir")) return null;
+  const hits = g.flags.filter((f) => f.startsWith("heir-offer:"));
+  if (hits.length !== 1) return null;
+  const parts = hits[0]!.slice("heir-offer:".length).split(":");
+  if (parts.length !== 2) return null;
+  const [a, b] = parts;
+  if (!a || !b || a === b || !PROF_BY_ID[a] || !PROF_BY_ID[b]) return null;
+  return [a, b];
+}
+
 export function draftProf(g0: Game, id: string): Game {
+  const offers = heirOffers(g0);
+  if (offers && (!id || !offers.includes(id))) return g0;
   const g = clone(g0);
   const d = g.draft;
   if (!d) return g;
   if (!id) {
+    if (g.flags.includes("heir")) {
+      const sample = d.professionId ? PROF_BY_ID[d.professionId]?.sample ?? "" : "";
+      if (!d.name.trim() || d.name.trim() === sample) d.name = "";
+    }
     d.professionId = null;
     d.backId = null;
     d.hint = undefined;
     return g;
   }
   if (g.players.some((p) => p.professionId === id)) return g;
+  const prevSample = d.professionId ? PROF_BY_ID[d.professionId]?.sample ?? "" : "";
   d.professionId = id;
   d.hint = undefined;
   const prof = PROF_BY_ID[id]!;
   applyCallingSheet(d, id);
+  if (g.flags.includes("heir")) {
+    const kept = d.name.trim();
+    if (!kept || kept === prevSample) d.name = prof.sample;
+  }
   const spent = Object.entries(d.added).reduce((n, [k, v]) => {
     const base = prof.skills[k as SkillId] ?? 0;
     let cost = 0;
@@ -7781,8 +7804,12 @@ function successorOwed(g: Game): Player | undefined {
 function openSuccessor(g: Game, dead: Player): Game {
   const options = shuffle(g.seed, PROFESSIONS.filter((pr) => pr.id !== dead.professionId).map((pr) => pr.id));
   g.seed = options.seed;
+  const a = options.arr[0]!;
+  const b = options.arr[1]!;
+  g.flags = g.flags.filter((f) => !f.startsWith("heir-offer:"));
+  g.flags.push(`heir-offer:${a}:${b}`);
   g.active = g.players.indexOf(dead);
-  g.modal = { kind: "heir", options: [options.arr[0]!, options.arr[1]!] };
+  g.modal = { kind: "heir", options: [a, b] };
   return g;
 }
 function readyTelegram(g: Game): Game {
@@ -7891,7 +7918,7 @@ function finishHeir(g: Game, d: Draft): Game {
   neu.portRegions = dead.portRegions;
   neu.chartRegions = dead.chartRegions;
   g.players[g.createIndex] = neu;
-  g.flags = g.flags.filter((f) => f !== "heir");
+  g.flags = g.flags.filter((f) => f !== "heir" && !f.startsWith("heir-offer:"));
   g.screen = "play";
   g.draft = null;
   const exposed = new RegExp(`${dead.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} is exposed\\. The night takes a tax \\([^)]*\\)\\.?\\s*`, "g");
