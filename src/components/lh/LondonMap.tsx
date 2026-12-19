@@ -109,7 +109,7 @@ export function LondonMap({
               <button
                 type="button"
                 data-return-encounter=""
-                className="min-h-11 bg-copper px-3 py-2 text-left font-display text-sm text-ink"
+                className="min-h-11 border border-copper px-3 py-2 text-left font-display text-sm text-copper"
                 onClick={() => go(resumeEncounter)}
               >
                 Return to encounter

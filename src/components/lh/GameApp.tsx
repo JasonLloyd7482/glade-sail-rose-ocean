@@ -47,7 +47,7 @@ const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
 const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.368";
+const VER = "1.369";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -386,7 +386,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1409,7 +1409,7 @@ const PORTRAIT_WAIT = "#e7d7bc";
 const portraitSeen = new Set<string>();
 
 function usePortraitReady(src: string) {
-  const [ready, setReady] = useState(() => portraitSeen.has(src));
+  const [ready, setReady] = useState(false);
   const note = (img: HTMLImageElement | null) => {
     if (img?.complete && img.naturalWidth > 0) {
       portraitSeen.add(src);
@@ -1423,7 +1423,7 @@ function usePortraitReady(src: string) {
       portraitSeen.add(src);
       setReady(true);
     },
-    style: ready || portraitSeen.has(src) ? undefined : { background: PORTRAIT_WAIT },
+    style: ready ? undefined : { background: PORTRAIT_WAIT },
   };
 }
 
@@ -1433,7 +1433,7 @@ function CallingPortrait({ id }: { id: string }) {
   if (!src) return null;
   return (
     <span className="lh-cabinet h-28 w-20 shrink-0 overflow-hidden" style={shot.style}>
-      <img ref={shot.ref} src={src} alt={PORTRAIT_ALT[id] ?? ""} loading="eager" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" />
+      <img ref={shot.ref} src={src} alt={PORTRAIT_ALT[id] ?? ""} loading="lazy" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" />
     </span>
   );
 }
@@ -1496,6 +1496,7 @@ function MourningCard({ id }: { id: string }) {
       {open ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={close}>
           <figure className="lh-cabinet lh-cabinet-lg w-full max-w-[18rem]" style={wide.style} onClick={(e) => e.stopPropagation()}>
+            {PORTRAIT_ALT[id] ? <figcaption className="px-3 pb-2 pt-3 text-center text-sm leading-snug text-parchment-dim">{PORTRAIT_ALT[id]}</figcaption> : null}
             <img ref={wide.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={wide.onLoad} style={wide.imgStyle} onClick={close} />
             <figcaption className="px-3 pb-4 pt-2 text-center" style={{ lineHeight: 1.4 }}>
               <button type="button" className="min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={close}>
@@ -1509,17 +1510,51 @@ function MourningCard({ id }: { id: string }) {
   );
 }
 
-function LetterLines({ prof, className }: { prof: { strength: { id: string; text: string }; weakness: { text: string } }; className?: string }) {
+function LetterLines({ prof, className, ink, passives }: { prof: { strength: { id: string; text: string }; weakness: { text: string }; passives?: { id: string; name: string; text: string }[] }; className?: string; ink?: boolean; passives?: boolean }) {
   const named = prof.strength.id === "s_journal_xp";
+  const label = ink ? "text-ink" : "text-copper";
   return (
     <>
+      {passives
+        ? (prof.passives ?? []).map((x) => (
+            <p key={x.id} className={className}>
+              <span className={label}>{x.name}.</span> {x.text}
+            </p>
+          ))
+        : null}
       <p className={className}>
-        <span className="text-copper">Strength.</span> {named ? <span className="text-copper">Material for the book. </span> : null}
+        <span className={label}>Strength.</span> {named ? <span className={label}>Material for the book. </span> : null}
         {prof.strength.text}
       </p>
       <p className={className}>
-        <span className="text-copper">Weakness.</span> {prof.weakness.text}
+        <span className={label}>Weakness.</span> {prof.weakness.text}
       </p>
+    </>
+  );
+}
+
+function pastShown(b: { id: string }, profId: string | null | undefined, text: string) {
+  if (profId === "barrister" && b.id === "peer") return text.replace("Starts with: Letter of Introduction", "Starts with: Hansom Pass (in place of the Letter you already carry).");
+  return text;
+}
+
+function CallingStarts({ id }: { id: string }) {
+  return (
+    <>
+      {id === "surgeon" ? <p>Starts with: Surgeon's Kit</p> : null}
+      {id === "inspector" ? <p>Starts with: Hansom Pass</p> : null}
+      {id === "darling" || id === "barrister" ? <p>Starts with: Letter of Introduction</p> : null}
+      {id === "apothecary" || id === "novelist" ? <p>Starts with: Laudanum Vial</p> : null}
+      {id === "apothecary" ? <p>Starts with: 2 Reagents</p> : null}
+      {id === "captain" ? <p>Starts with: Pocket Compass</p> : null}
+      {id === "smuggler" ? <p>Starts with: Ship's Brandy</p> : null}
+      {id === "scholar" ? <p>Starts with: 1 Arcane Evidence</p> : null}
+      {id === "medium" || id === "siren" ? <p>Starts with: Smelling Salts</p> : null}
+      {id === "vicar" ? <p>Starts with: Holy Water</p> : null}
+      {id === "reporter" || id === "antiquarian" ? <p>Starts with: Bull's-Eye Lantern</p> : null}
+      {id === "aristocrat" ? <p>Starts with: Sword-Cane</p> : null}
+      {id === "occultist" ? <p>Starts with: Chalk & Salt</p> : null}
+      {id === "occultist" ? <p>Starts with: 2 Reagents</p> : null}
     </>
   );
 }
@@ -1573,8 +1608,8 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
           {(["name", "calling", "past", "temper", "train", "confirm"] as const).map((step) => {
             const locked = successor && !d.backId && (step === "temper" || step === "train" || step === "confirm");
             return (
-              <button key={step} type="button" disabled={locked} className={`min-h-11 px-3 font-display text-sm capitalize disabled:opacity-35 ${d.step === step ? "bg-copper text-ink" : "border border-line text-parchment-dim"}`} onClick={() => go((g) => draftStep(g, step))}>
-                {step === "temper" ? "Traits" : step}
+              <button key={step} type="button" disabled={locked} className={`min-h-11 px-3 font-display text-sm disabled:opacity-35 ${d.step === step ? "bg-copper text-ink" : "border border-line text-parchment-dim"}`} onClick={() => go((g) => draftStep(g, step))}>
+                {step === "name" ? "Name" : step === "calling" ? "Calling" : step === "past" ? "Past" : step === "temper" ? "Traits" : step === "train" ? "Train" : "Confirm"}
               </button>
             );
           })}
@@ -1607,9 +1642,11 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
           <section className="mt-6">
             <div className="flex items-end justify-between gap-3">
               <h1 className="font-display text-3xl text-parchment">The calling</h1>
-              <button type="button" className="min-h-11 text-sm text-copper" onClick={() => setStars(!stars)}>
-                {stars ? "Show every board" : "Show beginners only"}
-              </button>
+              {offers ? null : (
+                <button type="button" className="min-h-11 text-sm text-copper" onClick={() => setStars(!stars)}>
+                  {stars ? "Show every board" : "Show beginners only"}
+                </button>
+              )}
             </div>
             {!offers && game.playerCount >= 3 ? <p className="mt-2 text-sm text-parchment-dim">Three boards are dealt. Keep one.</p> : null}
             <div className="mt-4 grid gap-3">
@@ -1652,34 +1689,19 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                           ))
                         : "No listed skill."}
                     </p>
-                    {on ? (
-                      <div className="mt-3 space-y-1 border-t border-line pt-2 text-sm">
-                        {p.passives.map((x) => (
-                          <p key={x.id}>
-                            <span className="text-copper">{x.name}.</span> {x.text}
-                          </p>
-                        ))}
-                        <p>
-                          <span className="text-copper">{p.rite.name}.</span> {p.rite.text}
+                    <div className="mt-3 space-y-1 border-t border-line pt-2 text-sm">
+                      {p.passives.map((x) => (
+                        <p key={x.id}>
+                          <span className="text-copper">{x.name}.</span> {x.text}
                         </p>
-                        <LetterLines prof={p} />
-                        {p.id === "surgeon" ? <p>Starts with: Surgeon's Kit</p> : null}
-                        {p.id === "inspector" ? <p>Starts with: Hansom Pass</p> : null}
-                        {p.id === "darling" || p.id === "barrister" ? <p>Starts with: Letter of Introduction</p> : null}
-                        {p.id === "apothecary" || p.id === "novelist" ? <p>Starts with: Laudanum Vial</p> : null}
-                        {p.id === "apothecary" ? <p>Starts with: 2 Reagents</p> : null}
-                        {p.id === "captain" ? <p>Starts with: Pocket Compass</p> : null}
-                        {p.id === "smuggler" ? <p>Starts with: Ship's Brandy</p> : null}
-                        {p.id === "scholar" ? <p>Starts with: 1 Arcane Evidence</p> : null}
-                        {p.id === "medium" || p.id === "siren" ? <p>Starts with: Smelling Salts</p> : null}
-                        {p.id === "vicar" ? <p>Starts with: Holy Water</p> : null}
-                        {p.id === "reporter" || p.id === "antiquarian" ? <p>Starts with: Bull's-Eye Lantern</p> : null}
-                        {p.id === "aristocrat" ? <p>Starts with: Sword-Cane</p> : null}
-                        {p.id === "occultist" ? <p>Starts with: Chalk & Salt</p> : null}
-                        {p.id === "occultist" ? <p>Starts with: 2 Reagents</p> : null}
-                        <p className="italic text-parchment-dim">A sealed letter waits under the board. You do not read it yet.</p>
-                      </div>
-                    ) : null}
+                      ))}
+                      <p>
+                        <span className="text-copper">{p.rite.name}.</span> {p.rite.text}
+                      </p>
+                      {on ? <LetterLines prof={p} /> : null}
+                      <CallingStarts id={p.id} />
+                      {on ? <p className="italic text-parchment-dim">A sealed letter waits under the board. You do not read it yet.</p> : null}
+                    </div>
                     </span>
                   </button>
                 );
@@ -1711,7 +1733,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                   <button key={id} type="button" onClick={() => go((g) => draftBack(g, id))} className={`min-h-11 border p-3 text-left ${d.backId === id ? "border-copper bg-panel-2" : "border-line"}`}>
                     <span className="font-display text-xl text-parchment">{b.name}</span>
                     <span className="mt-1 block text-parchment-dim">{b.text}</span>
-                    <span className="mt-1 block text-sm text-parchment-dim"><WithEvidence text={pastEffect(b) || "No listed shift."} /></span>
+                    <span className="mt-1 block text-sm text-parchment-dim"><WithEvidence text={pastShown(b, d.professionId, pastEffect(b) || "No listed shift.")} /></span>
                   </button>
                 );
               })}
@@ -1820,10 +1842,11 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
               {(() => {
                 const back = BACKSTORIES.find((b) => b.id === d.backId);
                 if (!back) return "No past chosen.";
-                const effect = pastEffect(back);
+                const raw = pastEffect(back);
+                const effect = pastShown(back, prof.id, raw);
                 const kit = prof.id === "surgeon" && !effect.includes("Starts with: Surgeon's Kit") ? " Starts with: Surgeon's Kit." : "";
                 const pass = prof.id === "inspector" && !effect.includes("Starts with: Hansom Pass") ? " Starts with: Hansom Pass." : "";
-                const letter = (prof.id === "darling" || prof.id === "barrister") && !effect.includes("Starts with: Letter of Introduction") ? " Starts with: Letter of Introduction." : "";
+                const letter = (prof.id === "darling" || prof.id === "barrister") && !raw.includes("Starts with: Letter of Introduction") ? " Starts with: Letter of Introduction." : "";
                 const vial = (prof.id === "apothecary" || prof.id === "novelist") && !effect.includes("Starts with: Laudanum Vial") ? " Starts with: Laudanum Vial." : "";
                 const reagents = prof.id === "apothecary" && !effect.includes("Starts with: 2 Reagents") ? " Starts with: 2 Reagents." : "";
                 const compass = prof.id === "captain" && !effect.includes("Starts with: Pocket Compass") ? " Starts with: Pocket Compass." : "";
@@ -1835,7 +1858,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 const cane = prof.id === "aristocrat" && !effect.includes("Starts with: Sword-Cane") ? " Starts with: Sword-Cane." : "";
                 const chalk = prof.id === "occultist" && !effect.includes("Starts with: Chalk & Salt") ? " Starts with: Chalk & Salt." : "";
                 const ash = prof.id === "occultist" && !effect.includes("Starts with: 2 Reagents") ? " Starts with: 2 Reagents." : "";
-                return <WithEvidence text={`${back.name}. ${effect}.${kit}${pass}${letter}${vial}${reagents}${compass}${brandy}${arcane}${salts}${water}${lantern}${cane}${chalk}${ash}`} />;
+                return <WithEvidence text={`${back.name}. ${effect.endsWith(".") ? effect : `${effect}.`}${kit}${pass}${letter}${vial}${reagents}${compass}${brandy}${arcane}${salts}${water}${lantern}${cane}${chalk}${ash}`} />;
               })()}
             </p>
             {d.traitIds.map((id) => {
@@ -1856,7 +1879,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 return `${k} ${n}`;
               }).join(" · ")}
             </p>
-            <LetterLines prof={prof} className="mt-2 text-sm" />
+            <LetterLines prof={prof} className="mt-2 text-sm" ink passives />
             {successor && fallen ? (
               <p className="mt-2 text-sm">
                 {inheritLine(fallen)} The one who fell does not.

@@ -65,9 +65,38 @@ const P = (g: Game) => g.players[g.active]!;
 function byId(g: Game, id: string) {
   return g.players.find((p) => p.id === id)!;
 }
+const PASSIVE_LEADS = [
+  ...PROFESSIONS.flatMap((prof) => [prof.rite.name, ...prof.passives.map((x) => x.name)]),
+  "Material for the book",
+  "The sealed letter",
+]
+  .filter((name, i, all) => !!name && all.indexOf(name) === i)
+  .sort((a, b) => b.length - a.length);
+
+function namesPassiveLead(text: string) {
+  for (const name of PASSIVE_LEADS) {
+    let from = 0;
+    while (from < text.length) {
+      const at = text.indexOf(name, from);
+      if (at < 0) break;
+      const beforeOk = at === 0 || /[^A-Za-z]/.test(text[at - 1] ?? "");
+      const cut = text[at + name.length];
+      const afterOk = cut === undefined || /[^A-Za-z]/.test(cut);
+      if (beforeOk && afterOk) return true;
+      from = at + name.length;
+    }
+  }
+  return false;
+}
+
 function log(g: Game, text: string) {
   g.log.unshift({ day: g.day, text });
   if (g.log.length > 300) g.log.length = 300;
+  const actor = g.players[g.active];
+  if (!actor || !namesPassiveLead(text)) return;
+  if (g.players.some((p) => text.startsWith(`${p.name} — `))) return;
+  if (g.players.some((p) => p.id !== actor.id && (text.startsWith(`${p.name}:`) || text.startsWith(`${p.name} `)))) return;
+  page(actor, g.day, text);
 }
 function page(p: Player, day: number, text: string) {
   p.journal.unshift({ day, text });
@@ -306,7 +335,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.368",
+    displayVersion: "1.369",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -649,6 +678,10 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
   if ((prof.id === "darling" || prof.id === "barrister") && !items.some((i) => i.id === "letter")) {
     const letter = ITEMS.find((i) => i.id === "letter");
     if (letter) items.push({ id: letter.id, uses: letter.uses });
+  }
+  if (prof.id === "barrister" && back.id === "peer" && !items.some((i) => i.id === "pass")) {
+    const pass = ITEMS.find((i) => i.id === "pass");
+    if (pass) items.push({ id: pass.id, uses: pass.uses });
   }
   if ((prof.id === "apothecary" || prof.id === "novelist") && !items.some((i) => i.id === "laudanum")) {
     const vial = ITEMS.find((i) => i.id === "laudanum");
@@ -2559,7 +2592,7 @@ export function cast(g0: Game, approachId: string, lead: boolean): Game {
       formula: extra ? `${core}. ${extra}` : core,
     };
     if (face === 12 && (g.terror >= 10 || weak(p, "w_natural12"))) {
-      modal.view.glitch = g.terror >= 10 ? "A natural 12 at Terror 10 or more. The city slips." : "Your weakness: a natural 12 lets the city slip.";
+      modal.view.glitch = g.terror >= 10 ? "A natural 12 at Terror 10 or more. The city slips." : "Your weakness: a natural 12 lets the city slip, even below Terror 10.";
     }
   } else {
     const looked = isHoldMind(modal.cardId) && approach.id === "B";
@@ -4108,7 +4141,7 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   }
   if (opt?.force && p.items.some((i) => i.id === "cane")) {
     score += 1;
-    lines.push("Sword-cane +1");
+    lines.push("Sword-Cane +1");
   }
   if (skill === "investigation" && afterDark(p) && p.items.some((i) => i.id === "lantern")) {
     score += 1;
@@ -4116,7 +4149,7 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   }
   if (opt?.ward && p.flags.includes("holy")) {
     score += 2;
-    lines.push("Holy water +2");
+    lines.push("Holy Water +2");
   }
   if (stat === "WIL" && p.flags.includes("dose")) {
     score += 2;
@@ -6420,7 +6453,7 @@ function doActionNow(g0: Game, id: string): Game {
   if (id === "return") return resumeEncounter(g0);
   const g = clone(g0);
   if (g.phase !== "day" || g.result) return g0;
-  if (encounterPending(g) && (id === "travel" || id === "pass" || id === "investigate" || id === "rest" || id === "confront")) {
+  if (encounterPending(g) && id !== "sheet" && id !== "journal" && id !== "case" && id !== "help") {
     g.notice = "Finish the encounter first.";
     return g;
   }
@@ -7763,6 +7796,7 @@ export function parkEncounter(g0: Game): Game {
   if (g.pending) return g0;
   g.pending = m;
   g.modal = null;
+  g.notice = "Finish the encounter first.";
   return g;
 }
 
@@ -8235,10 +8269,9 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   if (encounterPending(g)) {
     list.unshift({ id: "return", label: "Return to encounter", detail: "The card is still waiting.", enabled: true });
     for (const a of list) {
-      if (a.id === "travel" || a.id === "investigate" || a.id === "rest" || a.id === "pass" || a.id === "confront") {
-        a.enabled = false;
-        a.detail = "Finish the encounter first.";
-      }
+      if (a.id === "return") continue;
+      a.enabled = false;
+      a.detail = "Finish the encounter first.";
     }
   }
   return list;

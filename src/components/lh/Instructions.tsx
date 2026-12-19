@@ -160,7 +160,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "The investigator's card names the weather, the days it has left, and its one rule. The map wears that weather as a light.",
       "Each game draws one Season: a London event for this run that changes how the map starts and adds one rule. Its name is on the This Run stamp, and its month is on the Morning Chronicle.",
       "Travel spends Hours, and sometimes a fare. You stop only where you end up. You can't act at sites you pass through. Walking to a neighbouring district costs 2 Hours. Moving to another site in the same district costs 1 Hour. A River crossing costs 1 Hour and 1 shilling. A hansom cab makes a Walk 1 Hour and 1 shilling, and ignores the extra Hour that rain, fog, or a Delicate Constitution would add. The travel button names the Hours before you go. Each site's card names one Site Action, the work you can do there.",
-      "Ward costs 1 Reagent. Cleanse costs 2. Great Cleansing costs 3, plus 1 Arcane. A Reagent is bought at Market. Arcane is the rarer stock.",
+      "Ward costs 1 Reagent. Cleanse costs 2. Great Cleansing costs 3, plus 1 Arcane. The Occultist's Chalk Enough cuts Cleanse to 1 Reagent instead of 2. A Reagent is bought at Market. Arcane is the rarer stock.",
     ],
     rows: [
       { pin: 1, label: "British Museum", detail: "Calm", swatch: "gold" },

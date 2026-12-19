@@ -477,7 +477,8 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   const prof = PROF_BY_ID[p.professionId];
   const st = game.sites[p.site];
   const alone = isolated(game, p);
-  const comp = p.companion ? COMP_BY_ID[p.companion.id] : undefined;
+  const held = p.companion ? COMP_BY_ID[p.companion.id] : undefined;
+  const comp = held && held.name.trim() !== p.name.trim() ? held : undefined;
   const areas = (map === "london" ? LONDON : REGIONS) as readonly string[];
   const personal = prof?.personal.stages[p.personalStage];
   const terrorShown = game.terror;
@@ -668,7 +669,11 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               {STATE_LABEL[st?.state ?? "normal"]} · {(game.moods[site?.area ?? ""] ?? "tense").replaceAll("_", " ")}
               {alone ? " · Alone" : ""}
             </p>
-            <p>{comp ? `${comp.name} · Bond ${p.companion?.bond} · ${p.companion?.emotion}` : site && moonMark(site, st?.state) && !crowdNow(site, st?.state, p.hours) ? EMPTY_STREET : alone ? "Assisted by no one." : "The street is crowded enough."}</p>
+            {(() => {
+              const bare = held && !comp ? isolated({ ...game, players: game.players.map((o) => (o.id === p.id ? { ...o, companion: null } : o)) }, { ...p, companion: null }) : alone;
+              if (held && !comp && bare) return null;
+              return <p>{comp ? `${comp.name} · Bond ${p.companion?.bond} · ${p.companion?.emotion}` : site && moonMark(site, st?.state) && !crowdNow(site, st?.state, p.hours) ? EMPTY_STREET : bare ? "Assisted by no one." : "The street is crowded enough."}</p>;
+            })()}
             <div className="mt-2 border-t border-line pt-2" data-vp-ledger="">
               <p className="font-display text-xs tracking-[0.18em] text-copper">VICTORY · {ledger.total}</p>
               {ledger.rows.length === 0 ? <p className="text-sm text-parchment-dim">No points scored yet.</p> : null}
@@ -716,9 +721,9 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                       type="button"
                       disabled={!a.enabled}
                       onClick={() => go((g) => doAction(g, a.id))}
-                      className={`min-h-11 px-3 py-2 text-left disabled:opacity-35 ${primary ? "bg-copper" : "border border-line bg-panel-2"}`}
+                      className={`min-h-11 px-3 py-2 text-left disabled:opacity-35 ${a.id === "return" ? "border border-copper bg-panel-2" : primary ? "bg-copper" : "border border-line bg-panel-2"}`}
                     >
-                      <span className={`font-display ${primary ? "text-ink" : "text-parchment"}`}>{a.enabled || !a.detail ? a.label : `${a.label} (${/Repay the \d+s first\.$/.test(a.detail) ? a.detail : a.detail.replace(/\.$/, "")})`}</span>
+                      <span className={`font-display ${a.id === "return" ? "text-copper" : primary ? "text-ink" : "text-parchment"}`}>{a.enabled || !a.detail ? a.label : `${a.label} (${/Repay the \d+s first\.$/.test(a.detail) ? a.detail : a.detail.replace(/\.$/, "")})`}</span>
                       {a.enabled ? <span className={`mt-0.5 block text-sm leading-snug ${primary ? "text-ink/80" : "text-parchment-dim"}`}>{a.detail}</span> : null}
                     </button>
                   );
@@ -1013,7 +1018,7 @@ function Modals({
         {m.category ? <p className="font-display text-xs tracking-[0.2em] uppercase text-copper">{m.category}</p> : null}
         {!view ? (
           <>
-            {p.companion && (p.companion.bond ?? 0) >= 3 && !p.used.reroll ? (
+            {p.companion && (COMP_BY_ID[p.companion.id]?.name ?? "").trim() !== p.name.trim() && (p.companion.bond ?? 0) >= 3 && !p.used.reroll ? (
               <label className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" checked={assist} onChange={(e) => setAssist(e.target.checked)} />
                 Ask {COMP_BY_ID[p.companion.id]?.name ?? "your companion"} for advantage
@@ -1253,7 +1258,7 @@ function Modals({
         {row.length === 0 ? <p>No one is waiting.</p> : null}
         {row.map((id) => {
           const c = COMP_BY_ID[id];
-          if (!c) return null;
+          if (!c || c.name.trim() === p.name.trim()) return null;
           const here = SITE_BY_ID[p.site];
           const placeOk = !!here && (c.home === p.site || (isLondon(here.area) && (here.type === "society" || here.type === "rookery" || here.type === "port")));
           const why = p.companion
@@ -1546,7 +1551,7 @@ function Modals({
             <div key={`${it.id}-${i}`} className="flex items-center justify-between gap-2 text-sm">
               <span>{pocketLine(it.id, def?.name ?? it.id, it.uses, def?.text ?? "", p.flags.includes("salts"))}</span>
               {pocketUse(it.id, it.uses) ? (
-                <button type="button" className="min-h-11 shrink-0 px-2 text-copper" onClick={() => go((g) => useItem(g, i))}>
+                <button type="button" className="min-h-11 min-w-11 shrink-0 px-2 text-copper" onClick={() => go((g) => useItem(g, i))}>
                   Use
                 </button>
               ) : null}
@@ -1567,7 +1572,7 @@ function Modals({
             {HOLDINGS.find((h) => h.id === id)?.name}
           </p>
         ))}
-        {p.companion ? (
+        {p.companion && (COMP_BY_ID[p.companion.id]?.name ?? "").trim() !== p.name.trim() ? (
           <div>
             <p className="font-display text-sm text-copper">Companion</p>
             <p className="text-sm">
@@ -1650,7 +1655,7 @@ function Modals({
     return (
       <Shell title="How the hour works" onClose={() => go(closeModal)}>
         <p>You have a handful of hours. Each action spends some. The first investigator to pass takes the lamp tomorrow, and a shilling. When the hours are gone, one button passes the day. Mastery unlocks at Skill 6. Charm bonuses do not stack: only the highest flat Charm bonus counts, and Show the roll says so.</p>
-        <p>Landing at the end of a journey draws the street's attention. A test you roll is a d12 plus Peril, against your stat and skill. Beat the total for a Full Success. Match it, or fall short by one, and the success is Complicated. A natural 1 is never a clean failure. A natural 12 always is. On disadvantage the higher face is the one that counts. On advantage, the lower.</p>
+        <p>Landing at the end of a journey draws the street's attention. A test you roll is a d12 plus Peril, against your stat and skill. Beat the total for a Full Success. Match it, or fall short by one, and the success is Complicated. A natural 1 is never a clean failure. A natural 12 means the die itself shows 12 before any bonuses or Peril — it always fails, and at Terror 10 or more (or under a weakness) it lets the city slip. On disadvantage the higher face is the one that counts. On advantage, the lower.</p>
         <p>Each night the city rolls a d20. On 1–2, Terror +1. On 3, Terror +1 and you may glimpse a Dream Vision. On 4, a site where someone is sleeping worsens one step. On 5–20, a quiet night. After three nights in a row with no Terror rise from this roll, the next one rolls two d20s and keeps the lower. If a World Imperative stage was completed today, the roll is skipped.</p>
         <p><WithEvidence text="Cleanse costs 2 Reagents and 3 hours. It improves this site one step, and a full success gives +1 VP. If it fails, you lose 2 Sanity and the Reagents. Great Cleansing costs 3 Reagents, 1 Arcane Evidence and 3 hours. It turns a Corrupted or Infested site Sanctified for 3 VP and +1 Standing. If it fails, you lose 3 Sanity, gain 1 Taint and lose the Reagents. Ward costs 1 Reagent and 1 hour. Rituals at a Sacred site cost 1 Reagent less (never below 1) unless the site is Corrupted. Buy Reagents at a Market for 2 shillings. While the Area is Hopeful, Market Reagents cost 1 shilling. A site that prints a cheaper stall (for example West India Docks at 1 shilling) keeps that printed price." /></p>
         <p>Encounters must be faced. A skilled sneak (Stealth 4+) can slip away from one a day, but never from a Manifestation.</p>
