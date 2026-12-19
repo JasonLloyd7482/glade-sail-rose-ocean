@@ -449,6 +449,40 @@ function applyCallingSheet(d: Draft, id: string) {
   }
 }
 
+/** Deeds the successor actually receives. A loss is carried as none. */
+export function deedPhrase(vp: number): string {
+  const n = Math.max(0, vp);
+  if (n <= 0) return "no deeds";
+  if (n === 1) return "1 deed";
+  return `${n} deeds`;
+}
+
+export function shillingPhrase(n: number): string {
+  if (n <= 0) return "no shillings";
+  if (n === 1) return "1 shilling";
+  return `${n} shillings`;
+}
+
+export function vaultPhrase(banked: number): string {
+  if (banked <= 0) return "";
+  if (banked === 1) return ", and 1 shilling in the vault";
+  return `, and ${banked} shillings in the vault`;
+}
+
+/** Purse the successor inherits, including vault money. Never the calling's starting purse. */
+export function inheritedPurse(fallen: { shillings: number; banked: number }): string {
+  return `${shillingPhrase(fallen.shillings)}${vaultPhrase(fallen.banked)}`;
+}
+
+export function inheritLine(fallen: { vp: number; shillings: number; banked: number }): string {
+  return `You inherit ${deedPhrase(fallen.vp)} and ${inheritedPurse(fallen)}.`;
+}
+
+/** A successor is owed when a fallen investigator is marked heir and is not alive. */
+export function successorOwed(g: Game): Player | undefined {
+  return g.players.find((p) => p.heir && !p.alive);
+}
+
 /** The two callings offered for this successor, in shown order. Missing, doubled, or malformed offers are ignored. */
 export function heirOffers(g: { flags?: string[] } | null | undefined): [string, string] | null {
   if (!g?.flags?.includes("heir")) return null;
@@ -2428,6 +2462,7 @@ export function cast(g0: Game, approachId: string, lead: boolean): Game {
   if (approach.id.endsWith("-deception")) p.used.substitute = true;
   if (!canPay(p, approach.cost)) return g0;
   if (isPhenomenon(modal) && !g.flags.includes("phen-go") && breaksCasebook(p, { A: 1 })) {
+    if (setAsideConfront(g)) return g0;
     modal.picked = approachId;
     g.pending = modal;
     g.modal = {
@@ -3039,6 +3074,7 @@ function acceptNow(g0: Game): Game {
       addBill(modal.toll.spend);
     }
     if (breaksCasebook(p, bill)) {
+      if (setAsideConfront(g)) return g0;
       g.pending = modal;
       g.modal = {
         kind: "fork",
@@ -3096,7 +3132,12 @@ function acceptNow(g0: Game): Game {
   if (modal.ctx.type === "ritual" && modal.ctx.ritual === "cleanse" && outcome !== "failure" && !g.flags.includes(`cleansed:${p.site}:${g.day}`)) {
     g.flags.push(`cleansed:${p.site}:${g.day}`);
   }
-  if (modal.view.glitch) notes.push(...glitch(g, p));
+  if (modal.view.glitch) {
+    if (p.relics.includes("mirror") && !p.flags.includes("mirror-used")) {
+      p.flags.push("mirror-used");
+      notes.push("The bronze mirror takes the slip.");
+    } else notes.push(...glitch(g, p));
+  }
   modal.view.notes = notes;
   modal.view.prose = produced.prose;
   modal.view.settled = true;
@@ -3362,7 +3403,11 @@ function settleConfront(g: Game, outcome: "full" | "complicated" | "failure", ap
     if (pres) resolvePressure(g, p, pres.uid, true);
     return { prose, notes };
   }
-  return { prose: hits ? `${hits} hit${hits === 1 ? "" : "s"}. It is still here.` : "The blow does not land. It is still here.", notes };
+  if (!hits) return { prose: "The blow does not land. It is still here.", notes };
+  const landed = hits === 1 ? "1 hit landed." : `${hits} hits landed.`;
+  if (man.id === "wraith") return { prose: `${landed} Only a full success banishes the Fog-Wraith.`, notes };
+  const left = tough - st.manifestation.hits;
+  return { prose: `${landed} It is still here (${left} more to banish).`, notes };
 }
 
 function completeImp(g: Game, p: Player, impId: string, partId: string | undefined, _vp: number, stageIndex: number) {
@@ -5169,7 +5214,7 @@ export function nightTelegram(g: Game): TelegramLine[] {
     if (line.heading === "The city") return 7;
     return 4;
   };
-  return joined
+  const ordered = joined
     .map((line, i) => ({ line, i, b: band(line) }))
     .sort((a, b) => a.b - b.b || a.i - b.i)
     .map(({ line }) => {
@@ -5177,6 +5222,10 @@ export function nightTelegram(g: Game): TelegramLine[] {
       if (/ is now /.test(line.text) || line.heading === "Site Changes") return { heading: "Site Changes", text: line.text };
       return line;
     });
+  const lost = g.players.filter((p) => p.heir && !p.alive);
+  if (!lost.length) return ordered;
+  const names = lost.map((p) => p.name).join(", ");
+  return [{ heading: `LOST TONIGHT: ${names}`, text: names }, ...ordered];
 }
 
 export function debugJump(g0: Game, day: number, phase: "dawn" | "day" | "night"): Game {
@@ -5621,8 +5670,8 @@ export function debugSpawnHorror(g0: Game, id: string): Game {
   const g = clone(g0);
   if (g.screen !== "play" || !g.players.length || g.result) return g0;
   if (!MANIFESTS.some((m) => m.id === id)) return g0;
-  const held = g.pending?.kind === "roll" && (g.pending.ctx.type === "encounter" || g.pending.ctx.type === "discovery");
-  const showing = g.modal?.kind === "roll" && (g.modal.ctx.type === "encounter" || g.modal.ctx.type === "discovery");
+  const held = waitingCard(g.pending);
+  const showing = waitingCard(g.modal);
   if (held || showing) {
     g.notice = "Finish the encounter first.";
     return g;
@@ -5991,7 +6040,7 @@ function lingerLine(id: string) {
   if (id === "drizzle") return "The drizzle does not end.";
   return "The weather holds.";
 }
-const DAY_FLAGS = ["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a", "novel-xp"];
+const DAY_FLAGS = ["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a", "novel-xp", "mirror-used"];
 const USED_FLAGS = ["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "patter-used", "alleys-used", "tick-used", "shadow-used", "calm-used", "work-smell"];
 const ACT_FLAGS = ["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent"];
 function clearDaySpent(g: Game) {
@@ -6371,7 +6420,7 @@ function doActionNow(g0: Game, id: string): Game {
   if (id === "return") return resumeEncounter(g0);
   const g = clone(g0);
   if (g.phase !== "day" || g.result) return g0;
-  if (encounterPending(g) && (id === "travel" || id === "pass" || id === "investigate" || id === "rest")) {
+  if (encounterPending(g) && (id === "travel" || id === "pass" || id === "investigate" || id === "rest" || id === "confront")) {
     g.notice = "Finish the encounter first.";
     return g;
   }
@@ -7696,10 +7745,22 @@ function commissionReady(g: Game, p: Player, id: string) {
   return false;
 }
 
+function waitingCard(m: Game["modal"] | Game["pending"]): boolean {
+  if (!m || m.kind !== "roll") return false;
+  const t = m.ctx.type;
+  return t === "encounter" || t === "discovery" || t === "confront" || t === "horror";
+}
+
+function setAsideConfront(g: Game): boolean {
+  const m = g.pending;
+  return !!m && m.kind === "roll" && (m.ctx.type === "confront" || m.ctx.type === "horror");
+}
+
 export function parkEncounter(g0: Game): Game {
   const g = clone(g0);
   const m = g.modal;
-  if (!m || m.kind !== "roll" || (m.ctx.type !== "encounter" && m.ctx.type !== "discovery")) return g0;
+  if (!waitingCard(m)) return g0;
+  if (g.pending) return g0;
   g.pending = m;
   g.modal = null;
   return g;
@@ -7708,7 +7769,7 @@ export function parkEncounter(g0: Game): Game {
 export function resumeEncounter(g0: Game): Game {
   const g = clone(g0);
   const held = g.pending;
-  if (!held || held.kind !== "roll" || (held.ctx.type !== "encounter" && held.ctx.type !== "discovery")) return g0;
+  if (!held || !waitingCard(held)) return g0;
   if (g.modal && !["help", "sheet", "journal", "case"].includes(g.modal.kind)) return g0;
   g.modal = held;
   g.pending = null;
@@ -7716,8 +7777,7 @@ export function resumeEncounter(g0: Game): Game {
 }
 
 function encounterPending(g: Game) {
-  const m = g.pending;
-  return !!m && m.kind === "roll" && (m.ctx.type === "encounter" || m.ctx.type === "discovery");
+  return waitingCard(g.pending);
 }
 
 export function dismissChooser(g0: Game): Game {
@@ -7797,9 +7857,6 @@ function offerFinalStand(g: Game): boolean {
   g.active = g.players.indexOf(down);
   g.modal = { kind: "final" };
   return true;
-}
-function successorOwed(g: Game): Player | undefined {
-  return g.players.find((p) => p.heir && !p.alive);
 }
 function openSuccessor(g: Game, dead: Player): Game {
   const options = shuffle(g.seed, PROFESSIONS.filter((pr) => pr.id !== dead.professionId).map((pr) => pr.id));
@@ -8178,7 +8235,7 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   if (encounterPending(g)) {
     list.unshift({ id: "return", label: "Return to encounter", detail: "The card is still waiting.", enabled: true });
     for (const a of list) {
-      if (a.id === "travel" || a.id === "investigate" || a.id === "rest" || a.id === "pass") {
+      if (a.id === "travel" || a.id === "investigate" || a.id === "rest" || a.id === "pass" || a.id === "confront") {
         a.enabled = false;
         a.detail = "Finish the encounter first.";
       }

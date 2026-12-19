@@ -101,7 +101,7 @@ export function LondonMap({
         </p>
         {siteFocus && rt?.ward ? <p>Warded. The salt is still on the step.</p> : null}
         <div className="mt-3 flex flex-wrap gap-2">
-          {game.pending?.kind === "roll" && (game.pending.ctx.type === "encounter" || game.pending.ctx.type === "discovery") ? (
+          {game.pending?.kind === "roll" && (game.pending.ctx.type === "encounter" || game.pending.ctx.type === "discovery" || game.pending.ctx.type === "confront" || game.pending.ctx.type === "horror") ? (
             <>
               <button type="button" disabled data-travel-blocked="" className="min-h-11 border border-line px-3 py-2 text-left font-display text-sm text-parchment disabled:opacity-70">
                 Finish the encounter first.

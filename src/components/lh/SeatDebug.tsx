@@ -84,18 +84,18 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
   useEffect(() => {
     const id = pageSeatId();
     setSeat(id !== "");
-    if (id) {
+    if (id && live) {
       try {
         setOpen(sessionStorage.getItem(debugOpenKey()) === "1");
       } catch {
         setOpen(false);
       }
-    }
+    } else setOpen(false);
     setDebugReady(true);
-  }, []);
+  }, [live]);
 
   useEffect(() => {
-    if (!debugReady) return;
+    if (!debugReady || !live) return;
     const key = debugOpenKey();
     if (!key) return;
     try {
@@ -104,7 +104,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
     } catch {
       /* the panel still opens for this view of the page */
     }
-  }, [open, debugReady]);
+  }, [open, debugReady, live]);
 
   useEffect(() => {
     if (!game) return;

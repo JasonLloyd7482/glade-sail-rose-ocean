@@ -40,6 +40,8 @@ import {
   listedStakes,
   loanPending,
   nightTelegram,
+  successorOwed,
+  inheritedPurse,
   performRitual,
   plans,
   presentLetter,
@@ -728,7 +730,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             ) : null}
             {game.phase === "night" && !game.modal ? (
               game.flags.includes("telegram-ready") && !game.nightQ.some((c) => c.t === "choice") ? (
-                <Btn onClick={() => go(readAndRise)}>Read & Rise</Btn>
+                <Btn onClick={() => go(readAndRise)}>{successorOwed(game) ? "Read & Rise: name a successor" : "Read & Rise"}</Btn>
               ) : (
                 <Btn onClick={() => go(advanceNight)}>Continue the night</Btn>
               )
@@ -990,7 +992,7 @@ function Modals({
     const view = m.view;
     const approaches = rollApproaches(game);
     const locked = m.ctx.type === "encounter" || m.ctx.type === "confront" || m.ctx.type === "horror";
-    const rollClose = m.ctx.type === "encounter" || m.ctx.type === "discovery" ? () => go(parkEncounter) : !view && !locked ? () => go(dismissChooser) : undefined;
+    const rollClose = m.ctx.type === "encounter" || m.ctx.type === "discovery" || m.ctx.type === "confront" || m.ctx.type === "horror" ? () => go(parkEncounter) : !view && !locked ? () => go(dismissChooser) : undefined;
     const slipAway = !view && m.ctx.type === "encounter" && canDecline(game);
     const plateId = m.ctx.type === "antagonist" ? m.ctx.antId : m.ctx.type === "encounter" ? (m.cardId ?? "") : "";
     const plated = m.ctx.type === "encounter" || m.ctx.type === "antagonist";
@@ -1365,7 +1367,7 @@ function Modals({
         footer={
           ready ? (
             <button type="button" className="mt-3 min-h-11 w-full bg-copper px-3 py-2 text-left font-display text-sm tracking-wide text-ink" onClick={() => go(readAndRise)}>
-              Read & Rise
+              {successorOwed(game) ? "Read & Rise: name a successor" : "Read & Rise"}
             </button>
           ) : paused ? (
             <button type="button" className="mt-3 min-h-11 w-full bg-copper px-3 py-2 text-left font-display text-sm tracking-wide text-ink" onClick={() => go(advanceNight)}>
@@ -1437,12 +1439,21 @@ function Modals({
     return (
       <Shell title="A successor">
         <p>Choose who picks up the coat. They will not be the same person.</p>
-        {m.options.map((id) => (
-          <button key={id} type="button" className="min-h-11 w-full border border-line px-3 py-2 text-left" onClick={() => go((g) => chooseHeir(g, id))}>
-            <span className="font-display">{PROF_BY_ID[id]?.name}</span>
-            <span className="mt-0.5 block text-sm text-parchment-dim">{PROF_BY_ID[id]?.blurb}</span>
-          </button>
-        ))}
+        {m.options.map((id) => {
+          const prof = PROF_BY_ID[id];
+          const fallen = game.players.find((pl) => pl.heir && !pl.alive);
+          return (
+            <button key={id} type="button" className="min-h-11 w-full border border-line px-3 py-2 text-left" onClick={() => go((g) => chooseHeir(g, id))}>
+              <span className="font-display">{prof?.name}</span>
+              <span className="mt-0.5 block text-sm text-parchment-dim">{prof?.blurb}</span>
+              {prof && fallen ? (
+                <span className="mt-0.5 block text-sm text-parchment-dim">
+                  Starts at {SITE_BY_ID[prof.start]?.name}. Inherited purse: {inheritedPurse(fallen)}. Strength: {prof.strength.text}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
       </Shell>
     );
   }

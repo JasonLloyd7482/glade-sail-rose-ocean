@@ -14,6 +14,7 @@ import {
   draftProf,
   draftStep,
   heirOffers,
+  inheritLine,
   draftTrait,
   fresh,
   patch,
@@ -736,6 +737,8 @@ export function GameApp() {
     setGame(repaired);
     setSaveError(null);
     setPendingSave(false);
+    writeDraftSlot(index, null);
+    setDrafts(readDrafts());
     forgetDraftNotice();
     setView("table");
   };
@@ -1043,13 +1046,6 @@ export function GameApp() {
                     }
                     return;
                   }
-                  releaseSlot(i);
-                  const next = readStore();
-                  next[i] = null;
-                  writeStore(next);
-                  setSlots(next);
-                  setGuard(guardNotes());
-                  stampFlags();
                   setSlotIndex(i);
                   forgetDraftNotice();
                   setView("setup");
@@ -1232,7 +1228,7 @@ export function GameApp() {
                 Start a new game
               </button>
             ) : null}
-            <button type="button" className={`min-h-11 px-4 font-display ${res.defeat ? "border border-line text-parchment" : "bg-copper text-ink"}`} onClick={retire}>
+            <button type="button" className={`min-h-11 px-4 font-display ${res.defeat ? "border border-line text-parchment" : "bg-copper text-ink"}`} onClick={saveAndReturn}>
               Leave the table
             </button>
           </div>
@@ -1863,7 +1859,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <LetterLines prof={prof} className="mt-2 text-sm" />
             {successor && fallen ? (
               <p className="mt-2 text-sm">
-                The purse comes with you ({shillings(fallen.shillings)}{fallen.banked ? `, and ${shillings(fallen.banked)} in the vault` : ""}). The deeds come with you ({Math.max(0, fallen.vp)}). The one who fell does not.
+                {inheritLine(fallen)} The one who fell does not.
               </p>
             ) : (
               <p className="mt-3 text-sm italic">No encounter fires until the day begins. The sealed letter stays sealed.</p>
