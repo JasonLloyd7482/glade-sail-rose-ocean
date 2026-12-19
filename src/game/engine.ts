@@ -130,6 +130,133 @@ function hoursMax(g: Game, p: Player) {
   if ((p.traits.includes("hour") || p.traits.includes("ur-hour") || p.traits.includes("ag-hour")) && (g.day === 1 || g.day === 4 || g.day === 7)) h += 1;
   return h;
 }
+/** Paid Hours for a daytime action. Travel never uses this. */
+export function paidHours(g: Game, base: number, p: Player = P(g)) {
+  if (g.phase !== "day" || base < 2 || p.flags.includes("first-long-used")) return base;
+  return Math.max(1, base - 1);
+}
+function takeHours(g: Game, p: Player, base: number) {
+  const paid = paidHours(g, base, p);
+  if (paid < base && !p.flags.includes("first-long-used")) p.flags.push("first-long-used");
+  spendHours(g, p, paid);
+  return paid;
+}
+const TERM_LINES: Record<string, string> = {
+  taint: "Taint is personal corruption from dark bargains or failed rites: each point costs 1 deed at the end, and reaching 3, 6, or 9 raises Terror.",
+  peril: "Peril is everything working against you on a test — it adds to the die roll you must beat.",
+  reagents: "Reagents are ritual stock bought at Market: spend 1 to Ward, 2 to Cleanse, or 3 (with 1 Arcane Evidence) for a Great Cleansing.",
+  natural12: "A natural 12 means the die itself shows 12 before bonuses or Peril — it always fails, and at Terror 10 or more (or under a weakness) it lets the city slip.",
+  bond: "Bond measures how far your companion trusts you, from 0 to 3 — at 0, they will not keep watch with you.",
+  nightodds: "Each Night rolls a d20: 1–3 raises Terror, 4 worsens your lodging (4–5 at Terror 8+), and higher is quiet; after three quiet rolls in a row, Paranoia makes you roll two and keep the lower.",
+};
+function noteTerm(g: Game, p: Player | undefined, id: string) {
+  const line = TERM_LINES[id];
+  if (!line || !p || g.flags.includes(`seen-term:${id}`)) return;
+  g.flags.push(`seen-term:${id}`);
+  page(p, g.day, line);
+  g.notice = line;
+}
+function termNotice(notice: string | null | undefined) {
+  return !!notice && Object.values(TERM_LINES).includes(notice);
+}
+export function day1GoalOpen(g: Game) {
+  return g.day === 1 && !g.flags.includes("day1-goal-done");
+}
+export function todayLead(g: Game): { heading: string; line: string } | null {
+  const flag = g.flags.find((f) => f.startsWith("lead:"));
+  if (!flag) return null;
+  const [, siteId, kind] = flag.split(":");
+  const name = siteId && SITE_BY_ID[siteId] ? SITE_BY_ID[siteId].name : "";
+  if (!name) return null;
+  const prefix = kind === "commission" ? "Urgent business:" : kind === "horror" ? "Sighted before dawn:" : "Word on the street:";
+  return { heading: "TODAY'S LEAD", line: `${prefix} ${name}` };
+}
+function leadSiteId(g: Game) {
+  const flag = g.flags.find((f) => f.startsWith("lead:"));
+  return flag?.split(":")[1] ?? "";
+}
+function visibleLondon(g: Game) {
+  return SITES.filter((s) => isLondon(s.area) && !(s.hidden && !g.hidden[s.id]) && g.sites[s.id]);
+}
+function assignTodayLead(g: Game) {
+  g.flags = g.flags.filter((f) => !f.startsWith("lead:"));
+  const here = P(g)?.site ?? "";
+  const all = visibleLondon(g);
+  const pool = all.length > 1 ? all.filter((s) => s.id !== here) : all;
+  if (!pool.length) return;
+  const ids = new Set(pool.map((s) => s.id));
+  const commissions = [...g.players.flatMap((p) => p.commissions), ...g.rows.commissions];
+  const commissionSites = [...new Set(commissions.flatMap((id) => (COMMISSION_BY_ID[id]?.deliver ?? []).filter((site) => ids.has(site) && isLondon(siteOf(site).area))))];
+  const horrorSites = pool.filter((s) => g.sites[s.id]?.manifestation).map((s) => s.id);
+  const blightSites = pool.filter((s) => {
+    const st = g.sites[s.id]?.state;
+    return st === "blighted" || st === "infested" || s.id === g.omenSite;
+  }).map((s) => s.id);
+  const tier = commissionSites.length ? { kind: "commission", sites: commissionSites } : horrorSites.length ? { kind: "horror", sites: horrorSites } : blightSites.length ? { kind: "blight", sites: blightSites } : { kind: "site", sites: pool.map((s) => s.id) };
+  const ordered = [...tier.sites].sort();
+  const salt = (Math.imul(g.day, 0x85ebca6b) ^ g.seed ^ 0xc2b2ae35) >>> 0;
+  const siteId = ordered.length === 1 ? ordered[0]! : pick(salt || 1, ordered).item;
+  g.flags.push(`lead:${siteId}:${tier.kind}`);
+}
+const QUIET_COIN = [
+  "A forgotten shilling glints in the gutter beside a coal-chute. (+1s)",
+  "A cabman hands back a shilling too many and whips his horse into the mist. (+1s)",
+  "You turn up a tarnished shilling wedged between the paving-stones. (+1s)",
+];
+const QUIET_SANITY = [
+  "Warm bread-steam drifts from a bakehouse grate, and for a moment the city feels ordinary again. (+1 Sanity)",
+  "A church bell strikes the hour cleanly, and your pulse steadies. (+1 Sanity)",
+  "A pocket of clear sky opens above the rooftops; you catch your breath and walk on. (+1 Sanity)",
+];
+const QUIET_NEXT = [
+  "Two watchmen mutter by a gas-lamp that the river ran backward at low tide. (+1 on your next test today)",
+  "A newsboy cries an extra about a house with no doors, then vanishes down an alley. (+1 on your next test today)",
+];
+const QUIET_PLAIN = [
+  "Two watchmen mutter by a gas-lamp that the river ran backward at low tide.",
+  "A newsboy cries an extra about a house with no doors, then vanishes down an alley.",
+];
+function quietTravelFind(g: Game) {
+  const p = P(g);
+  if (!p?.flags.includes("quiet-trip")) return;
+  p.flags = p.flags.filter((f) => f !== "quiet-trip");
+  const plain = () => {
+    const r = int(g.seed, QUIET_PLAIN.length);
+    g.seed = r.seed;
+    log(g, QUIET_PLAIN[r.n]!);
+  };
+  if (p.flags.includes("quiet-find-used")) {
+    plain();
+    return;
+  }
+  const hit = die(g.seed, 2);
+  g.seed = hit.seed;
+  if (hit.n !== 1) {
+    plain();
+    return;
+  }
+  p.flags.push("quiet-find-used");
+  const kind = int(g.seed, 3);
+  g.seed = kind.seed;
+  if (kind.n === 2) {
+    const line = int(g.seed, QUIET_NEXT.length);
+    g.seed = line.seed;
+    p.flags.push("quiet-next");
+    log(g, QUIET_NEXT[line.n]!);
+    return;
+  }
+  if (kind.n === 1 && p.sanity < p.maxSanity) {
+    const line = int(g.seed, QUIET_SANITY.length);
+    g.seed = line.seed;
+    heal(p, 0, 1);
+    log(g, QUIET_SANITY[line.n]!);
+    return;
+  }
+  const line = int(g.seed, QUIET_COIN.length);
+  g.seed = line.seed;
+  p.shillings += 1;
+  log(g, QUIET_COIN[line.n]!);
+}
 function evOf(type: string): "T" | "F" | "A" | "C" {
   if (type === "rookery" || type === "society") return "T";
   if (type === "sacred" || type === "ruin") return "A";
@@ -335,7 +462,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.369",
+    displayVersion: "1.370",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -976,6 +1103,7 @@ function boot(g: Game): Game {
   if (g.playerCount === 1 && g.players[0] && g.rows.companions[0]) {
     const id = g.rows.companions.shift()!;
     g.players[0].companion = { id, bond: 1, emotion: "calm" };
+    noteTerm(g, g.players[0], "bond");
     journal(g, g.players[0], `${COMP_BY_ID[id]?.name ?? "Someone"} takes the other chair. Bond is already a little more than nothing.`);
   }
   g.imperatives = [
@@ -1061,6 +1189,11 @@ function gainEv(g: Game, p: Player, key: "T" | "F" | "A" | "C", n: number) {
     }
     const gained = caseSets(p) - beforeSets;
     for (let i = 0; i < gained; i++) noteCause(p, "casebooks", 5, "+5 VP: your Casebook set is complete");
+    if (n > 0 && g.day === 1 && p.alive && !g.flags.includes("day1-goal-done")) {
+      g.flags.push("day1-goal-done");
+      p.xp += 1;
+      log(g, "First lead in hand. London has noticed you now.");
+    }
   } else {
     p.evidence[key] = Math.max(0, p.evidence[key] + n);
     const lost = beforeSets - caseSets(p);
@@ -1150,9 +1283,10 @@ function badBatch(g: Game, p: Player) {
 function payToll(g: Game, p: Player, toll: Toll): string[] {
   const notes: string[] = [];
   if (toll.hours) {
-    spendHours(g, p, toll.hours);
-    notes.push(`−${toll.hours} hour${toll.hours === 1 ? "" : "s"}`);
-    log(g, `${p.name} spends ${toll.hours} hour${toll.hours === 1 ? "" : "s"}. Hours left ${p.hours}.`);
+    const paid = takeHours(g, p, toll.hours);
+    toll.hours = paid;
+    notes.push(`−${paid} hour${paid === 1 ? "" : "s"}`);
+    log(g, `${p.name} spends ${paid} hour${paid === 1 ? "" : "s"}. Hours left ${p.hours}.`);
     if (g.modal?.kind === "roll" && g.modal.ctx.type === "site" && waitingRoomHour(p, siteOf(p.site))) log(g, "Waiting Room Full +1 Hr");
   }
   if (toll.shillings) {
@@ -1186,10 +1320,12 @@ function payToll(g: Game, p: Player, toll: Toll): string[] {
   }
   if (toll.log) log(g, toll.log);
   if ((toll.hours ?? 0) >= 2) notes.push(...extendedFallout(g, p, toll.hours ?? 0));
+
   return notes;
 }
-function tollAffordable(p: Player, toll: Toll) {
-  if ((toll.hours ?? 0) > p.hours) return false;
+function tollAffordable(p: Player, toll: Toll, g?: Game) {
+  const need = g && toll.hours ? paidHours(g, toll.hours, p) : (toll.hours ?? 0);
+  if (need > p.hours) return false;
   if ((toll.shillings ?? 0) > p.shillings) return false;
   if ((toll.reagents ?? 0) > p.reagents) return false;
   if ((toll.arcane ?? 0) > p.evidence.A) return false;
@@ -1258,6 +1394,7 @@ function heal(p: Player, health = 0, sanity = 0) {
 function addTaint(g: Game, p: Player, n: number) {
   const before = p.taint;
   p.taint += n;
+  if (n > 0 && p.taint > before) noteTerm(g, p, "taint");
   if (weak(p, "w_taint_sanity")) hurt(g, p, 0, n);
   for (const mark of [3, 6, 9]) if (before < mark && p.taint >= mark) addTerror(g, 1, `${p.name} has gone too far into the stain.`);
 }
@@ -1324,7 +1461,7 @@ function addTerror(g: Game, n: number, why: string): string {
     rewriteCap(g);
   }
   log(g, line);
-  if (g.phase === "day") g.notice = line;
+  if (g.phase === "day" && !termNotice(g.notice)) g.notice = line;
   if (prev < 5 && g.terror >= 5) {
     for (const s of SITES) if (s.type === "institution" && g.sites[s.id]?.state === "normal") g.sites[s.id]!.state = "tense";
     if (!g.flags.includes("city-noticed")) {
@@ -1335,7 +1472,7 @@ function addTerror(g: Game, n: number, why: string): string {
           : "The city notices. Every quiet institution goes tense.";
       log(g, line);
       if (g.phase === "night") g.flags.push("city-notice-pending");
-      else g.notice = line;
+      else if (!termNotice(g.notice)) g.notice = line;
     }
   }
   if ((prev < 8 && g.terror >= 8) || (prev < 12 && g.terror >= 12)) {
@@ -2003,6 +2140,7 @@ function confirmTravelNow(g0: Game, siteId: string, cab: boolean, stopShort: boo
     if (!p.portRegions.includes(region)) p.portRegions.push(region);
   }
   g.modal = null;
+  if (!use.overnight && use.hours >= 1) p.flags.push("quiet-trip");
   if (use.overnight) {
     p.atSea = true;
     p.hours = 0;
@@ -2012,6 +2150,7 @@ function confirmTravelNow(g0: Game, siteId: string, cab: boolean, stopShort: boo
   }
   const hazards = use.legs.filter((l) => l.hazard);
   if (hazards.length && !strong(p, "s_hazard_pass") && skillOf(p, "survival") < 4) {
+    p.flags = p.flags.filter((f) => f !== "quiet-trip");
     g.flags.push(`hazards:${hazards.length}`);
     return openHazard(g);
   }
@@ -2086,15 +2225,18 @@ function land(g: Game): Game {
   const st = g.sites[p.site]!;
   const seen = g.seenToday[p.id] ?? [];
   if (st.manifestation) {
+    p.flags = p.flags.filter((f) => f !== "quiet-trip");
     p.flags.push("free-fight");
     return openHorror(g);
   }
   if (st.state === "sanctified") {
     journal(g, p, `${siteOf(p.site).name} is sanctified. Nothing comes to the door.`);
+    quietTravelFind(g);
     return endAction(g);
   }
   if (seen.includes(p.site)) {
     journal(g, p, "I have already been met here today.");
+    quietTravelFind(g);
     return endAction(g);
   }
   g.seenToday[p.id] = [...seen, p.site];
@@ -2178,9 +2320,11 @@ function openEncounter(g: Game, _why: string, toll?: Toll): Game {
   const drawn = takeEncounter(g, p.site);
   if (!drawn || !CARD_BY_ID[drawn.id]) {
     journal(g, p, "Nothing new stirs here today.");
+    quietTravelFind(g);
     g.modal = null;
     return endAction(g);
   }
+  p.flags = p.flags.filter((f) => f !== "quiet-trip");
   const card = CARD_BY_ID[drawn.id]!;
   let flavor = drawn.elsewhere && card.elsewhere ? card.elsewhere : card.flavor;
   g.seenCards ??= [];
@@ -2366,11 +2510,19 @@ function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, c
     hush: g.modal?.kind === "roll" && isHoldMind(g.modal.cardId) && approach.id === "A",
   });
   const penalties = broken.lines.filter((l) => /−\d/.test(l));
-  const forYou = broken.lines.filter((l) => !/−\d/.test(l));
   const prev = p.lastTest;
   const repeats = !!prev && (prev.stat === test.stat || (!!test.skill && prev.skill === test.skill));
   const strain = !p.flags.includes("rerolling") && repeats;
-  const score = strain ? broken.score - 2 : broken.score;
+  let score = strain ? broken.score - 2 : broken.score;
+  const forYou = broken.lines.filter((l) => !/−\d/.test(l));
+  if (leadSiteId(g) === p.site && !p.flags.includes("lead-used")) {
+    score += 1;
+    forYou.push("TODAY'S LEAD +1");
+  }
+  if (p.flags.includes("quiet-next")) {
+    score += 1;
+    forYou.push("+1 on your next test today");
+  }
   const against = [...penalties];
   if (strain) against.push("Strain −2");
   against.push(...peri.lines);
@@ -2515,9 +2667,10 @@ export function cast(g0: Game, approachId: string, lead: boolean): Game {
     else {
       const hours = modal.toll?.hours ?? 1;
       if (hours > 0) {
-        if (p.hours < hours) return g0;
-        spendHours(g, p, hours);
-        log(g, `${p.name} spends ${hours} hour${hours === 1 ? "" : "s"}. Hours left ${p.hours}.`);
+        const paid = paidHours(g, hours, p);
+        if (p.hours < paid) return g0;
+        takeHours(g, p, hours);
+        log(g, `${p.name} spends ${paid} hour${paid === 1 ? "" : "s"}. Hours left ${p.hours}.`);
       }
     }
     modal.tollPaid = true;
@@ -2549,6 +2702,9 @@ export function cast(g0: Game, approachId: string, lead: boolean): Game {
     }
     let outcome = judgeFace(prep.score, prep.peril, face);
     if (forced && outcome !== forced) outcome = forced;
+    if (leadSiteId(g) === p.site && !p.flags.includes("lead-used")) p.flags.push("lead-used");
+    if (p.flags.includes("quiet-next")) p.flags = p.flags.filter((f) => f !== "quiet-next");
+    if (face === 12) noteTerm(g, p, "natural12");
     p.lastTest = { stat: test.stat, ...(test.skill ? { skill: test.skill } : {}), action: modal.ctx.type };
     if (p.flags.includes("advantage")) p.flags = p.flags.filter((f) => f !== "advantage");
     if (p.flags.includes("disadvantage")) p.flags = p.flags.filter((f) => f !== "disadvantage");
@@ -3122,7 +3278,7 @@ function acceptNow(g0: Game): Game {
     }
   } else g.flags = g.flags.filter((f) => f !== "case-go");
   if (modal.toll && !modal.tollPaid) {
-    if (!tollAffordable(p, modal.toll)) return g0;
+    if (!tollAffordable(p, modal.toll, g)) return g0;
     const paidNotes = payToll(g, p, modal.toll);
     modal.tollPaid = true;
     for (const n of paidNotes) {
@@ -4353,20 +4509,56 @@ function watchShift(g: Game) {
   }
   return n;
 }
-function nightOdds(high: boolean, together: boolean) {
-  if (together) {
-    return high
-      ? "Odds: Terror on 1, the site worsens on 2–3, quiet on 4–20."
-      : "Odds: Terror on 1, the site worsens on 2, quiet on 3–20.";
+function nightFaceKind(face: number, high: boolean, falseSafety: boolean): "quiet" | "worsen" | "terror" {
+  const safe = falseSafety && (face === 3 || face === 4);
+  if (face <= 2 || (face === 3 && !safe)) return "terror";
+  if (!safe && (high ? face === 4 || face === 5 : face === 4)) return "worsen";
+  return "quiet";
+}
+function nightShiftFor(g: Game, p: Player, choice: "sleep" | "alone" | "together") {
+  let n = 0;
+  for (const o of g.players) {
+    if (!o.alive) continue;
+    if (o.id === p.id) {
+      if (choice === "together") n += 2;
+      if (choice === "alone") n -= 2;
+    } else {
+      if (o.flags.includes("night-kept")) n += 2;
+      if (o.flags.includes("night-alone")) n -= 2;
+    }
   }
-  return high
-    ? "Odds: Terror on 1–5, the site worsens on 6–7, quiet on 8–20."
-    : "Odds: Terror on 1–5, the site worsens on 6, quiet on 7–20.";
+  return n;
+}
+export function nightCountLine(g: Game, p: Player, choice: "sleep" | "alone" | "together") {
+  const high = (g.nightBase ?? g.terror) >= 8;
+  const falseSafety = g.players.some((pl) => pl.alive && pl.companion && pl.companion.bond >= 3 && safeHere(g, pl));
+  const shift = nightShiftFor(g, p, choice);
+  const paranoia = g.quietStreak >= 3;
+  let quiet = 0;
+  let worsen = 0;
+  let terror = 0;
+  const count = (raw: number) => {
+    const kind = nightFaceKind(clamp(raw + shift, 1, 20), high, falseSafety);
+    if (kind === "quiet") quiet += 1;
+    else if (kind === "worsen") worsen += 1;
+    else terror += 1;
+  };
+  if (paranoia) {
+    for (let a = 1; a <= 20; a++) for (let b = 1; b <= 20; b++) count(Math.min(a, b));
+  } else {
+    for (let face = 1; face <= 20; face++) count(face);
+  }
+  const out = paranoia ? 400 : 20;
+  return `Quiet ${quiet} in ${out}, site worsens ${worsen} in ${out}, Terror ${terror} in ${out}.`;
+}
+function nightOdds(high: boolean, together: boolean) {
+  void high;
+  void together;
+  return "";
 }
 function nightThreshold(g: Game) {
-  return (g.nightBase ?? g.terror) >= 8
-    ? "When Terror is 8 or more: Terror on 1–3, a lodging site worsens on 4–5, a quiet night on 6–20."
-    : "The Night Roll is a d20. Terror on 1–3, a lodging site worsens on 4, a quiet night on 5–20.";
+  void g;
+  return "";
 }
 const WATCH_TRUST = "They don't trust you enough yet to share the watch. Earn their trust with Shared confidence, once an Act: 1 Hour at Safe lodging, a Sanctified site, or a busy place.";
 const EXPOSED_WATCH = "No rest, but no shelter either: Exposed lodging still takes its toll tonight.";
@@ -4376,7 +4568,9 @@ function nightAnchored(g: Game) {
   return g.players.some((pl) => pl.alive && pl.flags.includes("anchor"));
 }
 function nightChoice(g: Game, p: Player): Modal {
+  noteTerm(g, p, "nightodds");
   const high = (g.nightBase ?? g.terror) >= 8;
+  void high;
   const options: { id: string; label: string; detail: string; blocked?: string }[] = [];
   const kind = evidenceKind(watchEv(p.site));
   const exposed = safeHere(g, p) ? "" : ` ${EXPOSED_WATCH}`;
@@ -4392,26 +4586,26 @@ function nightChoice(g: Game, p: Player): Modal {
     const together = {
       id: "watch-together",
       label: "Keep watch together",
-      detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll. ${nightOdds(high, true)}${exposed}`,
+      detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll. ${nightCountLine(g, p, "together")}${exposed}`,
     };
     options.push(
       p.companion.bond > 0
         ? together
-        : { ...together, detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll.${exposed}`, blocked: WATCH_TRUST },
+        : { ...together, detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll. ${nightCountLine(g, p, "together")}${exposed}`, blocked: WATCH_TRUST },
     );
   }
   options.push({
     id: "watch-alone",
     label: "Keep watch alone",
-    detail: anchored ? `No rest. +1 ${kind} Evidence, −2 on the roll.${exposed}` : `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightOdds(high, false)}${exposed}`,
+    detail: anchored ? `No rest. +1 ${kind} Evidence, −2 on the roll.${exposed}` : `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightCountLine(g, p, "alone")}${exposed}`,
     ...(anchored ? { blocked: ANCHOR_WATCH } : {}),
   });
   options.push({
     id: "watch-sleep",
     label: "Sleep",
-    detail: anchored ? "You rest as usual. Safe Anchorage: you ride at anchor. No Night Roll tonight." : "You rest as usual. The Night Roll is unchanged.",
+    detail: anchored ? "You rest as usual. Safe Anchorage: you ride at anchor. No Night Roll tonight." : `You rest as usual. ${nightCountLine(g, p, "sleep")}`,
   });
-  return { kind: "fork", title: "Night", text: anchored ? ANCHOR_NIGHT : nightThreshold(g), options };
+  return { kind: "fork", title: "Night", text: anchored ? "No Night Roll tonight." : nightThreshold(g), options };
 }
 function refreshOpenNight(g: Game) {
   if (g.modal?.kind !== "fork" || g.modal.title !== "Night") return;
@@ -4449,7 +4643,7 @@ function dusk(g: Game): Game {
   g.phase = "night";
   g.nightBase = g.terror;
   g.nightLog = [];
-  for (const p of g.players) p.flags = p.flags.filter((f) => f !== "night-watch" && f !== "night-kept" && f !== "night-alone");
+  for (const p of g.players) p.flags = p.flags.filter((f) => f !== "night-watch" && f !== "night-kept" && f !== "night-alone" && f !== "quiet-next");
   g.nightQ = [
     ...(g.breathing ? [] : [{ t: "watch" as const }]),
     { t: "lodging" },
@@ -5280,7 +5474,10 @@ export function debugJump(g0: Game, day: number, phase: "dawn" | "day" | "night"
   clearDaySpent(g);
   if (phase === "dawn") {
     assignOmen(g);
+    assignTodayLead(g);
     const lines = ["The Morning Chronicle.", rumourLine(g.day), `Terror stands at ${g.terror}.`];
+    const lead = todayLead(g);
+    if (lead) lines.push(lead.heading, lead.line);
     const grace = grantGrace(g);
     if (grace) lines.push(grace);
     lines.push(...paperCrises(g));
@@ -6073,7 +6270,7 @@ function lingerLine(id: string) {
   if (id === "drizzle") return "The drizzle does not end.";
   return "The weather holds.";
 }
-const DAY_FLAGS = ["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a", "novel-xp", "mirror-used"];
+const DAY_FLAGS = ["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a", "novel-xp", "mirror-used", "lead-used", "first-long-used", "quiet-find-used", "quiet-next", "quiet-trip"];
 const USED_FLAGS = ["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "patter-used", "alleys-used", "tick-used", "shadow-used", "calm-used", "work-smell"];
 const ACT_FLAGS = ["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent"];
 function clearDaySpent(g: Game) {
@@ -6255,7 +6452,13 @@ function applyDawn(g: Game): string[] {
     pushSeasonDawn(g, lines);
   }
   assignOmen(g);
+  assignTodayLead(g);
   lines.push(omenPaper(g));
+  const lead = todayLead(g);
+  if (lead) {
+    lines.push(lead.heading);
+    lines.push(lead.line);
+  }
   const chronicled = g.flags.filter((f) => f.startsWith("dawn-line:")).map((f) => f.slice("dawn-line:".length));
   g.flags = g.flags.filter((f) => !f.startsWith("dawn-line:"));
   for (const line of chronicled) lines.push(line);
@@ -6501,12 +6704,13 @@ function doActionNow(g0: Game, id: string): Game {
     return g;
   }
   if (id === "train") {
-    if (siteOf(p.site).type !== "institution" || p.hours < 2 || p.xp <= 0) return g0;
+    if (siteOf(p.site).type !== "institution" || p.hours < paidHours(g, 2, p) || p.xp <= 0) return g0;
     p.flags = p.flags.filter((f) => f !== "train-paid");
     g.modal = { kind: "train" };
     return g;
   }
   if (id === "ritual") {
+    noteTerm(g, p, "reagents");
     g.modal = { kind: "ritual" };
     return g;
   }
@@ -6539,6 +6743,7 @@ function doActionNow(g0: Game, id: string): Game {
   if (id === "confidence") return confidence(g);
   if (id === "rite") return useRite(g);
   if (id === "sheet") {
+    if (p.companion) noteTerm(g, p, "bond");
     g.modal = { kind: "sheet" };
     return g;
   }
@@ -6571,7 +6776,7 @@ function beginSite(g: Game): Game {
   if (rt.state === "abandoned") return g;
   let cost = s.actionHours + waitingRoomHour(p, s);
   if (rt.slots.length >= s.slots) cost += 1;
-  if (siteUsedToday(p) || p.hours < cost) return g;
+  if (siteUsedToday(p) || p.hours < paidHours(g, cost, p)) return g;
   let approaches = s.approaches.map((a) => ({ ...a }));
   if (p.site === "L-TC1" && p.loan > 0) {
     approaches = [
@@ -6607,10 +6812,10 @@ function beginSite(g: Game): Game {
     };
     return g;
   }
-  spendHours(g, p, cost);
+  const paid = takeHours(g, p, cost);
   markSiteUsed(p);
   if (!rt.slots.includes(p.id)) rt.slots.push(p.id);
-  log(g, `${p.name} spends ${cost} hour${cost === 1 ? "" : "s"} on ${s.actionName}. Hours left ${p.hours}.`);
+  log(g, `${p.name} spends ${paid} hour${paid === 1 ? "" : "s"} on ${s.actionName}. Hours left ${p.hours}.`);
   if (waitingRoomHour(p, s)) log(g, "Waiting Room Full +1 Hr");
   const approach = approaches[0]!;
   const notes = applyEffs(g, p, approach.full);
@@ -6620,13 +6825,13 @@ function beginSite(g: Game): Game {
   }
   log(g, `${s.actionName}: ${notes.join("; ") || s.actionText}`);
   journal(g, p, s.actionText);
-  spillExtended(g, p, cost);
+  spillExtended(g, p, paid);
   return endAction(g);
 }
 
 function beginInvestigate(g: Game): Game {
   const p = P(g);
-  if (p.hours < 2) return g;
+  if (p.hours < paidHours(g, 2, p)) return g;
   const area = areaOf(p.site);
   const hid = HIDDEN[area];
   if (hid && !g.hidden[hid]) {
@@ -6635,15 +6840,15 @@ function beginInvestigate(g: Game): Game {
       title: "Investigate",
       text: "The district is keeping a door. You may follow the living case, or look for what is hidden.",
       options: [
-        { id: "case", label: "Follow the case", detail: `Draw an encounter. A full success also yields evidence.${extendedRisk(g, 2)}` },
-        { id: "discover", label: "Search for the hidden place", detail: `A method, then a test. Success puts a new site on the map.${extendedRisk(g, 2)}` },
+        { id: "case", label: "Follow the case", detail: `${paidHours(g, 2, p)}h — Draw an encounter. A full success also yields evidence.${extendedRisk(g, paidHours(g, 2, p))}` },
+        { id: "discover", label: "Search for the hidden place", detail: `${paidHours(g, 2, p)}h — A method, then a test. Success puts a new site on the map.${extendedRisk(g, paidHours(g, 2, p))}` },
       ],
     };
     return g;
   }
-  spendHours(g, p, 2);
-  log(g, `${p.name} investigates. −2 hours. Hours left ${p.hours}.`);
-  spillExtended(g, p, 2);
+  const paid = takeHours(g, p, 2);
+  log(g, `${p.name} investigates. −${paid} hour${paid === 1 ? "" : "s"}. Hours left ${p.hours}.`);
+  spillExtended(g, p, paid);
   return openEncounter(g, "investigate");
 }
 
@@ -6841,17 +7046,17 @@ function forkNow(g0: Game, id: string): Game {
     return advanceNight(g);
   }
   if (id === "case") {
-    if (p.hours < 2) return g0;
-    spendHours(g, p, 2);
-    log(g, `${p.name} investigates. −2 hours. Hours left ${p.hours}.`);
-    spillExtended(g, p, 2);
+    if (p.hours < paidHours(g, 2, p)) return g0;
+    const paid = takeHours(g, p, 2);
+    log(g, `${p.name} investigates. −${paid} hour${paid === 1 ? "" : "s"}. Hours left ${p.hours}.`);
+    spillExtended(g, p, paid);
     return openEncounter(g, "investigate");
   }
   if (id === "discover") {
-    if (p.hours < 2) return g0;
-    spendHours(g, p, 2);
-    log(g, `${p.name} searches for a hidden door. −2 hours. Hours left ${p.hours}.`);
-    spillExtended(g, p, 2);
+    if (p.hours < paidHours(g, 2, p)) return g0;
+    const paid = takeHours(g, p, 2);
+    log(g, `${p.name} searches for a hidden door. −${paid} hour${paid === 1 ? "" : "s"}. Hours left ${p.hours}.`);
+    spillExtended(g, p, paid);
     const hid = HIDDEN[areaOf(p.site)];
     if (!hid) return g0;
     const methods: Approach[] = [
@@ -6908,7 +7113,7 @@ function beginPersonal(g: Game): Game {
   const p = P(g);
   const prof = PROF_BY_ID[p.professionId]!;
   const stage = prof.personal.stages[p.personalStage];
-  if (!stage || p.hours < stage.hours) return g;
+  if (!stage || p.hours < paidHours(g, stage.hours, p)) return g;
   if (stage.sites.length && !stage.sites.includes(p.site)) return g;
   if (!canPay(p, stage.spend)) return g;
   g.modal = {
@@ -6942,22 +7147,22 @@ function nextImpOffer(g: Game, p: Player): {
       for (const part of stage.parts) {
         if (rt.parts.includes(part.id)) continue;
         if (!part.sites.includes(p.site)) continue;
-        if (p.hours < part.hours || !canPay(p, part.spend)) continue;
+        if (p.hours < paidHours(g, part.hours, p) || !canPay(p, part.spend)) continue;
         return {
           hours: part.hours,
           title: part.label,
           flavor: part.prose,
-          approaches: hourTag(part.approaches, part.hours),
+          approaches: hourTag(part.approaches, paidHours(g, part.hours, p)),
           ctx: { type: "imp", impId: rt.id, partId: part.id, stageVp: stage.vp, stageIndex: rt.stage },
           toll: { hours: part.hours, ...(part.spend ? { spend: part.spend } : {}) },
         };
       }
-    } else if (stage.sites.includes(p.site) && p.hours >= stage.hours && canPay(p, stage.spend)) {
+    } else if (stage.sites.includes(p.site) && p.hours >= paidHours(g, stage.hours, p) && canPay(p, stage.spend)) {
       return {
         hours: stage.hours,
         title: `${def.name}: ${stage.title}`,
         flavor: stage.prose,
-        approaches: hourTag(stage.approaches, stage.hours),
+        approaches: hourTag(stage.approaches, paidHours(g, stage.hours, p)),
         ctx: { type: "imp", impId: rt.id, stageVp: stage.vp, stageIndex: rt.stage },
         toll: { hours: stage.hours, ...(stage.spend ? { spend: stage.spend } : {}) },
       };
@@ -7111,7 +7316,7 @@ function finishCalm(g: Game, choice: string): Game {
 function beginExpose(g: Game): Game {
   const p = P(g);
   const ant = g.antagonists.find((a) => a.gone === 0 && a.site === p.site);
-  if (!ant || p.hours < 2) return g;
+  if (!ant || p.hours < paidHours(g, 2, p)) return g;
   const def = ANTAGONISTS.find((a) => a.id === ant.id)!;
   const alt = def.alt ?? { stat: def.test.stat === "WIL" ? ("INT" as const) : ("WIL" as const), skill: def.test.stat === "WIL" ? ("investigation" as const) : ("occult" as const), diff: def.test.diff };
   g.modal = {
@@ -7150,10 +7355,11 @@ function useRite(g: Game): Game {
   if (!rite || p.used.rite) return g;
   const paper = rite.id === "warrant" && p.traits.includes("in-paper");
   const need = paper ? 2 : 1;
-  if (p.hours < need) return g;
+  const paidNeed = paidHours(g, need, p);
+  if (p.hours < paidNeed) return g;
   p.used.rite = true;
-  spendHours(g, p, need);
-  log(g, paper ? `${p.name} spends 2 hours on ${rite.name}. Paper Trail. Using the Warrant Card costs +1 Hour. Hours left ${p.hours}.` : `${p.name} spends 1 hour on ${rite.name}. Hours left ${p.hours}.`);
+  const paid = takeHours(g, p, need);
+  log(g, paper ? `${p.name} spends ${paid} hour${paid === 1 ? "" : "s"} on ${rite.name}. Paper Trail. Using the Warrant Card costs +1 Hour. Hours left ${p.hours}.` : `${p.name} spends 1 hour on ${rite.name}. Hours left ${p.hours}.`);
   const id = rite.id;
   const s = siteOf(p.site);
   let extra = "";
@@ -7248,10 +7454,10 @@ function useRite(g: Game): Game {
 export function rest(g0: Game, which: "health" | "sanity"): Game {
   const g = clone(g0);
   const p = P(g);
-  if (p.hours < 2) return g0;
+  if (p.hours < paidHours(g, 2, p)) return g0;
   const beforeH = p.health;
   const beforeS = p.sanity;
-  spendHours(g, p, 2);
+  const paid = takeHours(g, p, 2);
   let n = 2;
   if (g.sites[p.site]?.state === "sanctified" || p.holdings.some((h) => HOLDINGS.find((x) => x.id === h)?.site === p.site)) n += 1;
   if (has(p, "rest_plus") || skillOf(p, "medicine") >= 4) n += 1;
@@ -7280,7 +7486,7 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
     }
     heal(p, n, 0);
   } else heal(p, 0, n);
-  const gained: string[] = ["−2 hours"];
+  const gained: string[] = [`−${paid} hour${paid === 1 ? "" : "s"}`];
   if (p.health > beforeH) gained.push(`+${p.health - beforeH} Health`);
   if (p.sanity > beforeS) gained.push(`+${p.sanity - beforeS} Sanity`);
   if (p.health === beforeH && which === "health") gained.push("Health already whole");
@@ -7288,7 +7494,7 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
   log(g, `${p.name} rests. ${gained.join(", ")}. Health ${p.health}/${p.maxHealth}. Sanity ${p.sanity}/${p.maxSanity}.${kitNote ? ` ${kitNote}` : ""}`);
   if (scurvy) log(g, "Scurvy Gums −1");
   journal(g, p, which === "health" ? "I give the body two hours it was owed." : "I sit two hours, until the noise is merely noise.");
-  spillExtended(g, p, 2);
+  spillExtended(g, p, paid);
   g.modal = null;
   return endAction(g);
 }
@@ -7296,12 +7502,12 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
 export function train(g0: Game, kind: "skill" | "primary", id: string): Game {
   const g = clone(g0);
   const p = P(g);
-  if (p.hours < 2 && !p.flags.includes("train-paid")) return g0;
+  if (p.hours < paidHours(g, 2, p) && !p.flags.includes("train-paid")) return g0;
   if (!p.flags.includes("train-paid")) {
-    spendHours(g, p, 2);
+    const paid = takeHours(g, p, 2);
     p.flags.push("train-paid");
-    log(g, `${p.name} spends 2 hours training. Hours left ${p.hours}.`);
-    spillExtended(g, p, 2);
+    log(g, `${p.name} spends ${paid} hour${paid === 1 ? "" : "s"} training. Hours left ${p.hours}.`);
+    spillExtended(g, p, paid);
   }
   if (kind === "skill") {
     const skill = id as SkillId;
@@ -7603,17 +7809,17 @@ export function performRitual(g0: Game, kind: "ward" | "cleanse" | "great"): Gam
   const g = clone(g0);
   const p = P(g);
   const quote = ritualQuote(g, kind);
-  if (p.hours < quote.hours || p.reagents < quote.reagent) return g0;
+  if (p.hours < paidHours(g, quote.hours, p) || p.reagents < quote.reagent) return g0;
   if (kind === "great" && p.evidence.A < 1) return g0;
   if (kind === "great" && !["infested", "corrupted"].includes(g.sites[p.site]?.state ?? "")) return g0;
   const st = g.sites[p.site]?.state ?? "normal";
   if (kind === "cleanse" && (st === "normal" || st === "sanctified")) return g0;
   if (kind === "cleanse" && g.flags.includes(`cleansed:${p.site}:${g.day}`)) return g0;
   if (kind === "ward") {
-    spendHours(g, p, quote.hours);
+    const paid = takeHours(g, p, quote.hours);
     p.reagents -= quote.reagent;
     badBatch(g, p);
-    log(g, `${p.name} spends ${quote.hours} hour on the Ward. Hours left ${p.hours}.`);
+    log(g, `${p.name} spends ${paid} hour on the Ward. Hours left ${p.hours}.`);
     if (strong(p, "s_reagent_heal")) heal(p, 1, 0);
     g.sites[p.site]!.ward = true;
     if (has(p, "ward_sanity")) heal(p, 0, 1);
@@ -7659,6 +7865,7 @@ export function hire(g0: Game, id: string): Game {
   const role = PROF_BY_ID[p.professionId]?.role;
   const bond = has(p, "seduction_bond") || role === c.role ? 1 : 0;
   p.companion = { id, bond, emotion: "calm" };
+  noteTerm(g, p, "bond");
   g.rows.companions = g.rows.companions.filter((x) => x !== id);
   log(g, `${p.name} hires ${c.name}. −1 hour, −${c.hire}s. Hours left ${p.hours}. Purse ${p.shillings}s.`);
   journal(g, p, `${c.name} walks with me now.`);
@@ -8150,16 +8357,71 @@ function rankOf(total: number, defeat: boolean, solo: boolean) {
   return "Survived, but the fog remembers you";
 }
 
-export function actions(g: Game): { id: string; label: string; detail: string; enabled: boolean }[] {
+function societyStanding(p: Player) {
+  if (p.professionId === "barrister") return "Learned Counsel";
+  if (p.professionId === "darling") return "The Room Agrees";
+  if (p.professionId === "siren") return "Encore";
+  return "";
+}
+function actionHint(g: Game, p: Player, id: string) {
+  const site = siteOf(p.site);
+  const novelOpen = p.professionId === "novelist" && !p.flags.includes("novel-xp");
+  if (novelOpen && id === "confidence") return "Triggers Material for the book";
+  if (novelOpen && id === "site" && site.type === "society") return "Triggers Material for the book";
+  if (id === "ritual" && p.professionId === "occultist") return "Chalk Enough: 1 Reagent";
+  if (id === "ritual" && p.professionId === "vicar") return "Bell and Book: costs less";
+  if (id === "rest" && (p.professionId === "surgeon" || p.professionId === "medium" || p.professionId === "keeper" || p.professionId === "apothecary")) return "Fits your Calling (+1)";
+  if ((id === "investigate") && p.professionId === "inspector") return "Extra Evidence on Full";
+  if (id === "confront" && (p.professionId === "officer" || p.professionId === "strongman")) return "Your Calling's strength";
+  if (id === "confront" && p.professionId === "inspector" && humanFaced(g, { type: "confront", key: "" })) return "Your Calling's strength";
+  if (id === "site" && site.type === "society" && societyStanding(p)) return `Triggers ${societyStanding(p)}`;
+  if (id === "travel" && p.professionId === "smuggler" && plans(g, false).some((pl) => pl.legs.some((l) => l.type === "river" || l.type === "packet"))) return "Free with Known to the Watermen";
+  return "";
+}
+export function approachHint(g: Game, approach: Approach) {
+  const p = P(g);
+  const skill = approach.test?.skill;
+  if (!skill) return "";
+  if ((p.professionId === "occultist" || p.professionId === "scholar") && (skill === "occult" || skill === "ancient") && !p.flags.includes("occult-a")) return "Extra Evidence on Full";
+  if (p.professionId === "surgeon" && skill === "medicine") return "Triggers Do No Harm, Mostly";
+  return "";
+}
+export function sheetHooks(p: Player): { name: string; spent: boolean }[] {
+  const hooks: { name: string; spent: boolean }[] = [];
+  if (p.professionId === "occultist" || p.professionId === "scholar") hooks.push({ name: "Names in the Ash", spent: p.flags.includes("occult-a") });
+  if (p.professionId === "novelist") hooks.push({ name: "Material for the book", spent: p.flags.includes("novel-xp") });
+  if (p.relics.includes("mirror")) hooks.push({ name: "Dejima Bronze Mirror", spent: p.flags.includes("mirror-used") });
+  if (p.professionId === "strongman") hooks.push({ name: "I'll Take That", spent: !!p.used.soak });
+  return hooks;
+}
+export function notePreviewTerms(g0: Game): Game {
+  const g = clone(g0);
+  const modal = g.modal;
+  const p = g.players[g.active];
+  if (!modal || modal.kind !== "roll" || !p || g.flags.includes("seen-term:peril")) return g0;
+  const lists = modal.approaches.some((a) => {
+    if (!a.test) return false;
+    const prep = prepareTest(g, a, false, modal.ctx, modal.category);
+    return prep.tested && prep.perilLines.length > 0;
+  });
+  if (!lists) return g0;
+  noteTerm(g, p, "peril");
+  return g;
+}
+export function actions(g: Game): { id: string; label: string; detail: string; enabled: boolean; hint?: string }[] {
   if (g.phase !== "day" || !g.players.length) return [];
   const p = P(g);
   const s = siteOf(p.site);
   const st = g.sites[p.site];
-  const list: { id: string; label: string; detail: string; enabled: boolean }[] = [];
-  const add = (id: string, label: string, detail: string, enabled: boolean) => list.push({ id, label, detail, enabled });
+  const list: { id: string; label: string; detail: string; enabled: boolean; hint?: string }[] = [];
+  const add = (id: string, label: string, detail: string, enabled: boolean) => {
+    const hint = enabled ? actionHint(g, p, id) : "";
+    list.push(hint ? { id, label, detail, enabled, hint } : { id, label, detail, enabled });
+  };
   const crowd = (st?.slots.length ?? 0) >= s.slots;
   const wait = waitingRoomHour(p, s);
-  const siteHours = s.actionHours + (crowd ? 1 : 0) + wait;
+  const siteBase = s.actionHours + (crowd ? 1 : 0) + wait;
+  const siteHours = paidHours(g, siteBase, p);
   const exposedSleep = !safeHere(g, p);
   const passDetail = `${tonightOdds(g, p)} The first to pass takes the lamp and 1s.`;
   const siteOn = !siteUsedToday(p) && p.hours >= siteHours && st?.state !== "abandoned";
@@ -8176,8 +8438,9 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
         : `needs ${siteHours} hour${siteHours === 1 ? "" : "s"}`;
   add("travel", p.hours >= 1 ? "Travel" : "Pass the day", p.hours >= 1 ? "Chain a route. You land once, and the street notices." : exposedSleep ? `No hours left. You would sleep exposed at ${s.name}.` : "No hours left. This passes the day.", true);
   add("site", s.actionName, siteDetail, siteOn);
-  add("investigate", "Investigate", p.hours >= 2 ? `2h — another encounter, or a hidden door.${extendedRisk(g, 2)}` : "Needs 2 hours.", p.hours >= 2);
-  add("rest", "Rest", p.hours >= 2 ? `2h — recover health or sanity.${extendedRisk(g, 2)}` : "needs 2 hours", p.hours >= 2);
+  const inv = paidHours(g, 2, p);
+  add("investigate", "Investigate", p.hours >= inv ? `${inv}h — another encounter, or a hidden door.${extendedRisk(g, inv)}` : "Needs 2 hours.", p.hours >= inv);
+  add("rest", "Rest", p.hours >= inv ? `${inv}h — recover health or sanity.${extendedRisk(g, inv)}` : "needs 2 hours", p.hours >= inv);
   const marketWhy = !s.market
     ? "No stall at this place."
     : p.hours < 1
@@ -8186,13 +8449,15 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
         ? "The stall is still open while the street is tense. The first purchase spends 1 hour, then the listed prices."
         : "The first purchase spends 1 hour. Buy and sell at the listed prices.";
   add("market", "Market", marketWhy, !!s.market && p.hours >= 1);
-  const trainOn = s.type === "institution" && p.hours >= 2 && p.xp > 0;
-  const trainDetail = s.type !== "institution" ? "needs an institution" : p.hours < 2 ? "needs 2 hours" : p.xp <= 0 ? "needs XP" : `2 hours, spend XP.${extendedRisk(g, 2)}`;
+  const trainOn = s.type === "institution" && p.hours >= inv && p.xp > 0;
+  const trainDetail = s.type !== "institution" ? "needs an institution" : p.hours < inv ? `needs ${inv} hours` : p.xp <= 0 ? "needs XP" : `${inv} hours, spend XP.${extendedRisk(g, inv)}`;
   add("train", "Train", trainDetail, trainOn);
   const rite = ritualDetail(g, p);
   const cleanseOpen = !!st && !["normal", "sanctified", "abandoned"].includes(st.state) && !g.flags.includes(`cleansed:${p.site}:${g.day}`);
-  const riteRisk = cleanseOpen && rite.enabled ? extendedRisk(g, 3) : "";
-  const riteText = riteRisk ? `${rite.detail.replace(/\.$/, "")}.${riteRisk}` : rite.detail;
+  const cleanseHours = paidHours(g, 3, p);
+  const riteRisk = cleanseOpen && rite.enabled ? extendedRisk(g, cleanseHours) : "";
+  const riteCost = cleanseOpen && rite.enabled ? `${cleanseHours}h — ` : "";
+  const riteText = `${riteCost}${riteRisk ? `${rite.detail.replace(/\.$/, "")}.${riteRisk}` : rite.detail}`;
   add("ritual", "Ritual", riteText, rite.enabled);
   const atDesk = s.type === "society" || !!s.telegraph;
   const contractOn = p.hours >= 1 && (atDesk || p.commissions.length > 0);
@@ -8231,8 +8496,8 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
         : "Spend an hour against the horror here.";
   add("confront", "Confront", confrontWhy, !!st?.manifestation && (p.hours >= 1 || freeFight));
   const foeHere = g.antagonists.some((a) => a.gone === 0 && a.site === p.site);
-  const exposeDetail = !foeHere ? "no foe is here" : p.hours < 2 ? "needs 2 hours" : `2h — two successes drive a foe off.${extendedRisk(g, 2)}`;
-  add("expose", "Expose", exposeDetail, foeHere && p.hours >= 2);
+  const exposeDetail = !foeHere ? "no foe is here" : p.hours < inv ? `needs ${inv} hours` : `${inv}h — two successes drive a foe off.${extendedRisk(g, inv)}`;
+  add("expose", "Expose", exposeDetail, foeHere && p.hours >= inv);
   if (p.professionId === "agent") {
     const used = p.flags.includes("shadow-used");
     const why = used ? "Once a day, already used." : !foeHere ? "No foe is here to shadow." : "No hour. Perception and Stealth. A success is Testimony and one step of Expose.";
@@ -8252,10 +8517,10 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   const riteDef = PROF_BY_ID[p.professionId]?.rite;
   const riteName = riteDef?.name ?? "Rite";
   const paper = !!riteDef && riteDef.id === "warrant" && p.traits.includes("in-paper");
-  const riteHours = paper ? 2 : 1;
+  const riteHours = paidHours(g, paper ? 2 : 1, p);
   const riteOn = !p.used.rite && p.hours >= riteHours;
   const anchorUsed = !!riteDef && riteDef.id === "anchor" && p.used.rite;
-  const riteDetail = anchorUsed ? "" : p.used.rite ? "once per Act, done" : p.hours < riteHours ? (paper ? "needs 2 hours" : "needs 1 hour") : paper ? "2 hours. Paper Trail. Using the Warrant Card costs +1 Hour." : "1 hour, once an Act.";
+  const riteDetail = anchorUsed ? "" : p.used.rite ? "once per Act, done" : p.hours < riteHours ? (paper ? `needs ${riteHours} hours` : "needs 1 hour") : paper ? `${riteHours} hour${riteHours === 1 ? "" : "s"}. Paper Trail. Using the Warrant Card costs +1 Hour.` : "1 hour, once an Act.";
   add("rite", anchorUsed ? "Used this Act" : riteName, riteDetail, riteOn);
   const conf = confidenceWhy(g, p);
   add("confidence", "Shared confidence", conf.detail, conf.enabled);
@@ -8272,6 +8537,7 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
       if (a.id === "return") continue;
       a.enabled = false;
       a.detail = "Finish the encounter first.";
+      delete a.hint;
     }
   }
   return list;
@@ -8334,15 +8600,16 @@ function personalWhy(g: Game, p: Player): { detail: string; enabled: boolean } {
     const names = stage.sites.map((id) => siteOf(id).name).join(" or ");
     return { detail: `needs ${names}`, enabled: false };
   }
-  if (p.hours < stage.hours) return { detail: `needs ${stage.hours} hours`, enabled: false };
+  if (p.hours < paidHours(g, stage.hours, p)) return { detail: `needs ${paidHours(g, stage.hours, p)} hours`, enabled: false };
   if (!canPay(p, stage.spend)) return { detail: `needs ${describePaid(stage.spend) || "its cost"}`, enabled: false };
   const cost = describePaid(stage.spend);
-  return { detail: cost ? `${stage.title}. ${stage.hours} hours, ${cost}.` : `${stage.title}. ${stage.hours} hours.`, enabled: true };
+  const hours = paidHours(g, stage.hours, p);
+  return { detail: cost ? `${stage.title}. ${hours} hours, ${cost}.` : `${stage.title}. ${hours} hours.`, enabled: true };
 }
 function doomWhyAction(g: Game, p: Player): { detail: string; enabled: boolean } {
   const offer = nextImpOffer(g, p);
   if (offer) {
-    const h = offer.hours;
+    const h = paidHours(g, offer.hours, p);
     return { detail: `Spend ${h} hour${h === 1 ? "" : "s"}. Advance a world imperative.`, enabled: true };
   }
   let needsHours = 0;
@@ -8356,7 +8623,7 @@ function doomWhyAction(g: Game, p: Player): { detail: string; enabled: boolean }
       if (stage.parts && rt.parts.includes(part.id)) continue;
       if (!part.sites.includes(p.site)) continue;
       sawPlace = true;
-      if (p.hours < part.hours) needsHours = part.hours;
+      if (p.hours < paidHours(g, part.hours, p)) needsHours = paidHours(g, part.hours, p);
       else if (!canPay(p, part.spend)) needsPay = describePaid(part.spend) || "its cost";
     }
   }
@@ -8377,7 +8644,7 @@ function confidenceWhy(g: Game, p: Player): { detail: string; enabled: boolean }
 function personalReady(g: Game, p: Player) {
   const stage = PROF_BY_ID[p.professionId]?.personal.stages[p.personalStage];
   if (!stage) return false;
-  if (p.hours < stage.hours) return false;
+  if (p.hours < paidHours(g, stage.hours, p)) return false;
   if (stage.sites.length && !stage.sites.includes(p.site)) return false;
   return canPay(p, stage.spend);
 }

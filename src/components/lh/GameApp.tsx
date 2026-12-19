@@ -39,15 +39,14 @@ import { shuffle } from "@/game/rng";
 import { SITE_BY_ID } from "@/game/world";
 import type { Draft, Game, SkillId } from "@/game/types";
 import { Play } from "@/components/lh/Play";
-import { SeatDebug, pageSeatId } from "@/components/lh/SeatDebug";
+import { SeatDebug, claimSeat, healSeatRoster, pageSeatId } from "@/components/lh/SeatDebug";
 import { Instructions } from "@/components/lh/Instructions";
 import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const SEATS_KEY = "londonhorror.seats.v1";
-const VER = "1.369";
+const VER = "1.370";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -204,23 +203,6 @@ function readStore(): SlotRec[] {
     writeGuard(notes);
   }
   return slots;
-}
-function claimSeat(id: string) {
-  try {
-    const raw = localStorage.getItem(SEATS_KEY);
-    let list: string[] = [];
-    if (raw) {
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) list = parsed.filter((s) => typeof s === "string");
-    }
-    if (list.includes(id)) return true;
-    if (list.length >= 10) return false;
-    list.push(id);
-    localStorage.setItem(SEATS_KEY, JSON.stringify(list));
-    return true;
-  } catch {
-    return false;
-  }
 }
 function writeStore(slots: SlotRec[]) {
   const id = seatAttr();
@@ -386,7 +368,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -524,6 +506,7 @@ export function GameApp() {
   }
 
   useLayoutEffect(() => {
+    healSeatRoster();
     const memory = heldForThisSeat();
     const live = memory ?? readLive();
     if (!memory && live) {

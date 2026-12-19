@@ -4,6 +4,12 @@ import {
   accept,
   actions,
   advanceNight,
+  approachHint,
+  day1GoalOpen,
+  notePreviewTerms,
+  paidHours,
+  sheetHooks,
+  todayLead,
   buy,
   buyHolding,
   buyReagent,
@@ -420,6 +426,9 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
     setPortrait(false);
   };
   const narrow = useNarrowPhone();
+  useEffect(() => {
+    if (game.modal?.kind === "roll" && !game.flags.includes("seen-term:peril")) go(notePreviewTerms);
+  }, [game, go]);
   const [phoneSlot, setPhoneSlot] = useState<HTMLDivElement | null>(null);
   const p = game.players[game.active];
   const season = seasonCard(game.season);
@@ -711,6 +720,18 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               <p className="font-display text-xs tracking-[0.22em] text-copper">THE HOUR</p>
               <p className="text-sm text-parchment-dim">{p.passed ? "Passed" : game.phase}</p>
             </div>
+            {game.phase === "day" && !game.modal && day1GoalOpen(game) ? (
+              <div className="border border-copper p-2">
+                <p className="font-display text-xs tracking-[0.22em] text-copper">FIRST DAY</p>
+                <p className="text-sm leading-snug text-parchment">Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
+              </div>
+            ) : null}
+            {game.phase === "day" && !game.modal && todayLead(game) ? (
+              <div className="border border-line p-2">
+                <p className="font-display text-xs tracking-[0.22em] text-copper">{todayLead(game)!.heading}</p>
+                <p className="text-sm leading-snug text-parchment">{todayLead(game)!.line}</p>
+              </div>
+            ) : null}
             {game.phase === "day" && !game.modal ? (
               <div className="grid gap-2">
                 {actions(game).map((a) => {
@@ -725,6 +746,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                     >
                       <span className={`font-display ${a.id === "return" ? "text-copper" : primary ? "text-ink" : "text-parchment"}`}>{a.enabled || !a.detail ? a.label : `${a.label} (${/Repay the \d+s first\.$/.test(a.detail) ? a.detail : a.detail.replace(/\.$/, "")})`}</span>
                       {a.enabled ? <span className={`mt-0.5 block text-sm leading-snug ${primary ? "text-ink/80" : "text-parchment-dim"}`}>{a.detail}</span> : null}
+                      {a.enabled && a.hint ? <span className={`mt-0.5 block text-sm leading-snug ${primary ? "text-ink/80" : "text-copper"}`}>{a.hint}</span> : null}
                     </button>
                   );
                 })}
@@ -842,12 +864,13 @@ function Stat({ k, v, high }: { k: string; v: string; high?: boolean }) {
 
 function ritualBlock(game: Game, p: Player, kind: "ward" | "cleanse" | "great"): { label: string; enabled: boolean } {
   const q = ritualQuote(game, kind);
+  const hoursPaid = paidHours(game, q.hours, p);
   const st = game.sites[p.site]?.state ?? "normal";
   const sacred = SITE_BY_ID[p.site]?.type === "sacred" && st !== "corrupted";
   const discountName = p.professionId === "vicar" ? "Vicar" : (PROF_BY_ID[p.professionId]?.passives.find((x) => x.id === "ritual_reagent")?.name ?? "");
   const name = kind === "ward" ? "Ward" : kind === "cleanse" ? "Cleanse" : "Great Cleansing";
   const reagent = `${q.reagent} Reagent${q.reagent === 1 ? "" : "s"}`;
-  const hours = `${q.hours} hour${q.hours === 1 ? "" : "s"}`;
+  const hours = `${hoursPaid} hour${hoursPaid === 1 ? "" : "s"}`;
   const whyBits = [sacred && kind !== "great" ? "Sacred" : "", kind !== "great" ? discountName : ""].filter(Boolean);
   const whyBit = whyBits.length ? `, ${whyBits.join(", ")}` : "";
   const sacredNote = sacred ? ", Sacred" : "";
@@ -855,7 +878,7 @@ function ritualBlock(game: Game, p: Player, kind: "ward" | "cleanse" | "great"):
     kind === "great"
       ? `${name} (3 Reagents + 1 Arcane${sacredNote}, 3 hours)`
       : `${name} (${reagent}${whyBit}, ${hours})`;
-  const risk = kind === "ward" ? "" : extendedRisk(game, q.hours).trim();
+  const risk = kind === "ward" ? "" : extendedRisk(game, hoursPaid).trim();
   const labeled = risk ? `${ready} · ${risk}` : ready;
   const shut = (why: string) => ({ label: `${name} (${why})`, enabled: false });
   if (p.atSea) return shut("cannot be worked at sea");
@@ -865,8 +888,9 @@ function ritualBlock(game: Game, p: Player, kind: "ward" | "cleanse" | "great"):
   if (st === "abandoned") return shut("an abandoned site will not hold a rite");
   if (kind === "great" && (p.reagents < q.reagent || p.evidence.A < 1)) return shut(sacred ? "needs 3 Reagents + 1 Arcane, Sacred" : "needs 3 Reagents + 1 Arcane");
   if (p.reagents < q.reagent) return shut(`needs ${q.reagent} Reagent${q.reagent === 1 ? "" : "s"}${whyBit}`);
-  if (p.hours < q.hours) return shut(`needs ${q.hours} hour${q.hours === 1 ? "" : "s"}`);
-  return { label: labeled, enabled: true };
+  if (p.hours < hoursPaid) return shut(`needs ${hoursPaid} hour${hoursPaid === 1 ? "" : "s"}`);
+  const hint = kind === "ward" && p.professionId === "vicar" ? "Triggers The Door Is Shut" : kind === "cleanse" && p.professionId === "vicar" ? "Your Calling's strength" : "";
+  return { label: hint ? `${labeled} · ${hint}` : labeled, enabled: true };
 }
 
 function Btn({ children, onClick, disabled }: { children: string; onClick: () => void; disabled?: boolean }) {
@@ -1052,6 +1076,7 @@ function Modals({
                     ) : (
                       <span className="font-display">{a.label}</span>
                     )}
+                    {approachHint(game, a) ? <span className="mt-0.5 block text-sm leading-snug text-copper">{approachHint(game, a)}</span> : null}
                     {a.blocked ? <span className="mt-1 block text-sm text-parchment-dim">{a.blocked}</span> : null}
                     <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen ? phen.odds : preview.odds}</span>
                     {phen ? <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen.stake}</span> : null}
@@ -1354,6 +1379,12 @@ function Modals({
     return (
       <Shell title="The Morning Chronicle">
         <p data-dateline="" className="font-display text-xs tracking-[0.22em] text-copper">London{season ? ` · ${season.month}` : ""} · Day {game.day} · Act {game.act}</p>
+        {day1GoalOpen(game) ? (
+          <div className="border border-copper p-2">
+            <p className="font-display text-xs tracking-[0.22em] text-copper">FIRST DAY</p>
+            <p>Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
+          </div>
+        ) : null}
         {body.map((l) => (
           <p key={l}>{l}</p>
         ))}
@@ -1419,6 +1450,7 @@ function Modals({
           <button key={o.id} type="button" autoFocus={o.id.startsWith("harbour-pay:")} data-night-choice={nightChoice ? o.id : undefined} data-harbour={harbour ? o.id : undefined} disabled={!!o.blocked} className="min-h-11 w-full border border-line px-3 py-2 text-left disabled:pointer-events-none disabled:opacity-40" onClick={() => go((g) => fork(repairEmptyNight(g), o.id))}>
             <span className="font-display">{readLedger(o.label)}</span>
             <span className="mt-0.5 block text-sm text-parchment-dim">{readLedger(o.blocked || o.detail)}</span>
+            {o.id === "case" && p.professionId === "inspector" ? <span className="mt-0.5 block text-sm text-copper">Extra Evidence on Full</span> : null}
           </button>
         ))}
       </Shell>
@@ -1512,6 +1544,9 @@ function Modals({
           <p key={x.id} className="text-sm">
             {x.name}. {x.text}
           </p>
+        ))}
+        {sheetHooks(p).map((hook) => (
+          <p key={hook.name} className="text-sm text-copper">{hook.spent ? `${hook.name} spent today` : `${hook.name} ready`}</p>
         ))}
         <p className="text-sm">
           <span className="text-copper">{prof?.rite.name}.</span> {prof?.rite.text}

@@ -81,6 +81,8 @@ export const MANUAL_PAGES: ManualPage[] = [
       "The lamplighters pass along the cobbles — London is After Dark.",
       "Safe lodging is a bed you can pay for. Exposed lodging lets the night tax Health or Sanity.",
       "The first to pass takes the lamp and 1 shilling. One night adds at most +4 Terror.",
+      "FIRST DAY: Travel to a site, take on what waits there, and gather your first Evidence before nightfall. The first Evidence on Day 1 gives +1 XP, once per game.",
+      "Each Day, your first daytime action other than Travel that costs 2 or more Hours costs 1 fewer Hour.",
     ],
     sections: [
       {
@@ -220,6 +222,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "An Omen is the night naming one site to worsen. A ward already there stops it. A Breach is a corrupted place struck again, and it spreads to a neighboring site.",
       "When a foe worsens a site, the Night Telegram names the foe and the site under Antagonists and under Site Changes.",
       "Harbour Dues. Pay 2s, or lose 1 Standing in Docks & Limehouse. Pay 3s when Terror is 10 or more.",
+      "The Night choice shows each option's odds as exact counts: Quiet, site worsens, and Terror, out of 20 (out of 400 under Paranoia).",
     ],
     rows: [
       { pin: 1, label: "Pass the day" },
@@ -248,6 +251,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "The Terror gauge notches at 8 and at 12. At Terror 8, tests gain +1 Peril. At Terror 12, they gain +2 Peril.",
       "At Terror 10 and above, a natural 12 also lets the city slip. The test fails as usual, and one more thing happens: your next test is at a disadvantage, you lose 2 Sanity, you lose 1 Standing here, or the World Imperative's next page opens. The Gothic Novelist's weakness lets the city slip on a natural 12 at any Terror.",
       "As Terror climbs past 4 and 8, the table darkens, the gaslamps gutter, and the city's tone turns stark.",
+      "TODAY'S LEAD names one London site each dawn. Your first test there today is at +1.",
     ],
     rows: [
       { pin: 1, label: "A rumour on the Embankment" },

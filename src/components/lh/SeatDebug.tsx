@@ -41,6 +41,114 @@ export function pageSeatId() {
   return pageSeat;
 }
 
+const SEATS_KEY = "londonhorror.seats.v1";
+const SEAT_CAP = 12;
+type SeatHold = { id: string; lastUsedAt: number };
+
+function validSeatName(id: string) {
+  return /^[a-z0-9]{1,16}$/.test(id);
+}
+function retiredSeat(id: string) {
+  return /^nix\d*$/.test(id) || /^rose\d+$/.test(id);
+}
+function dropSeatKeys(id: string) {
+  localStorage.removeItem(`londonhorror.seat.v1.${id}`);
+  localStorage.removeItem(`londonhorror.draft.v1.${id}`);
+  localStorage.removeItem(`londonhorror.draft-notice.v1.${id}`);
+  localStorage.removeItem(`londonhorror.live.v1.${id}`);
+}
+function parseSeatRoster(raw: string | null): SeatHold[] {
+  if (!raw) return [];
+  const parsed = JSON.parse(raw) as unknown;
+  if (!Array.isArray(parsed)) return [];
+  const seen = new Set<string>();
+  const list: SeatHold[] = [];
+  for (const entry of parsed) {
+    let id = "";
+    let lastUsedAt = 0;
+    if (typeof entry === "string") id = entry.toLowerCase();
+    else if (entry && typeof entry === "object") {
+      const hold = entry as { id?: unknown; lastUsedAt?: unknown };
+      if (typeof hold.id === "string") id = hold.id.toLowerCase();
+      if (typeof hold.lastUsedAt === "number" && Number.isFinite(hold.lastUsedAt)) lastUsedAt = hold.lastUsedAt;
+    }
+    if (!validSeatName(id) || seen.has(id)) continue;
+    seen.add(id);
+    list.push({ id, lastUsedAt });
+  }
+  return list;
+}
+function writeSeatRoster(list: SeatHold[]) {
+  localStorage.setItem(SEATS_KEY, JSON.stringify(list));
+}
+export function healSeatRoster() {
+  try {
+    const raw = localStorage.getItem(SEATS_KEY);
+    const parsed = parseSeatRoster(raw);
+    const open = pageSeatId();
+    const kept: SeatHold[] = [];
+    let changed = raw !== null && raw !== JSON.stringify(parsed);
+    for (const seat of parsed) {
+      if (retiredSeat(seat.id) && seat.id !== open) {
+        dropSeatKeys(seat.id);
+        changed = true;
+      } else kept.push(seat);
+    }
+    if (changed || (raw !== null && raw !== JSON.stringify(kept))) writeSeatRoster(kept);
+    return kept;
+  } catch {
+    return [];
+  }
+}
+export function claimSeat(id: string) {
+  try {
+    const seat = id.toLowerCase();
+    if (!validSeatName(seat)) return false;
+    const list = healSeatRoster();
+    const now = Date.now();
+    const known = list.findIndex((entry) => entry.id === seat);
+    if (known >= 0) {
+      list[known] = { id: seat, lastUsedAt: now };
+      writeSeatRoster(list);
+      return true;
+    }
+    if (list.length >= SEAT_CAP) {
+      const open = pageSeatId();
+      const others = list.filter((entry) => entry.id !== open);
+      const plain = others.filter((entry) => !entry.id.startsWith("rose"));
+      const pool = plain.length ? plain : others;
+      let evict = pool[0];
+      for (const entry of pool) {
+        if (entry.lastUsedAt < evict.lastUsedAt) evict = entry;
+      }
+      if (evict) {
+        dropSeatKeys(evict.id);
+        const at = list.findIndex((entry) => entry.id === evict.id);
+        if (at >= 0) list.splice(at, 1);
+      }
+    }
+    list.push({ id: seat, lastUsedAt: now });
+    writeSeatRoster(list);
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function freeStaleSeats() {
+  const open = pageSeatId();
+  if (!open) return;
+  try {
+    const list = healSeatRoster();
+    for (const seat of list) {
+      if (seat.id !== open) dropSeatKeys(seat.id);
+    }
+    const keep = list.find((seat) => seat.id === open) ?? { id: open, lastUsedAt: Date.now() };
+    writeSeatRoster([keep]);
+  } catch {
+    /* the roster stays as this browser last wrote it */
+  }
+}
+
 function debugOpenKey() {
   const id = pageSeatId();
   return id ? `londonhorror.debug.v1.${id}` : "";
@@ -570,6 +678,9 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
             </button>
             <button type="button" data-save-test="log" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugFillLog)}>
               Fill log (310 lines)
+            </button>
+            <button type="button" data-save-test="free-seats" className="min-h-11 w-full border border-line font-display text-sm text-parchment" onClick={() => freeStaleSeats()}>
+              Free stale seats
             </button>
           </div>
           <div className="space-y-2">
