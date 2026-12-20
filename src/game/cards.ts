@@ -328,8 +328,13 @@ export const COMMISSIONS: CommissionDef[] = [
   { id: "C13", name: "The Greenwich Meridian Slip", patron: "Royal Observatory, Greenwich", text: "Bring Chart Evidence from two seas to prove the Observatory clocks have not lied.", deliver: ["L-DL4"], vp: 4, perk: "" },
   { id: "C14", name: "The Surgeon's Ledger", patron: "The London Hospital", text: "Deliver Forensic Evidence from a Blighted or worse site before the hospital closes the ward.", deliver: ["L-WC2"], vp: 4, perk: "" },
   { id: "C15", name: "The Private Auction", patron: "The Belgravia Salon", text: "Bring an Arcane find to Belgravia before a rival collector claims the lot.", deliver: ["L-MB1"], vp: 4, perk: "" },
-  { id: "C16", name: "Clear the Mudflats", patron: "West India Docks", text: "Banish a horror along Docks & Limehouse and report back to the quay.", deliver: ["L-DL1"], vp: 4, perk: "" },
+  { id: "C16", name: "Clear the Mudflats", patron: "West India Docks", text: "Banish a horror along the Docks & Limehouse waterfront and report back to the quay.", deliver: ["L-DL1"], vp: 4, perk: "" },
   { id: "C17", name: "The Borough Playbill", patron: "Borough Music Hall", text: "Gather Testimony at two Society sites before the morning edition goes to press.", deliver: ["L-SB2"], vp: 4, perk: "" },
+  { id: "C18", name: "The Lamplighter's Missing Round", patron: "The Parish Vestry of Whitechapel", text: "Three lamps on Commercial Street went dark on the same night, and the lamplighter has not come home. Ward Christ Church, Spitalfields and bring word to the vestry.", deliver: ["L-WC3"], vp: 4, perk: "" },
+  { id: "C19", name: "The Anatomy School's Quiet Purchase", patron: "A surgeon who signs no name", text: "A private anatomy school will pay for 2 Forensic Evidence, and asks no questions about where it was found. Deliver it to The London Hospital.", deliver: ["L-WC2"], vp: 4, perk: "" },
+  { id: "C20", name: "The Admiralty's Sealed Packet", patron: "The Admiralty", text: "A sealed packet must reach West India Docks before the packet boat sails. Take up this Commission at a Telegraph office, and carry it there yourself.", deliver: ["L-DL1"], vp: 4, perk: "" },
+  { id: "C21", name: "The Salon Wager", patron: "The Belgravia Salon", text: "A wager is laid in Belgravia: that you can stand before a horror and see it banished. Banish a horror in Mayfair & Belgravia, then collect at the Salon.", deliver: ["L-MB1"], vp: 4, perk: "" },
+  { id: "C22", name: "The Crossing-Sweeper's Shilling Fund", patron: "The crossing-sweepers of the City", text: "The children who sweep the City crossings are owed 3s by a gentleman who will not pay. Bring 2 Testimony and 3s to St Paul's Cathedral.", deliver: ["L-TC2"], vp: 4, perk: "" },
 ];
 
 export const IMP_BY_ID = Object.fromEntries(IMPERATIVES.map((i) => [i.id, i]));

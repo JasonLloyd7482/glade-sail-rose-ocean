@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { EVIDENCE_NOTE, WithEvidence } from "@/components/lh/EvidenceNote";
 import { QUICK_STUDY_TEXT } from "@/game/people";
+import { resetHints } from "@/game/hints";
+import { playSfx } from "@/game/sound";
 
 type Swatch = "gold" | "gutter" | "cold" | "sick" | "out";
 
@@ -83,6 +85,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "The first to pass takes the lamp and 1 shilling. One night adds at most +4 Terror.",
       "FIRST DAY: Travel to a site, take on what waits there, and gather your first Evidence before nightfall. The first Evidence on Day 1 gives +1 XP, once per game.",
       "Each Day, your first daytime action other than Travel that costs 2 or more Hours costs 1 fewer Hour.",
+      "The Hour pips beside your Hours show what is left, and each action shows the Hours it will spend.",
     ],
     sections: [
       {
@@ -118,7 +121,7 @@ export const MANUAL_PAGES: ManualPage[] = [
     sections: [
       {
         heading: "Before the hunt",
-        text: "Character creation is not yet the game. A Calling is your profession and starting board: Strength, Charm, Lore, Perception, Intelligence, Willpower, Skills, Health and Sanity, purse, income, starting site, kit, passives and rite. Sanity at 0 is the same end as Health at 0: a final stand, one act that will succeed, then the lamp passes.",
+        text: "Character creation is not yet the game. A Calling is your profession and starting board: Strength, Charm, Lore, Perception, Intelligence, Willpower, Skills, Health and Sanity, purse, income, starting site, kit, passives and rite. Sanity at 0 is the same end as Health at 0: a final stand, one act that will succeed, then the lamp passes. The stars in the upper right of each Calling card show its difficulty: ★ is straightforward, ★★ asks more of you, and ★★★ is the most demanding. BEGINNER marks a Calling suited to a first game; the two marks are separate.",
       },
       {
         heading: "A Past",
@@ -198,6 +201,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "A Crowded mark with a moon empties After Dark. Once a day, a Full Success on a Site Action or Search while Isolated After Dark earns +1 Evidence of that site's kind.",
       "Stealth 4 or higher may Slip away from one encounter a day, never from a Manifestation.",
       "Some rewards offer a fork: Play it safe keeps the usual reward; Press your luck adds a bonus for the cost shown on the button.",
+      "Each tested choice shows its Roll Anatomy: your Score, the Peril, and which die faces give a Full Success, a Complicated result or a Fail.",
     ],
     rows: [
       { pin: 1, label: "Clean success 8 in 12, costly 2 in 12, fail 2 in 12" },
@@ -255,6 +259,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "At Terror 10 and above, a natural 12 also lets the city slip. The test fails as usual, and one more thing happens: your next test is at a disadvantage, you lose 2 Sanity, you lose 1 Standing here, or the World Imperative's next page opens. The Gothic Novelist's weakness lets the city slip on a natural 12 at any Terror.",
       "As Terror climbs past 4 and 8, the table darkens, the gaslamps gutter, and the city's tone turns stark.",
       "TODAY'S LEAD names one London site each dawn. Your first test there today is at +1.",
+      "The Chronicle button reopens this morning's Morning Chronicle at any time during the day.",
     ],
     rows: [
       { pin: 1, label: "A rumour on the Embankment" },
@@ -287,6 +292,76 @@ export const MANUAL_PAGES: ManualPage[] = [
       "Answer a crisis before its nights run out. Ward the roof you mean to sleep under. Do not test the same stat or skill twice in a row.",
       "When you deliver a Commission, choose one reward: Take the deeds (+4 VP in London, +6 VP overseas), Take their favour (+2 Standing, +2s), or Claim the relic (1 Relic, +1 VP).",
       "The long lookup tables live in Help, at the table. The lamp is lit. The day can begin.",
+    ],
+  },
+  {
+    id: 9,
+    title: "Your First Day in London",
+    note: "Ada reads the hours as a clerk reads a ledger.",
+    rules: [
+      "Dawn: the Morning Chronicle opens the day. Read the Terror, the rumour, and any crisis with its Answer.",
+      "Travel: open Travel, chain a route, and land at the last site. Walking, cab and river legs cost different Hours and fares.",
+      "Site Actions: each site has its own action, with its Hours printed on the button. Some offer a choice.",
+      "Encounters: Investigate draws an encounter. Pick an approach, read the odds, and roll.",
+      "Evidence: Testimony, Forensic, Arcane and Chart. A complete Casebook set is worth Victory Points.",
+      "Dusk: at 2 Hours or fewer the lamplighters pass. Pass the day when you are ready; the first to pass takes the lamp tomorrow and 1 shilling.",
+      "A sample first day: travel to a site with a crisis, answer it, investigate once, and keep 1 Hour to reach a safe bed.",
+    ],
+  },
+  {
+    id: 10,
+    title: "Reading a Roll & Managing Peril",
+    note: "The die is small. The margin is everything.",
+    rules: [
+      "Roll a d12 and add Peril. That total is the Target. Compare it with your Score.",
+      "Full Success: your Score beats the Target. Complicated: the Score equals the Target or is 1 lower. Fail: the Target is 2 or more higher.",
+      "A natural 1 is never a Fail; it counts as Complicated at worst. A natural 12 always fails.",
+      "Peril comes from what stands Against you: Terror, the dark, Isolation, the site, and the card.",
+      "The Roll Anatomy under each choice lists which die faces give each result.",
+      "After a Fail, Reroll, once may appear if a Trait, Boon or companion allows it. At a Society site, a Letter of Introduction can turn a Complicated result into a Full Success.",
+      "Strain: two tests using the same stat or skill in a row. The second is Strain −2.",
+    ],
+  },
+  {
+    id: 11,
+    title: "Terror, Wards, Breaches & Confrontations",
+    note: "The city keeps its own count.",
+    rules: [
+      "Terror is the city's doom clock. At 15, London is lost.",
+      "The Terror gauge notches at 8 and at 12. At Terror 8, tests gain +1 Peril. At Terror 12, they gain +2 Peril.",
+      "A Ward costs 1 Reagent and 1 hour. A ward already on a site stops the night's Omen there.",
+      "A Breach is a corrupted place struck again, and it spreads to a neighbouring site. You choose where it spreads.",
+      "Cleanse improves a site one step. Great Cleansing turns a Corrupted or Infested site Sanctified.",
+      "A Confrontation is fought in rounds against a horror at its site. Hits wear it down; a banish ends it.",
+    ],
+  },
+  {
+    id: 12,
+    title: "Nightfall, The Omen, Heirs & Successors",
+    note: "The telegram arrives whether or not you are ready.",
+    rules: [
+      "At night, choose Sleep, Keep watch alone, or Keep watch together. Then the Night Roll is a d20.",
+      "Safe lodging is a bed you can pay for, or a roof the site already makes safe. Exposed lodging lets the night tax Health or Sanity.",
+      "The Omen names one site to worsen. A ward there stops it.",
+      "The Night Telegram reports the lodging, the Night Roll, Omens, Breaches and what the city did.",
+      "If an investigator falls, the Night Telegram heads the loss with LOST TONIGHT. A successor picks up the coat from two offered Callings.",
+      "The successor inherits half the purse, half the Evidence, and the companion if the companion stays. The fallen investigator's portrait stays with them.",
+    ],
+  },
+  {
+    id: 13,
+    title: "Saving, Slots & Beginner's Survival Tips",
+    note: "The lamp is kept where you left it.",
+    rules: [
+      "There are three save slots. Continue opens a slot; Overwrite asks first, and the old game stays until the new one reaches its first dawn.",
+      "Save and return to Title keeps your place. A draft investigator can be resumed from Save slots.",
+      "Sound and hints are kept on this device, apart from your saves.",
+      "Keep a safe bed in mind before dusk.",
+      "Do not test the same stat or skill twice in a row.",
+      "Answer a crisis before its nights run out.",
+      "Ward the roof you mean to sleep under.",
+      "Read the odds before you roll, and keep a reroll for a Fail that hurts.",
+      "Watch the Terror notches at 8 and 12.",
     ],
   },
 ];
@@ -511,6 +586,26 @@ function PageBody({ page }: { page: ManualPage }) {
   );
 }
 
+function ResetHints() {
+  const [note, setNote] = useState("");
+  return (
+    <div className="mt-2">
+      <button
+        type="button"
+        className="lh-manual-btn min-h-11"
+        onClick={() => {
+          resetHints();
+          setNote("Hints reset.");
+          window.setTimeout(() => setNote(""), 2000);
+        }}
+      >
+        Reset hints
+      </button>
+      {note ? <p className="mt-1 text-sm text-parchment-dim">{note}</p> : null}
+    </div>
+  );
+}
+
 export function Instructions({ version, onClose, closeHint = "Back to Title" }: { version: string; onClose: () => void; closeHint?: string }) {
   const [pageNo, setPageNo] = useState(1);
   const [indexOpen, setIndexOpen] = useState(false);
@@ -525,10 +620,10 @@ export function Instructions({ version, onClose, closeHint = "Back to Title" }: 
             Page {page.id} of {last}
           </p>
           <div className="lh-manual-tools">
-            <button type="button" data-page-list="" className="lh-manual-btn" aria-expanded={indexOpen} onClick={() => setIndexOpen((open) => !open)}>
+            <button type="button" data-page-list="" className="lh-manual-btn" aria-expanded={indexOpen} onClick={() => { playSfx("page"); setIndexOpen((open) => !open); }}>
               {indexOpen ? "Hide pages" : "Pages"}
             </button>
-            <button type="button" data-manual-close="" className="lh-manual-btn" onClick={onClose}>
+            <button type="button" data-manual-close="" className="lh-manual-btn" onClick={() => { playSfx("page"); onClose(); }}>
               Close
               <span className="lh-manual-back">{closeHint}</span>
             </button>
@@ -545,6 +640,7 @@ export function Instructions({ version, onClose, closeHint = "Back to Title" }: 
                     className="lh-manual-btn"
                     aria-current={item.id === page.id ? "page" : undefined}
                     onClick={() => {
+                      playSfx("page");
                       setPageNo(item.id);
                       setIndexOpen(false);
                     }}
@@ -604,13 +700,14 @@ export function Instructions({ version, onClose, closeHint = "Back to Title" }: 
         </article>
         <footer className="lh-manual-bar lh-manual-foot">
           <div className="flex gap-2">
-            <button type="button" data-prev="" className="lh-manual-btn flex-1" disabled={page.id === 1} onClick={() => setPageNo((n) => Math.max(1, n - 1))}>
+            <button type="button" data-prev="" className="lh-manual-btn flex-1" disabled={page.id === 1} onClick={() => { playSfx("page"); setPageNo((n) => Math.max(1, n - 1)); }}>
               Previous Page
             </button>
-            <button type="button" data-next="" className="lh-manual-btn is-next flex-1" disabled={page.id === last} onClick={() => setPageNo((n) => Math.min(last, n + 1))}>
+            <button type="button" data-next="" className="lh-manual-btn is-next flex-1" disabled={page.id === last} onClick={() => { playSfx("page"); setPageNo((n) => Math.min(last, n + 1)); }}>
               Next Page
             </button>
           </div>
+          <ResetHints />
           <p data-edition="">Edition v{version}</p>
         </footer>
       </div>

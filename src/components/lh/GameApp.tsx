@@ -43,12 +43,14 @@ import type { Draft, Game, SkillId } from "@/game/types";
 import { Play } from "@/components/lh/Play";
 import { SeatDebug, claimSeat, healSeatRoster, pageSeatId } from "@/components/lh/SeatDebug";
 import { Instructions } from "@/components/lh/Instructions";
+import { SoundToggles } from "@/components/lh/SoundToggles";
+import { bindAudioUnlock, playSfx } from "@/game/sound";
 import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.401";
+const VER = "1.402";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -370,7 +372,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -543,6 +545,10 @@ export function GameApp() {
       }
     }
     setLiveBoot(true);
+  }, []);
+
+  useEffect(() => {
+    bindAudioUnlock();
   }, []);
 
   useEffect(() => {
@@ -1067,9 +1073,12 @@ export function GameApp() {
                 <button type="button" className="min-h-11 w-full max-w-xs border border-line px-4 font-display tracking-wide text-parchment" onClick={() => { setTossSlot(null); setPendingSave(false); setView("slots"); }}>
                   Save slots
                 </button>
-                <button type="button" data-instructions-open="" className="min-h-11 w-full max-w-xs border border-copper px-4 font-display tracking-wide text-parchment" onClick={() => { setEraseAsk(null); setManual(true); }}>
+                <button type="button" data-instructions-open="" className="min-h-11 w-full max-w-xs border border-copper px-4 font-display tracking-wide text-parchment" onClick={() => { playSfx("page"); setEraseAsk(null); setManual(true); }}>
                   Instructions
                 </button>
+                <div className="mt-3 flex w-full max-w-xs flex-wrap justify-center gap-2">
+                  <SoundToggles />
+                </div>
                 {[0, 1, 2].map((i) => {
                   const rec = slots[i];
                   return (
@@ -1311,6 +1320,7 @@ function SlotBoard({
           return (
             <article key={i} className="border border-line p-3">
               <p className="font-display text-lg text-parchment">{rec ? filledSlotLine(i + 1, slotLine(rec)) : draftOnly ? draftSlotLine(i + 1, PROF_BY_ID[draft?.game.draft?.professionId ?? ""]?.name) : `Slot ${i + 1} · empty`}</p>
+              {rec && draft ? <p data-draft-waiting="" className="mt-1 text-sm italic text-parchment-dim">Draft waiting</p> : null}
               {dropped[i] ? <p data-smuggler-draft="" className="mt-2 text-parchment">{dropped[i]}</p> : null}
               {notes[i] ? <p data-unreadable="" className="mt-2 text-parchment">{notes[i]}</p> : null}
               {viewing === i && rec ? (
@@ -1682,7 +1692,11 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-display text-xl text-parchment">{p.name}</span>
                       <span className="flex shrink-0 items-baseline gap-2">
-                        {callingStars(p.id) === 2 ? <span className="text-xs tracking-widest text-copper">★★</span> : null}
+                        {callingStars(p.id) ? (
+                          <span className="text-xs tracking-widest text-copper" aria-label={`Difficulty ${callingStars(p.id)} of 3`}>
+                            {callingStars(p.id) === 1 ? "★" : callingStars(p.id) === 2 ? "★★" : "★★★"}
+                          </span>
+                        ) : null}
                         {p.star ? <span className="text-xs tracking-widest text-copper">BEGINNER</span> : null}
                       </span>
                     </div>
@@ -1911,7 +1925,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             ) : (
               <p className="mt-3 text-sm italic">No encounter fires until the day begins. The sealed letter stays sealed.</p>
             )}
-            <button type="button" disabled={!ready} className="mt-4 min-h-11 bg-ink px-4 font-display text-parchment disabled:opacity-40" onClick={() => go(confirmInvestigator)}>
+            <button type="button" disabled={!ready} className="mt-4 min-h-11 bg-ink px-4 font-display text-parchment disabled:opacity-40" onClick={() => { playSfx("ink"); go(confirmInvestigator); }}>
               {successor ? "Take up the coat" : game.players.length + 1 < game.playerCount ? "Seat the next investigator" : "Begin the first dawn"}
             </button>
           </section>

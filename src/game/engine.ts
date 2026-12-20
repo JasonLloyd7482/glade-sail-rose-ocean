@@ -130,6 +130,31 @@ function hoursMax(g: Game, p: Player) {
   if ((p.traits.includes("hour") || p.traits.includes("ur-hour") || p.traits.includes("ag-hour")) && (g.day === 1 || g.day === 4 || g.day === 7)) h += 1;
   return h;
 }
+
+const NEW_COMMS = new Set(["C18", "C19", "C20", "C21", "C22"]);
+
+function stampDawn(g: Game, lines: string[]) {
+  g.modal = { kind: "dawn", lines };
+  g.dawnPaper = { day: g.day, lines: [...lines] };
+}
+
+function markWardFlag(p: Player) {
+  if (p.site === "L-WC3" && !p.flags.includes("c18-ward")) p.flags.push("c18-ward");
+}
+
+function markMayfairBanish(p: Player) {
+  if (areaOf(p.site) === "mayfair" && !p.flags.includes("c21-banish")) p.flags.push("c21-banish");
+}
+
+function markPacket(p: Player, id: string | null) {
+  if (id !== "C20") return;
+  if (siteOf(p.site).telegraph && !p.flags.includes("c20-packet")) p.flags.push("c20-packet");
+}
+
+function quietCityAllowed(g: Game) {
+  if (g.terror >= 10) return false;
+  return !g.nightLog.some((e) => e.title === "The world moves");
+}
 /** Paid Hours for a daytime action. Travel never uses this. */
 export function paidHours(g: Game, base: number, p: Player = P(g)) {
   if (g.phase !== "day" || base < 2 || p.flags.includes("first-long-used")) return base;
@@ -385,6 +410,7 @@ function blessChalk(g: Game, p: Player): string[] {
   badBatch(g, p);
   if (strong(p, "s_reagent_heal")) heal(p, 1, 0);
   rt.ward = true;
+  markWardFlag(p);
   if (has(p, "ward_sanity")) heal(p, 0, 1);
   const pr = g.pressures.find((x) => x.id === "P6" && x.site === p.site);
   if (pr) resolvePressure(g, p, pr.uid, true);
@@ -529,6 +555,7 @@ function settleReward(g: Game, id: string): Game {
   if (id === "reward-deeds") {
     const n = isLondon(areaOf(p.site)) ? 4 : 6;
     reward = addDeeds(g, p, n, "Take the deeds");
+    g.notice = `${c.name}: Take the deeds, +${n} VP.`;
   } else if (id === "reward-favour") {
     addStanding(g, p, areaOf(p.site), 2, true);
     const area = areaOf(p.site);
@@ -538,13 +565,17 @@ function settleReward(g: Game, id: string): Game {
     if (before > 0) box[p.id] = before - 1;
     p.shillings += 2;
     reward = "Take their favour (+2 Standing, +2s)";
+    g.notice = `${c.name}: Take their favour, +2 Standing, +2s.`;
   } else {
-    drawRelic(g, p);
+    const relicId = drawRelic(g, p);
     reward = addDeeds(g, p, 1, "Claim the relic");
+    const relicName = relicId ? RELICS.find((r) => r.id === relicId)?.name : "";
+    g.notice = relicName ? `${c.name}: Claim the relic, ${relicName}, +1 VP.` : `${c.name}: Claim the relic, +1 VP.`;
   }
   log(g, `Delivered: ${c.name}. ${reward}`);
   journal(g, p, `Delivered: ${c.name}.`);
   g.modal = null;
+  if (cid === "C21" && offerFinalStand(g)) return g;
   return endAction(g);
 }
 /** Free bed earned by Streetwise 4 at a Port or Rookery, and not by any earlier free roof. */
@@ -657,7 +688,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.401",
+    displayVersion: "1.402",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -1107,7 +1138,7 @@ export function confirmInvestigator(g0: Game): Game {
     if (Object.keys(g.sites).length === 0) return boot(g);
     g.screen = "play";
     g.draft = null;
-    if (!g.modal && g.phase === "dawn") g.modal = { kind: "dawn", lines: ["The lamp is lit. The day can begin."] };
+    if (!g.modal && g.phase === "dawn") stampDawn(g, ["The lamp is lit. The day can begin."]);
     return g;
   }
   const d = g.draft;
@@ -1303,7 +1334,7 @@ function boot(g: Game): Game {
   g.itemDeck = items.arr;
   g.rows.market = take(g, g.itemDeck, 4);
   tidyMarket(g, true);
-  const comm = shuffle(g.seed, COMMISSIONS.map((c) => c.id));
+  const comm = shuffle(g.seed, COMMISSIONS.map((c) => c.id).filter((id) => packed || !NEW_COMMS.has(id)));
   g.seed = comm.seed;
   g.commissionDeck = packed && comm.arr.length > 12 ? comm.arr.slice(0, 12) : comm.arr;
   g.rows.commissions = take(g, g.commissionDeck, g.playerCount === 4 ? 4 : 3);
@@ -1859,7 +1890,7 @@ function sealNight(g: Game, terrorBefore: number, clocksBefore: Record<string, n
   }
 }
 function settleQuiet(g: Game) {
-  const changed = g.terror !== (g.nightBase ?? g.terror);
+  const changed = g.terror !== (g.nightBase ?? g.terror) || !quietCityAllowed(g);
   if (!changed) return;
   for (const entry of g.nightLog) {
     if (!/The city is quiet/.test(entry.text)) continue;
@@ -2802,6 +2833,29 @@ export function previewRoll(g: Game, approachId: string, lead: boolean): { odds:
   return { odds: named.length ? `${odds} ${named.join(". ")}.` : odds, forYou: prep.forYou, against: prep.against, tested: true };
 }
 
+export function rollAnatomy(
+  g: Game,
+  approachId: string,
+  lead: boolean,
+): { score: number; peril: number; bands: { full: number[]; complicated: number[]; failure: number[] }; adv: boolean; dis: boolean } | null {
+  const modal = g.modal;
+  if (!modal || modal.kind !== "roll") return null;
+  const approach = dressApproaches(g, modal.approaches, modal.category).find((a) => a.id === approachId);
+  if (!approach) return null;
+  let basis = g;
+  if (approach.test && g.terror >= 12 && modal.ctx.type === "imp" && modal.ctx.stageIndex === 3) {
+    basis = clone(g);
+    hurt(basis, P(basis), 0, 2);
+  }
+  const prep = prepareTest(basis, approach, lead, modal.ctx, modal.category);
+  if (!prep.tested) return null;
+  const bands = { full: [] as number[], complicated: [] as number[], failure: [] as number[] };
+  if (!prep.adv && !prep.dis) {
+    for (let face = 1; face <= 12; face++) bands[judgeFace(prep.score, prep.peril, face)].push(face);
+  }
+  return { score: prep.score, peril: prep.peril, bands, adv: prep.adv, dis: prep.dis };
+}
+
 const PHEN_TAIL = "Full: +3 VP, a Seal, and a look at what comes next. Complicated: +2 VP and −1 Health, no Seal. Either one answers it. Fail: −2 Health, and it stays.";
 const PHEN_LAST = "This stakes your last Arcane: a Full or Complicated result breaks your complete Casebook set (−5 VP).";
 const PHEN_SOME = "This stakes 1 Arcane, spent only on a Full or Complicated result.";
@@ -3386,8 +3440,22 @@ function applyOutcome(
   braveTheDark(g, p, ctx, outcome, notes);
   const folded = foldXp(notes, bonusXp);
   if (cardId?.startsWith("xn")) {
-    prose = folded.filter(Boolean).join(". ");
-    if (prose && !/[.!?]$/.test(prose)) prose += ".";
+    const beat =
+      outcome === "full"
+        ? ({
+            xn1: { A: "The lid splits along the salt, and the oilcloth inside has kept its chart dry.", B: "The seal is Admiralty wax, broken once and pressed again by a hand that knew the stamp." },
+            xn2: { A: "The shot cracks down the Rookery, and the thing with too many elbows folds back into the fog it came from.", B: "The shutters hold, and the watchman finds his breath and tells you which way the thing went." },
+            xn3: { A: "Warmth comes back to her hands, and with it a whispered account of the cart's last stop.", B: "Under her nails is river-silt and a grey fibre no London mill would spin." },
+            xn4: { A: "He speaks softly behind his glove, and names the supplier of the pale vial before the song ends.", B: "The scent is laudanum, cut with something sweet and cold that no chemist sells." },
+            xn5: { A: "The chalk is ground bone, and the print beside it has too many joints to belong to any lodger here.", B: "You hold the corner until the footsteps fade, and the chalk marks are left for you to read." },
+            xn6: { A: "The blinds lift an inch, and a voice you have heard in the Salon trades a confidence for your courtesy.", B: "The door gives, and the seat is empty, but a folded chart and a warm coin remain." },
+          } as Record<string, { A: string; B: string }>)[cardId]?.[approach.id === "B" ? "B" : "A"]
+        : "";
+    if (beat) prose = beat;
+    else {
+      prose = folded.filter(Boolean).join(". ");
+      if (prose && !/[.!?]$/.test(prose)) prose += ".";
+    }
   }
   return { notes: folded, prose };
 }
@@ -3834,6 +3902,7 @@ function settleConfront(g: Game, outcome: "full" | "complicated" | "failure", ap
     notes.push(addDeeds(g, p, man.trophy, `${man.name} is banished`));
     if (isLondon(areaOf(p.site))) p.londonBanished += 1;
     if (areaOf(p.site) === "docks" && !p.flags.includes("docks-banish")) p.flags.push("docks-banish");
+    markMayfairBanish(p);
     if (man.human && strong(p, "s_human_f")) {
       gainEv(g, p, "F", 1);
       notes.push("+1 Forensic");
@@ -3955,9 +4024,10 @@ function drawRelic(g: Game, p: Player) {
   if (!id) {
     if (strong(p, "s_relic_keep")) p.xp += 2;
     else log(g, "The cabinet is bare.");
-    return;
+    return "";
   }
   giveRelic(g, p, id);
+  return id;
 }
 
 function applyEffs(g: Game, p: Player, effs: Eff[]): string[] {
@@ -5456,9 +5526,9 @@ function advanceNightNow(g0: Game, depth = 0): Game {
     const rose = g.terror > (g.nightBase ?? g.terror) || terrorRose(g);
     for (const entry of g.nightLog) {
       if (!/The city is quiet/.test(entry.text)) continue;
-      if (rose) entry.text = entry.text.replace(/\s*The city is quiet\.?/g, "").replace(/\s{2,}/g, " ").trim();
+      if (rose || !quietCityAllowed(g)) entry.text = entry.text.replace(/\s*The city is quiet\.?/g, "").replace(/\s{2,}/g, " ").trim();
     }
-    if (!rose && !g.nightLog.some((l) => /The city is quiet\./.test(l.text))) {
+    if (!rose && quietCityAllowed(g) && !g.nightLog.some((l) => /The city is quiet\./.test(l.text))) {
       g.nightLog.push({ title: "The city", text: "The city is quiet." });
     }
     sealNight(g, snapT, snapC, snapL);
@@ -5592,10 +5662,10 @@ export function nightTelegram(g: Game): TelegramLine[] {
     if (entry.title === "Dawn waits") continue;
     let text = entry.text.replace(/\s{2,}/g, " ").trim();
     if (!text) continue;
-    if (rose) text = text.replace(/\s*The city is quiet\.?/g, "").replace(/\s{2,}/g, " ").trim();
+    if (rose || !quietCityAllowed(g)) text = text.replace(/\s*The city is quiet\.?/g, "").replace(/\s{2,}/g, " ").trim();
     if (!text) continue;
     if (/^The city is quiet\.?$/.test(text)) {
-      lines.push({ heading: "The city", text: "The city is quiet." });
+      if (quietCityAllowed(g) && !rose) lines.push({ heading: "The city", text: "The city is quiet." });
       continue;
     }
     const bits = splitSentences(text);
@@ -5603,9 +5673,9 @@ export function nightTelegram(g: Game): TelegramLine[] {
     const face = text.match(/→\s*(\d+)\./)?.[1] ?? "";
     for (let i = 0; i < bits.length; i++) {
       const raw = bits[i]!.trim();
-      const bit = rose ? raw.replace(/\s*The city is quiet\.?/g, "").trim() : raw;
+      const bit = rose || !quietCityAllowed(g) ? raw.replace(/\s*The city is quiet\.?/g, "").trim() : raw;
       if (!bit || /^The city is quiet\.?$/.test(bit)) {
-        if (!rose && /^The city is quiet\.?$/.test(raw)) lines.push({ heading: "The city", text: "The city is quiet." });
+        if (!rose && quietCityAllowed(g) && /^The city is quiet\.?$/.test(raw)) lines.push({ heading: "The city", text: "The city is quiet." });
         continue;
       }
       const tm = bit.match(/^Terror (\d+) → (\d+) \(([+−])(\d+)\)\.?\s*(.*)$/);
@@ -5686,7 +5756,7 @@ export function nightTelegram(g: Game): TelegramLine[] {
     }
   }
   const sealed = g.flags.includes("telegram-ready") || g.nightLog.some((l) => /The city is quiet\./.test(l.text));
-  if (!rose && sealed) merged.push({ heading: "The city", text: "The city is quiet." });
+  if (!rose && sealed && quietCityAllowed(g)) merged.push({ heading: "The city", text: "The city is quiet." });
   const apart = (t: string) => /^[+−]\d+ Terror\b/.test(t) || t === "Dream Vision." || t === "The city is quiet." || / is now /.test(t) || /^Terror holds/.test(t) || /no spread/i.test(t);
   const joined: TelegramLine[] = [];
   for (const line of merged) {
@@ -5724,7 +5794,10 @@ export function nightTelegram(g: Game): TelegramLine[] {
   const ended = [...ordered, { heading: "The city", text: closer }];
   if (!lost.length) return ended;
   const names = lost.map((p) => p.name).join(", ");
-  return [{ heading: `LOST TONIGHT: ${names}`, text: names }, ...ended];
+  const text = lost
+    .map((p) => (p.atSea ? `Fell at sea on Night ${g.day}.` : `Fell at ${siteOf(p.site).name} on Night ${g.day}.`))
+    .join(" ");
+  return [{ heading: `LOST TONIGHT: ${names}`, text }, ...ended];
 }
 
 export function debugJump(g0: Game, day: number, phase: "dawn" | "day" | "night"): Game {
@@ -5758,7 +5831,7 @@ export function debugJump(g0: Game, day: number, phase: "dawn" | "day" | "night"
     lines.push(chronicleMood(g.terror));
     if (g.day === 1) lines.push(worldLine(g));
     pushSeasonDawn(g, lines);
-    g.modal = { kind: "dawn", lines };
+    stampDawn(g, lines);
   }
   if (phase === "night") {
     g.nightBase = g.terror;
@@ -5900,6 +5973,7 @@ export function debugSeason(g0: Game, id: string): Game {
     const lines = g.modal.lines.filter((l) => l !== CORDON_DAWN && l !== BANKS_DAWN);
     pushSeasonDawn(g, lines);
     g.modal = { ...g.modal, lines };
+    if (g.dawnPaper && g.dawnPaper.day === g.day) g.dawnPaper = { day: g.day, lines: [...lines] };
   }
   return g;
 }
@@ -6453,7 +6527,7 @@ function finishNight(g: Game): Game {
     const steps = terrorChronicle(g);
     return finish(g, true, ["Terror reached 15. London is lost.", steps, later].filter(Boolean).join(" "));
   }
-  g.modal = { kind: "dawn", lines };
+  stampDawn(g, lines);
   return g;
 }
 
@@ -6930,9 +7004,12 @@ function dismissDawnNow(g0: Game): Game {
 export function keepCommission(g0: Game, id: string | null): Game {
   const g = clone(g0);
   const p = g.players[g.players.length - 1];
-  if (id && p && p.commissions.length < 2) p.commissions.push(id);
+  if (id && p && p.commissions.length < 2) {
+    p.commissions.push(id);
+    markPacket(p, id);
+  }
   const lines = applyDawn(g);
-  g.modal = { kind: "dawn", lines };
+  stampDawn(g, lines);
   g.phase = "dawn";
   return g;
 }
@@ -6944,11 +7021,11 @@ function doActionNow(g0: Game, id: string): Game {
   if (id === "return") return resumeEncounter(g0);
   const g = clone(g0);
   if (g.phase !== "day" || g.result) return g0;
-  if (encounterPending(g) && id !== "sheet" && id !== "journal" && id !== "case" && id !== "help") {
+  if (encounterPending(g) && id !== "sheet" && id !== "journal" && id !== "case" && id !== "help" && id !== "paper") {
     g.notice = "Finish the encounter first.";
     return g;
   }
-  if (g.modal && !["help", "sheet", "journal", "case"].includes(g.modal.kind)) return g0;
+  if (g.modal && !["help", "sheet", "journal", "case", "paper"].includes(g.modal.kind)) return g0;
   const p = P(g);
   if (!p.alive || p.passed) return g0;
   if (id === "pass" || (id === "travel" && p.hours < 1)) {
@@ -7699,9 +7776,13 @@ function useRite(g: Game): Game {
     }
   } else if (id === "bell") {
     if (s.type === "sacred") improve(g, p.site);
-    else g.sites[p.site]!.ward = true;
+    else {
+      g.sites[p.site]!.ward = true;
+      markWardFlag(p);
+    }
   } else if (id === "ash") {
     g.sites[p.site]!.ward = true;
+    markWardFlag(p);
     gainEv(g, p, "A", 1);
     if (g.terror >= 10) addTaint(g, p, 1);
   } else if (id === "line") {
@@ -7758,6 +7839,7 @@ function useRite(g: Game): Game {
   } else if (id === "prayer") {
     heal(p, 0, 2);
     g.sites[p.site]!.ward = true;
+    markWardFlag(p);
     if (g.terror >= 10) hurt(g, p, 0, 1);
   } else if (id === "brawn") {
     heal(p, 3, 0);
@@ -8096,6 +8178,7 @@ export function useItem(g0: Game, index: number): Game {
     return g;
   } else if (id === "chalk") {
     g.sites[p.site]!.ward = true;
+    markWardFlag(p);
     item.uses -= 1;
   } else if (id === "holy") {
     p.flags.push("holy");
@@ -8143,6 +8226,7 @@ export function performRitual(g0: Game, kind: "ward" | "cleanse" | "great"): Gam
     log(g, `${p.name} spends ${paid} hour on the Ward. Hours left ${p.hours}.`);
     if (strong(p, "s_reagent_heal")) heal(p, 1, 0);
     g.sites[p.site]!.ward = true;
+    markWardFlag(p);
     if (has(p, "ward_sanity")) heal(p, 0, 1);
     const pr = g.pressures.find((x) => x.id === "P6" && x.site === p.site);
     if (pr) resolvePressure(g, p, pr.uid, true);
@@ -8247,6 +8331,7 @@ export function takeContract(g0: Game, index: number): Game {
   g.rows.commissions.splice(index, 1);
   if (g.commissionDeck.length) g.rows.commissions.push(g.commissionDeck.shift()!);
   p.commissions.push(id);
+  markPacket(p, id);
   g.modal = null;
   return endAction(g);
 }
@@ -8259,7 +8344,7 @@ function deliverNow(g0: Game, id: string): Game {
   const p = P(g);
   if (!commissionReady(g, p, id) || p.hours < 1) return g0;
   const c = COMMISSION_BY_ID[id]!;
-  const bill: Cost = id === "C1" ? { C: 2, A: 1 } : id === "C3" ? { C: 1 } : id === "C6" ? { A: 1 } : id === "C9" ? { C: 3 } : id === "C13" ? { C: 2 } : id === "C14" ? { F: 1 } : id === "C15" ? { A: 1 } : {};
+  const bill: Cost = id === "C1" ? { C: 2, A: 1 } : id === "C3" ? { C: 1 } : id === "C6" ? { A: 1 } : id === "C9" ? { C: 3 } : id === "C13" ? { C: 2 } : id === "C14" ? { F: 1 } : id === "C15" ? { A: 1 } : id === "C19" ? { F: 2 } : id === "C22" ? { T: 2, s: 3 } : {};
   if (!g.flags.includes("case-go") && breaksCasebook(p, bill)) {
     g.flags.push(`deliver-id:${id}`);
     g.modal = {
@@ -8283,6 +8368,9 @@ function deliverNow(g0: Game, id: string): Game {
   else if (id === "C13") pay(g, p, { C: 2 });
   else if (id === "C14") pay(g, p, { F: 1 });
   else if (id === "C15") pay(g, p, { A: 1 });
+  else if (id === "C19") pay(g, p, { F: 2 });
+  else if (id === "C22") pay(g, p, { T: 2, s: 3 });
+  else if (id === "C21") hurt(g, p, 0, 1);
   p.commissions = p.commissions.filter((x) => x !== id);
   const overseas = !isLondon(areaOf(p.site));
   g.flags = g.flags.filter((f) => !f.startsWith("reward-comm:"));
@@ -8316,6 +8404,11 @@ function commissionReady(g: Game, p: Player, id: string) {
   if (id === "C15") return p.evidence.A >= 1;
   if (id === "C16") return p.flags.includes("docks-banish");
   if (id === "C17") return p.flags.filter((f) => f.startsWith("society-site:")).length >= 2;
+  if (id === "C18") return p.flags.includes("c18-ward");
+  if (id === "C19") return canPay(p, { F: 2 });
+  if (id === "C20") return p.flags.includes("c20-packet");
+  if (id === "C21") return p.flags.includes("c21-banish");
+  if (id === "C22") return canPay(p, { T: 2, s: 3 });
   return false;
 }
 
@@ -8345,7 +8438,7 @@ export function resumeEncounter(g0: Game): Game {
   const g = clone(g0);
   const held = g.pending;
   if (!held || !waitingCard(held)) return g0;
-  if (g.modal && !["help", "sheet", "journal", "case"].includes(g.modal.kind)) return g0;
+  if (g.modal && !["help", "sheet", "journal", "case", "paper"].includes(g.modal.kind)) return g0;
   g.modal = held;
   g.pending = null;
   return g;
@@ -8467,6 +8560,7 @@ function finalStandNow(g0: Game, choice: string): Game {
     g.sites[p.site]!.manifestation = null;
     if (isLondon(areaOf(p.site))) p.londonBanished += 1;
     if (areaOf(p.site) === "docks" && !p.flags.includes("docks-banish")) p.flags.push("docks-banish");
+    markMayfairBanish(p);
     parts.push({ n: trophy, line: `+${trophy} VP: ${man?.name ?? "The horror"} is banished with the last of the strength.` });
   } else if (choice === "thread") {
     const prof = PROF_BY_ID[p.professionId]!;
@@ -8730,6 +8824,21 @@ export function sheetHooks(p: Player): { name: string; spent: boolean }[] {
   if (p.professionId === "strongman") hooks.push({ name: "I'll Take That", spent: !!p.used.soak });
   return hooks;
 }
+
+export function openPaper(g0: Game): Game {
+  const g = clone(g0);
+  if (g.modal || g.phase !== "day") return g0;
+  g.modal = { kind: "paper" };
+  return g;
+}
+
+export function closePaper(g0: Game): Game {
+  const g = clone(g0);
+  if (g.modal?.kind !== "paper") return g0;
+  g.modal = null;
+  return g;
+}
+
 export function notePreviewTerms(g0: Game): Game {
   const g = clone(g0);
   const modal = g.modal;

@@ -1,0 +1,45 @@
+import { useSyncExternalStore } from "react";
+import { getAudioPrefs, playSfx, setAudioPrefs, subscribeAudio } from "@/game/sound";
+
+function snap() {
+  const p = getAudioPrefs();
+  return `${p.sound ? 1 : 0}${p.ambience ? 1 : 0}`;
+}
+
+export function SoundToggles() {
+  const packed = useSyncExternalStore(subscribeAudio, snap, () => "10");
+  const sound = packed[0] === "1";
+  const ambience = packed[1] === "1";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        aria-label="Sound"
+        aria-pressed={sound}
+        className="min-h-11 border border-line px-3 font-display text-sm text-parchment"
+        onClick={() => {
+          const next = !sound;
+          setAudioPrefs({ sound: next, ambience: next ? ambience : false });
+          if (next) playSfx("brass");
+        }}
+      >
+        {sound ? "Sound: on" : "Sound: off"}
+      </button>
+      {sound ? (
+        <button
+          type="button"
+          aria-label="Ambience"
+          aria-pressed={ambience}
+          className="min-h-11 border border-line px-3 font-display text-sm text-parchment"
+          onClick={() => {
+            const next = !ambience;
+            setAudioPrefs({ ambience: next });
+            if (next) playSfx("brass");
+          }}
+        >
+          {ambience ? "Ambience: on" : "Ambience: off"}
+        </button>
+      ) : null}
+    </div>
+  );
+}

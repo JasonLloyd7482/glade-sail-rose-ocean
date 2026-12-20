@@ -202,7 +202,9 @@ function District({
           const man = rt?.manifestation ? MANIFESTS.find((m) => m.id === rt.manifestation?.id) : undefined;
           const foe = game.antagonists.find((a) => a.gone === 0 && a.site === s.id);
           const crisis = game.pressures.find((pr) => pr.site === s.id || (pr.id === "P1" && pr.area === s.area));
-          const note = [man?.name, foe ? ANTAGONISTS.find((a) => a.id === foe.id)?.name : "", crisis ? PRESSURES.find((x) => x.id === crisis.id)?.name : ""]
+          const crisisName = crisis ? PRESSURES.find((x) => x.id === crisis.id)?.name : "";
+          const crisisReward = crisis ? (PRESSURES.find((x) => x.id === crisis.id)?.reward ?? "").replace(/\.$/, "") : "";
+          const note = [man?.name, foe ? ANTAGONISTS.find((a) => a.id === foe.id)?.name : "", crisisName, crisisReward ? `Reward: ${crisisReward}` : ""]
             .filter(Boolean)
             .join(" · ");
           const crowdedHere = crowdNow(s, rt?.state, hours);

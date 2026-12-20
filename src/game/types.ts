@@ -512,6 +512,7 @@ export type Modal =
   | { kind: "sheet" }
   | { kind: "journal" }
   | { kind: "case" }
+  | { kind: "paper" }
   | { kind: "travel" }
   | { kind: "market" }
   | { kind: "rest" }
@@ -631,6 +632,8 @@ export interface Game {
     scores: { playerId: string; rows: ScoreRow[]; total: number; rank: string }[];
   };
   flags: string[];
+  /** Today's Morning Chronicle, kept so it can be reread. Older saves omit it. */
+  dawnPaper?: { day: number; lines: string[] };
 }
 
 export interface Draft {

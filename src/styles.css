@@ -159,6 +159,17 @@ html[data-lh-draft-2="1"] .lh-resume-2 {
   animation: fog-drift 14s ease-in-out infinite alternate;
 }
 
+@keyframes lh-chip {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .die-face,
   .fog-band,
