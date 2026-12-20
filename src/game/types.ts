@@ -671,6 +671,12 @@ export interface Game {
   overseasOmenHistory?: string[];
   /** London district rivalry. Older saves omit this. */
   blocTension?: BlocTensionState;
+  /** Fallen investigator's last site, inherited by a successor. Older saves omit this. */
+  lastLead?: {
+    siteId: string;
+    fallenName: string;
+    consumed?: boolean;
+  };
 }
 
 export type LondonAreaId = "whitechapel" | "mayfair" | "city" | "docks" | "southwark";

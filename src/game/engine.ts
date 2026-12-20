@@ -544,7 +544,9 @@ function spendHours(g: Game, p: Player, n: number, skipOrders = false) {
   noteLamp(g, p, before);
 }
 function carryLimit(p: Player) {
-  return p.traits.includes("sm-mule") || p.traits.includes("cp-mule") || p.traits.includes("ap-mule") || p.traits.includes("sc-salts") || p.traits.includes("oc-satchel") || p.traits.includes("ur-pockets") || p.traits.includes("of-quarter") || p.traits.includes("aq-curator") || p.traits.includes("sg-cache") ? 5 : 4;
+  const mule = p.traits.includes("sm-mule") || p.traits.includes("cp-mule") || p.traits.includes("ap-mule") || p.traits.includes("sc-salts") || p.traits.includes("oc-satchel") || p.traits.includes("ur-pockets") || p.traits.includes("of-quarter") || p.traits.includes("aq-curator") || p.traits.includes("sg-cache") || p.traits.includes("br-clerk") || p.traits.includes("ar-valet");
+  if (p.traits.includes("nv-clumsy") && !mule) return 3;
+  return mule ? 5 : 4;
 }
 function carryCap(p: Player): number {
   return carryLimit(p);
@@ -571,6 +573,24 @@ function applyV1404StartTraits(g: Game, p: Player) {
   if (p.traits.includes("oc-watch")) markInfamy(g, p, "southwark");
   if (p.traits.includes("ur-beadle")) markInfamy(g, p, "docks");
   if (p.traits.includes("rp-persona")) markInfamy(g, p, "mayfair");
+  applyV1406StartTraits(g, p);
+}
+function applyV1406StartTraits(g: Game, p: Player) {
+  if (p.traits.includes("dl-scandal")) markInfamy(g, p, "mayfair");
+  if (p.traits.includes("nv-galley")) p.shillings += 3;
+  if (p.traits.includes("nv-bad-reviews")) {
+    const box = g.standing.city ?? {};
+    g.standing.city = box;
+    box[p.id] = Math.max(0, (box[p.id] ?? 0) - 1);
+    markInfamy(g, p, "city");
+  }
+  if (p.traits.includes("br-enemies")) markInfamy(g, p, "city");
+  if (p.traits.includes("sr-jealousy")) markInfamy(g, p, "southwark");
+  if (p.traits.includes("ar-name")) markInfamy(g, p, "mayfair");
+  if (p.traits.includes("sr-locket")) {
+    const salts = p.items.find((i) => i.id === "salts");
+    if (salts) salts.uses = Math.max(salts.uses, 3);
+  }
 }
 function artUsed(p: Player, day: number) {
   return p.flags.includes(`art-used:${day}`);
@@ -744,6 +764,32 @@ export function callingArtState(g: Game, p: Player): { def: CallingArtDef; ready
       ? { def, ready: true, spent: false, reason: "Ready (0h)" }
       : { def, ready: false, spent: false, reason: "Needs a Port, Docks, Southwark, or 1s" };
   }
+  if (def.callingId === "darling") {
+    const ok = site.type === "society" || areaOf(p.site) === "mayfair";
+    return ok ? { def, ready: true, spent: false, reason: "Ready (0h)" } : { def, ready: false, spent: false, reason: "Stand at a Society site or in Mayfair." };
+  }
+  if (def.callingId === "novelist") {
+    return p.evidence.T > 0 || p.sanity > 1
+      ? { def, ready: true, spent: false, reason: "Ready (0h)" }
+      : { def, ready: false, spent: false, reason: "Needs 1 Testimony or Sanity above 1." };
+  }
+  if (def.callingId === "barrister") {
+    const ok = site.type === "institution" || site.type === "society" || areaOf(p.site) === "city";
+    return ok ? { def, ready: true, spent: false, reason: "Ready (0h)" } : { def, ready: false, spent: false, reason: "Stand at an Institution, Society site, or Temple." };
+  }
+  if (def.callingId === "siren") {
+    const ok = site.type === "society" || site.type === "rookery" || areaOf(p.site) === "southwark";
+    return ok ? { def, ready: true, spent: false, reason: "Ready (0h)" } : { def, ready: false, spent: false, reason: "Stand at a Society site, Rookery, or Southwark." };
+  }
+  if (def.callingId === "strongman") return { def, ready: true, spent: false, reason: "Ready anywhere (0h)." };
+  if (def.callingId === "captain") {
+    const ok = site.type === "port" || areaOf(p.site) === "docks" || !isLondon(site.area);
+    return ok ? { def, ready: true, spent: false, reason: "Ready (0h)" } : { def, ready: false, spent: false, reason: "Stand at a Port, Docks, or Overseas site." };
+  }
+  if (def.callingId === "aristocrat") {
+    const ok = isLondon(site.area) && (site.type === "society" || !!site.market || areaOf(p.site) === "mayfair");
+    return ok ? { def, ready: true, spent: false, reason: "Ready (0h)" } : { def, ready: false, spent: false, reason: "Stand at a London Society site, Market, or Mayfair." };
+  }
   return { def, ready: false, spent: false, reason: "Not ready" };
 }
 export function useCallingArt(g0: Game): Game {
@@ -754,8 +800,10 @@ function useCallingArtNow(g0: Game): Game {
   if (g.phase !== "day" || g.result) return g0;
   const p = P(g);
   const state = callingArtState(g, p);
-  if (!state?.ready) return g0;
+  const artFlag = state?.def.id;
+  if (!state || !state.ready || !artFlag || p.flags.includes(artFlag)) return g0;
   const def = state.def;
+  p.flags.push(artFlag);
   p.flags.push(`art-used:${g.day}`);
   if (def.callingId === "scholar") {
     if (p.evidence.C >= 1) gainEv(g, p, "C", -1);
@@ -849,6 +897,50 @@ function useCallingArtNow(g0: Game): Game {
     p.shillings += 2;
     p.flags.push(`art-buff:smuggler:${g.day}`);
     g.notice = "False Manifest. +2s, and −2s (min 0s) with Excise waived on your next Market purchase or water fare today.";
+  } else if (def.callingId === "darling") {
+    const stand = g.standing.mayfair?.[p.id] ?? 0;
+    const gain = stand >= 2 ? 2 : 1;
+    p.shillings += gain;
+    p.flags.push("art-darling-plus");
+    g.notice = `The Calling Card. +${gain}s, and +1 to the next Charm or Etiquette test today.`;
+  } else if (def.callingId === "novelist") {
+    if (p.evidence.T > 0) gainEv(g, p, "T", -1);
+    else hurt(g, p, 0, 1);
+    gainEv(g, p, "A", 1);
+    p.flags.push("art-novelist-plus");
+    g.notice = "Ink & Candlelight. +1 Arcane, and +1 to the next Occult or Investigation test today.";
+  } else if (def.callingId === "barrister") {
+    const area = areaOf(p.site);
+    const box = g.infamy[area] ?? {};
+    g.infamy[area] = box;
+    const inf = box[p.id] ?? 0;
+    if (inf > 0) {
+      box[p.id] = inf - 1;
+      g.notice = "Point of Order. 1 Infamy struck here, and +1 to the next Deception or Investigation test today.";
+    } else {
+      gainEv(g, p, "T", 1);
+      g.notice = "Point of Order. +1 Testimony, and +1 to the next Deception or Investigation test today.";
+    }
+    p.flags.push("art-barrister-plus");
+  } else if (def.callingId === "siren") {
+    heal(p, 0, 1);
+    p.flags.push("art-siren-plus");
+    g.notice = "Hold the Room. +1 Sanity, and +1 to the next Charm, Seduction, or Deception test today.";
+  } else if (def.callingId === "strongman") {
+    p.flags.push("art-strongman-brace");
+    p.flags.push("art-strongman-plus");
+    g.notice = "Heave the Chain. The next 1 Health loss today is prevented, and +1 to the next Strength, Force, or Confrontation test today.";
+  } else if (def.callingId === "captain") {
+    if (p.evidence.C >= 0) gainEv(g, p, "C", 1);
+    p.flags.push("art-captain-leg");
+    p.flags.push("art-captain-plus");
+    g.notice = "Dead Reckoning. +1 Chart, 1 Hour off the next travel leg, and +1 to the next Navigation or Survival test today.";
+  } else if (def.callingId === "aristocrat") {
+    const stand = g.standing.mayfair?.[p.id] ?? 0;
+    const gain = stand >= 2 ? 3 : 2;
+    p.shillings += gain;
+    p.flags.push("art-aristocrat-credit");
+    g.notice = `Family Credit. +${gain}s, and −1s on the next Market or Hire cost today.`;
   }
   log(g, g.notice ?? def.name);
   page(p, g.day, g.notice ?? def.name);
@@ -858,7 +950,7 @@ export function debugResetCallingArt(g0: Game): Game {
   const g = clone(g0);
   const p = g.players[g.active];
   if (!p) return g0;
-  p.flags = p.flags.filter((f) => f !== `art-used:${g.day}` && !f.startsWith("art-buff:") && !f.startsWith("art-guard:") && !f.startsWith("art-dose:"));
+  p.flags = p.flags.filter((f) => f !== `art-used:${g.day}` && !f.startsWith("art-buff:") && !f.startsWith("art-guard:") && !f.startsWith("art-dose:") && !f.startsWith("art-darling") && !f.startsWith("art-novelist") && !f.startsWith("art-barrister") && !f.startsWith("art-siren") && !f.startsWith("art-strongman") && !f.startsWith("art-captain") && !f.startsWith("art-aristocrat") && f !== "art-darling" && f !== "art-novelist" && f !== "art-barrister" && f !== "art-siren" && f !== "art-strongman" && f !== "art-captain" && f !== "art-aristocrat");
   return g;
 }
 export function answerOverseasOmenInPerson(g0: Game): Game {
@@ -1174,8 +1266,10 @@ function payLodging(g: Game, p: Player): number {
   }
   if (streetwiseLodge(g, p)) return 0;
   if (s.populous && st !== "abandoned" && st !== "infested" && st !== "corrupted") {
-    loseMoney(p, 1);
-    return 1;
+    let due = 1;
+    if (p.traits.includes("sm-wharf") && areaOf(p.site) === "docks") due = 0;
+    if (due) loseMoney(p, due);
+    return due;
   }
   return 0;
 }
@@ -1273,7 +1367,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.405",
+    displayVersion: "1.406",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -1410,6 +1504,16 @@ function applyCallingSheet(d: Draft, id: string) {
   if (isCabinet(id)) {
     d.traitOptions = TRAITS.filter((t) => t.calling === id).map((t) => t.id);
     d.traitIds = d.traitIds.filter((t) => d.traitOptions.includes(t) && canTakeTrait(id, d.traitIds.filter((x) => x !== t), t));
+    if (!d.traitIds.length) {
+      const picks: Record<string, string[]> = {
+        novelist: ["nv-galley", "nv-inkstained"],
+        barrister: ["br-brief", "br-paperwork"],
+        siren: ["sr-stage", "sr-limelight"],
+        aristocrat: ["ar-signet", "ar-name"],
+      };
+      const next = picks[id];
+      if (next) d.traitIds = next.filter((t) => d.traitOptions.includes(t));
+    }
   } else {
     const dealt = (d.dealt ?? d.traitOptions).filter((t) => !TRAITS.find((x) => x.id === t)?.calling);
     d.traitOptions = dealt;
@@ -2386,6 +2490,11 @@ function hurt(g: Game, p: Player, health: number, sanity: number, flat = false) 
       p.flags = p.flags.filter((f) => f !== `art-guard:officer:${g.day}`);
       log(g, "Close Ranks: 1 Health loss ignored.");
     }
+    if (h > 0 && p.flags.includes("art-strongman-brace")) {
+      h = Math.max(0, h - 1);
+      p.flags = p.flags.filter((f) => f !== "art-strongman-brace");
+      log(g, "Heave the Chain: 1 Health loss ignored.");
+    }
     p.health = clamp(p.health - h, 0, p.maxHealth);
   }
   if (sanity > 0) {
@@ -2397,7 +2506,20 @@ function hurt(g: Game, p: Player, health: number, sanity: number, flat = false) 
     if (p.flags.includes("salts") && lost >= 1 && lost <= 2) {
       p.flags = p.flags.filter((f) => f !== "salts");
       log(g, `Smelling Salts: ${lost} Sanity loss prevented.`);
-    } else p.sanity = after;
+    } else {
+      let remain = lost;
+      if (remain > 0 && p.traits.includes("ar-bloodline") && g.terror >= 8 && !p.flags.includes("ar-blood-day")) {
+        p.flags.push("ar-blood-day");
+        remain = Math.max(0, remain - 1);
+        log(g, "Old Blood, Cold Nerve: 1 Terror Sanity loss ignored.");
+      }
+      if (remain > 0 && p.traits.includes("sm-brace") && (g.modal?.kind === "roll" && (g.modal.ctx.type === "confront" || g.modal.ctx.type === "horror" || g.modal.ctx.type === "antagonist")) && !p.flags.includes("sm-brace-day")) {
+        p.flags.push("sm-brace-day");
+        remain = Math.max(0, remain - 1);
+        log(g, "Shoulder to the Door: 1 Confrontation Sanity loss ignored.");
+      }
+      p.sanity = clamp(before - remain, 0, p.maxSanity);
+    }
     if (p.sanity <= 5) p.revealed = true;
     if (p.sanity <= 3) p.flags.push("phobia");
   }
@@ -2922,6 +3044,10 @@ function addStanding(g: Game, p: Player, area: string, n: number, silent = false
   }
   if (!silent && text) log(g, `${p.name}: ${text}`);
   if (n > 0 && (box[p.id] ?? 0) > before) novelMaterial(g, p);
+  if (n > 0 && area === "mayfair" && (box[p.id] ?? 0) > before && p.traits.includes("ar-patron")) {
+    p.shillings += 1;
+    log(g, "Club Committee: +1s for Mayfair Standing.");
+  }
   if (n > 0 && !skipRipple && g.blocTension?.active && (area === g.blocTension.a || area === g.blocTension.b)) {
     const rival = area === g.blocTension.a ? g.blocTension.b : g.blocTension.a;
     const rivalBox = g.standing[rival] ?? {};
@@ -2999,11 +3125,12 @@ function legCost(g: Game, p: Player, type: RouteType, cab: boolean, from = "", t
     fare = cab ? 1 : 0;
     if (!cab && (p.traits.includes("dl-delicate") || p.traits.includes("cp-delicate"))) h += 1;
     const insideWhitechapel = !!from && !!to && areaOf(from) === "whitechapel" && areaOf(to) === "whitechapel";
-    const weatherHour = !cab && (w === "rain" || w === "fog") && !has(p, "weather_hours") && !(vtId(g) === "H3-steps" && insideWhitechapel);
+    const weatherHour = !cab && (w === "rain" || w === "fog") && !has(p, "weather_hours") && !p.traits.includes("sm-iron") && !(vtId(g) === "H3-steps" && insideWhitechapel);
     const cordonHour = payCordon && !cab && g.season === "cordon" && !!from && !!to && areaOf(from) !== "docks" && areaOf(to) === "docks";
     const frostHour = !cab && g.season === "frost" && !!from && !!to && ((areaOf(from) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(to))) || (areaOf(to) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(from))));
     if (weatherHour || cordonHour || frostHour) h += 1;
     if (!cab && p.flags.includes("dist-walk") && from && to && areaOf(from) === "southwark" && areaOf(to) !== "southwark") h += 1;
+    if (!cab && p.traits.includes("br-gout") && from && to && isLondon(areaOf(from)) && isLondon(areaOf(to)) && areaOf(from) !== areaOf(to)) h += 1;
     h = Math.min(4, h);
     if (cab && p.items.some((i) => i.id === "pass" && i.uses > 0)) fare = 0;
   } else if (type === "river") {
@@ -3185,6 +3312,21 @@ function confirmTravelNow(g0: Game, siteId: string, cab: boolean, stopShort: boo
     fareSpent = 0;
     log(g, "Expense Account. This London travel leg costs 0s.");
   }
+  if (cab && isLondon(siteOf(use.site).area) && fareSpent > 0 && p.traits.includes("dl-coach") && !p.flags.includes("dl-coach-used")) {
+    p.flags.push("dl-coach-used");
+    fareSpent = 0;
+    log(g, "Private Brougham. This London cab is free.");
+  }
+  if (cab && isLondon(siteOf(use.site).area) && fareSpent > 0 && p.traits.includes("ar-valet") && !p.flags.includes("ar-valet-day")) {
+    p.flags.push("ar-valet-day");
+    fareSpent = 0;
+    log(g, "Discreet Valet. This London cab is free.");
+  }
+  if (p.flags.includes("art-captain-leg") && hoursSpent > 0) {
+    hoursSpent = Math.max(0, hoursSpent - 1);
+    p.flags = p.flags.filter((f) => f !== "art-captain-leg");
+    log(g, "Dead Reckoning. This travel leg costs 1 Hour less.");
+  }
   spendHours(g, p, hoursSpent, true);
   loseMoney(p, fareSpent);
   if (!cab && p.flags.includes("dist-walk") && use.legs.some((l) => l.type === "walk") && areaOf(p.site) === "southwark" && areaOf(use.site) !== "southwark") {
@@ -3317,6 +3459,7 @@ function land(g: Game): Game {
     p.shillings += 2;
     log(g, "Dry Cache Under the Pier: +2s.");
   }
+  applyPart3Land(g, p);
   const seen = g.seenToday[p.id] ?? [];
   if (st.manifestation) {
     p.flags = p.flags.filter((f) => f !== "quiet-trip");
@@ -3593,7 +3736,7 @@ function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, c
   if (!test) {
     return { tested: false as const, score: 0, forYou: [] as string[], against: [] as string[], peril: 0, perilLines: [] as string[], penalties: [] as string[], adv, dis, strain: false };
   }
-  const broken = explainScore(g, p, test.stat, test.skill, { lead, force: approach.id === "force", ward: approach.id === "ward", hazard: ctx.type === "hazard", human: humanFaced(g, ctx), encounter: ctx.type === "encounter", confront: ctx.type === "confront", cleanse: ctx.type === "ritual" && ctx.ritual === "cleanse", horror: ctx.type === "horror", friendly: category === "friendly", imp: ctx.type === "imp", calm: ctx.type === "calm", ritual: ctx.type === "ritual" });
+  const broken = explainScore(g, p, test.stat, test.skill, { lead, force: approach.id === "force", ward: approach.id === "ward", hazard: ctx.type === "hazard", human: humanFaced(g, ctx), encounter: ctx.type === "encounter", confront: ctx.type === "confront" || ctx.type === "antagonist", cleanse: ctx.type === "ritual" && ctx.ritual === "cleanse", horror: ctx.type === "horror", friendly: category === "friendly", hire: false, imp: ctx.type === "imp", calm: ctx.type === "calm", ritual: ctx.type === "ritual", face: ctx.type === "face", evade: approach.id === "evade" });
   const peri = explainPeril(g, p, test.diff, {
     category,
     stat: test.stat,
@@ -3853,6 +3996,7 @@ export function cast(g0: Game, approachId: string, lead: boolean, stance: FightS
     if (artBuff(p, "apothecary", g.day) && (test.skill === "medicine" || test.stat === "WIL")) consumeArtBuff(p, "apothecary", g.day);
     if (artBuff(p, "agent", g.day) && (test.skill === "investigation" || test.skill === "stealth")) consumeArtBuff(p, "agent", g.day);
     if (artBuff(p, "keeper", g.day) && (test.skill === "intimidation" || test.skill === "mesmerism" || modal.ctx.type === "calm")) consumeArtBuff(p, "keeper", g.day);
+    consumePart3ArtPlus(p, test.stat, test.skill, modal.ctx, approach);
     if (p.traits.includes("of-quarter") && test.skill === "survival" && (modal.ctx.type === "hazard" || modal.ctx.type === "encounter") && !p.flags.includes(`of-quarter:${g.act}`)) p.flags.push(`of-quarter:${g.act}`);
     if (p.traits.includes("md-trance") && p.flags.includes(`night-fail:${g.day - 1}`) && !p.flags.includes(`md-trance-done:${g.day}`)) p.flags.push(`md-trance-done:${g.day}`);
     if (p.flags.includes("brandy-1")) p.flags = p.flags.filter((f) => f !== "brandy-1");
@@ -4522,12 +4666,21 @@ function acceptNow(g0: Game): Game {
     consumeArtBuff(p, "inspector", g.day);
     notes.push("Warrant of Entry waives up to 2s.");
   }
+  if (p.traits.includes("ar-signet") && (cost?.s ?? 0) > 0 && !p.flags.includes("ar-signet-day")) {
+    const cut = Math.min(2, cost!.s ?? 0);
+    cost = { ...cost, s: Math.max(0, (cost!.s ?? 0) - cut) };
+    p.flags.push("ar-signet-day");
+    notes.push(`Signet of the House waives ${cut}s.`);
+  }
   const clears = [...approach.full, ...approach.complicated, ...approach.failure].some((e) => e.op === "clearInfamy");
   if (clears && (cost?.s ?? 0) > 0) {
     const inf = g.infamy[areaOf(p.site)]?.[p.id] ?? 0;
     if (inf <= 0) {
       cost = { ...cost, s: 0 };
       notes.push("Infamy here is already clear. Public penance costs nothing.");
+    } else if (p.traits.includes("br-bail")) {
+      cost = { ...cost, s: Math.max(1, (cost?.s ?? 0) - 1) };
+      notes.push("Bail & Recognizance: clearing Infamy costs 1s less.");
     }
   }
   const paid = costPaidSentence(cost);
@@ -4558,6 +4711,8 @@ function acceptNow(g0: Game): Game {
     notes.push("The Great Frost: +1 Reagent freed from the shore-ice.");
   }
   applyBatch2AfterTest(g, p, approach, outcome, modal.ctx, notes);
+  applyPart3AfterTest(g, p, approach, outcome, modal.ctx, notes);
+  consumeLastLead(g, p, approach, modal.ctx, notes);
   if (modal.ctx.type === "face") settleFaceFail(g, p, modal.ctx.faceId, outcome, notes);
   if (modal.ctx.type === "site" && isSureArcane(p.site, approach.id)) p.used.sureArcane = true;
   if (modal.ctx.type === "ritual" && modal.ctx.ritual === "cleanse" && outcome !== "failure" && !g.flags.includes(`cleansed:${p.site}:${g.day}`)) {
@@ -4830,6 +4985,20 @@ function settleConfront(g: Game, outcome: "full" | "complicated" | "failure", ap
       notes.push(`Now at ${siteOf(p.site).name}`);
     } else notes.push("Nowhere to slip. You stay, unharmed.");
     page(p, g.day, "I leave it holding the street.");
+    if (p.traits.includes("nv-obsession")) {
+      hurt(g, p, 0, 1);
+      notes.push("Must See the Ending: −1 Sanity.");
+      journal(g, p, "Must See the Ending. Evading costs 1 Sanity.");
+    }
+    if (p.traits.includes("ar-pride")) {
+      const area = areaOf(stood);
+      const stand = g.standing[area]?.[p.id] ?? 0;
+      if (stand > 0) {
+        addStanding(g, p, area, -1, true);
+        notes.push("Will Not Run: −1 Standing.");
+      }
+    }
+    if (p.traits.includes("sr-understudy") && !p.flags.includes("sr-change-act")) p.flags.push("sr-change-act");
     const where = siteOf(p.site).name;
     return { prose: nxt ? `You leave it holding the street, and come out at ${where}.` : "There is nowhere to slip. It does not strike.", notes };
   }
@@ -5110,8 +5279,16 @@ function applyEffs(g: Game, p: Player, effs: Eff[]): string[] {
       const before = g.infamy[area]?.[p.id] ?? 0;
       g.infamy[area]![p.id] = Math.min(3, before + e.n);
       const after = g.infamy[area]?.[p.id] ?? before;
-      if (after > before) noteInfamyGain(g, p, area);
-      notes.push(after === before ? `Infamy in ${name} is already at its cap.` : `+${after - before} Infamy in ${name} (${before} → ${after}).`);
+      const roll = g.modal?.kind === "roll" ? g.modal : null;
+      const failedDeception = roll?.view?.outcome === "failure" && roll.approaches.find((a) => a.id === roll.view!.approachId)?.test?.skill === "deception";
+      if (after > before && p.traits.includes("nv-pseudonym") && !p.flags.includes("nv-pseudonym-act") && failedDeception) {
+        g.infamy[area]![p.id] = before;
+        p.flags.push("nv-pseudonym-act");
+        notes.push("Nom de Plume: failed Deception does not raise Infamy.");
+      } else {
+        if (after > before) noteInfamyGain(g, p, area);
+        notes.push(after === before ? `Infamy in ${name} is already at its cap.` : `+${after - before} Infamy in ${name} (${before} → ${after}).`);
+      }
     } else if (e.op === "site") {
       if (e.steps > 0) {
         const w = worsen(g, p.site, false, false);
@@ -5578,7 +5755,7 @@ function batch2TraitScoreMods(
   return delta;
 }
 
-function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { lead?: boolean; force?: boolean; ward?: boolean; hazard?: boolean; human?: boolean; encounter?: boolean; confront?: boolean; cleanse?: boolean; horror?: boolean; friendly?: boolean; hire?: boolean; imp?: boolean; calm?: boolean; ritual?: boolean }) {
+function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { lead?: boolean; force?: boolean; ward?: boolean; hazard?: boolean; human?: boolean; encounter?: boolean; confront?: boolean; cleanse?: boolean; horror?: boolean; friendly?: boolean; hire?: boolean; imp?: boolean; calm?: boolean; ritual?: boolean; face?: boolean; evade?: boolean }) {
   const lines: string[] = [];
   let score = p.stats[stat];
   lines.push(`${stat} ${score}`);
@@ -5936,6 +6113,14 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   const batchAgainst: string[] = [];
   score += batch2TraitScoreMods(g, p, stat, skill, opt ?? {}, batchFor, batchAgainst);
   lines.push(...batchFor, ...batchAgainst);
+  const part3For: string[] = [];
+  const part3Against: string[] = [];
+  score += part3TraitScoreMods(g, p, stat, skill, opt ?? {}, part3For, part3Against);
+  lines.push(...part3For, ...part3Against);
+  if (g.lastLead && !g.lastLead.consumed && p.site === g.lastLead.siteId && (skill === "investigation" || opt?.confront || opt?.horror)) {
+    score += 1;
+    lines.push(`Last Lead (${g.lastLead.fallenName}) +1`);
+  }
   if (artBuff(p, "officer", g.day) && (opt?.confront || opt?.force || opt?.hazard)) {
     score += 1;
     lines.push("Close Ranks +1");
@@ -5995,6 +6180,7 @@ function explainPeril(g: Game, p: Player, diff: 0 | 2 | 3, opt: { category?: Cat
   if (twist === "G4-crate" && site.type === "port") add(1, "The Second Manifest +1 Peril");
   if (artBuff(p, "inspector", g.day)) add(-1, "Warrant of Entry −1 Peril");
   if (artBuff(p, "agent", g.day) && (opt.skill === "investigation" || opt.skill === "stealth" || opt.action === "shadow")) add(-1, "Dead Drop −1 Peril");
+  if (p.traits.includes("dl-gossip") && (opt.skill === "stealth" || opt.action === "evade")) add(1, "Too Well Known +1 Peril");
   if (g.season === "gas" && g.flags.includes("lamplit") && (site.area === "whitechapel" || site.area === "southwark") && (opt.skill === "stealth" || opt.stat === "PER") && !hasLamp(p)) {
     add(1, "The Gasworks Strike (+1 Peril after Dusk)");
   }
@@ -6216,6 +6402,13 @@ function chooseWatch(g: Game, id: string): Game {
 }
 function dusk(g: Game): Game {
   if (g.notice === BRAVE_TOAST) g.notice = null;
+  for (const pl of g.players) {
+    if (!pl.alive) continue;
+    if (pl.traits.includes("sr-curtain") && pl.evidence.T <= 0) {
+      hurt(g, pl, 0, 1);
+      log(g, `${pl.name}: Waiting for Applause. Ending the day with 0 Testimony costs 1 Sanity.`);
+    }
+  }
   if (g.day < 9 && g.imperatives.every((i) => i.stage >= 4)) return finish(g, false, "London endures. You have won. Both dooms are answered. The veil holds.");
   captureBoard(g);
   g.phase = "night";
@@ -6327,11 +6520,16 @@ function advanceNightNow(g0: Game, depth = 0): Game {
             lines.push(`${p.name} has shelter at ${siteOf(p.site).name}. The board marks it ${STATE_LABEL[stName]}. The night's tax does not land.${bed}${hurtBed ? " A recovery is offered." : " Nothing is left to mend."}`);
           } else if (hurtBed) lines.push(`${p.name} sleeps safe from the night's tax.${bed} A recovery is offered.`);
           else lines.push(`${p.name} sleeps safe from the night's tax.${bed} Nothing is left to mend.`);
+          if (p.traits.includes("ar-portrait") && areaOf(p.site) === "mayfair" && g.terror >= 8) {
+            hurt(g, p, 0, 1);
+            lines.push(`${p.name}: The Watching Ancestor. Safe lodging in Mayfair still costs 1 Sanity.`);
+          }
         } else lines.push(`${p.name} is at sea. Safe, and unrested.`);
       } else {
         const beforeH = p.health;
         const beforeS = p.sanity;
-        hurt(g, p, isolated(g, p) ? 1 : 0, g.weather.id === "drizzle" ? 2 : 1);
+        hurt(g, p, isolated(g, p) ? 1 : 0, (g.weather.id === "drizzle" ? 2 : 1) + (p.traits.includes("nv-insomnia") ? 1 : 0));
+        if (p.traits.includes("nv-insomnia")) log(g, `${p.name}: The Unfinished Chapter. Exposed sleep costs 1 extra Sanity.`);
         const tax = [`−${beforeS - p.sanity} Sanity`];
         if (beforeH !== p.health) tax.unshift(`−${beforeH - p.health} Health`);
         const warn = beforeS <= 5 ? ` Sanity was already ${beforeS} before the tax.` : "";
@@ -6445,6 +6643,10 @@ function advanceNightNow(g0: Game, depth = 0): Game {
       if (g.season === "comet") {
         face = Math.max(1, face - 1);
         g.nightLog.push({ title: "Night roll", text: "The Comet of '56 (−1)" });
+      }
+      if (g.terror >= 9 && g.players.some((pl) => pl.alive && pl.traits.includes("cp-ghostcrew"))) {
+        face = Math.max(1, face - 1);
+        g.nightLog.push({ title: "Night roll", text: "The Watch Below (−1)" });
       }
       const rollBit = paranoia
         ? `Night Roll (Paranoia, 2d20 keep lower): ${firstDie} and ${other} → ${rawFace}.`
@@ -6796,6 +6998,18 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         const note = addStanding(g, pl, "docks", -1, true);
         bills.push(`Harbour Dues. You haven't enough to pay ${due}s in harbour dues. You lose 1 Standing in Docks & Limehouse. ${note}`);
       } else harbourWait.push(pl.id);
+    }
+    for (const pl of g.players) {
+      if (!pl.alive) continue;
+      if (pl.traits.includes("br-billable")) {
+        if (pl.shillings >= 2) {
+          loseMoney(pl, 2);
+          bills.push(`Chambers Overhead. ${pl.name} pays 2s. Purse ${pl.shillings}s.`);
+        } else {
+          const note = addStanding(g, pl, "city", -1, true);
+          bills.push(`Chambers Overhead. ${pl.name} cannot pay 2s. ${note}`);
+        }
+      }
     }
     for (const line of bills) log(g, line);
     g.nightLog.push({ title: `Act ${g.act} ends`, text: `${majority} ${lines.join(" ") || "No district has a majority."}${bills.length ? ` ${bills.join(" ")}` : ""}` });
@@ -7456,6 +7670,7 @@ export function repairLoaded(g0: Game): Game {
   repairSuccessorDraft(g);
   if (g.overseasOmen === undefined) g.overseasOmen = null;
   if (!g.overseasOmenHistory) g.overseasOmenHistory = [];
+  if (g.lastLead === undefined) g.lastLead = undefined;
   if (g.draft) g.draft.portraitVariant = normalizePortraitVariant(g.draft.professionId, g.draft.portraitVariant);
   for (const pl of g.players) {
     if (pl.loan > 0 && !((pl.loanDue ?? 0) > 0)) pl.loanDue = 4;
@@ -7943,9 +8158,9 @@ function lingerLine(id: string) {
   if (id === "drizzle") return "The drizzle does not end.";
   return "The weather holds.";
 }
-const DAY_FLAGS = ["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a", "novel-xp", "mirror-used", "lead-used", "first-long-used", "quiet-find-used", "quiet-next", "quiet-trip", "dist-market", "dist-walk"];
+const DAY_FLAGS = ["t-tax", "fought", "free-fight", "advantage", "disadvantage", "dose", "dosed-today", "holy", "letter", "arriving", "forensic-clue", "braved-dark", "night-watch", "night-kept", "night-alone", "occult-a", "novel-xp", "mirror-used", "lead-used", "first-long-used", "quiet-find-used", "quiet-next", "quiet-trip", "dist-market", "dist-walk", "dl-coach-used", "nv-proof-day", "nv-pen-day", "br-subpoena-day", "sr-encore-day", "sm-brace-day", "ar-signet-day", "ar-valet-day", "ar-blood-day", "art-darling", "art-novelist", "art-barrister", "art-siren", "art-strongman", "art-captain", "art-aristocrat", "art-darling-plus", "art-novelist-plus", "art-barrister-plus", "art-siren-plus", "art-strongman-brace", "art-strongman-plus", "art-captain-leg", "art-captain-plus", "art-aristocrat-credit"];
 const USED_FLAGS = ["jaw-used", "dock-rep", "season-checked", "bethlem-checked", "collar-used", "penny-used", "scutari-used", "honey-used", "bedside-used", "logbook-used", "patter-used", "alleys-used", "ironwill-used", "casefile-used", "scalpel-used", "pulpit-used", "hag-used", "bluff-used", "tick-used", "shadow-used", "calm-used", "work-smell"];
-const ACT_FLAGS = ["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent"];
+const ACT_FLAGS = ["press-used", "diary-used", "face-peeked", "casebook-used", "excise-cut", "quay-rent", "dl-patron-act", "nv-pseudonym-act", "nv-corr-act", "nv-draft-act", "sr-change-act", "cp-sextant-act", "ar-estate-act"];
 function clearDaySpent(g: Game) {
   if (g.day === 4 || g.day === 7) {
     for (const p of g.players) {
@@ -7959,7 +8174,7 @@ function clearDaySpent(g: Game) {
     p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
     p.lastTest = null;
     const actDay = g.day === 1 || g.day === 4 || g.day === 7;
-    p.flags = p.flags.filter((f) => !DAY_FLAGS.includes(f) && !USED_FLAGS.includes(f) && !f.startsWith("dist-peril:") && !(actDay && ACT_FLAGS.includes(f)));
+    p.flags = p.flags.filter((f) => !DAY_FLAGS.includes(f) && !USED_FLAGS.includes(f) && !f.startsWith("dist-peril:") && !f.startsWith("curio-bought-") && !f.startsWith("art-used:") && !(actDay && ACT_FLAGS.includes(f)));
     if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
     g.seenToday[p.id] = [];
     for (const s of Object.values(g.sites)) s.slots = [];
@@ -8034,10 +8249,32 @@ function applyDawn(g: Game): string[] {
       income = Math.max(1, income - 1);
       debtBit += " Dawn income is 1s lower.";
     }
+    if (p.traits.includes("br-brief") && (g.standing.city?.[p.id] ?? 0) >= 1) {
+      income += 1;
+      debtBit += " Retainer Fee +1s.";
+    }
     if (income >= 0) p.shillings += income;
     else loseMoney(p, -income);
     lines.push(`${p.name} draws ${income}s.${debtBit}`);
     log(g, `${p.name} draws ${income}s. Purse ${p.shillings}s.${debtBit}`);
+    if (p.traits.includes("nv-deadline") && (g.day === 3 || g.day === 6) && p.evidence.T <= 0 && p.shillings > 0) {
+      loseMoney(p, 1);
+      const dead = `${p.name}: Serial Deadline. Pays 1s to the publisher. Purse ${p.shillings}s.`;
+      lines.push(dead);
+      log(g, dead);
+    }
+    if (p.traits.includes("ar-creditors") && p.shillings >= 8) {
+      loseMoney(p, 1);
+      const cred = `${p.name}: Creditors at the Door. Pays 1s. Purse ${p.shillings}s.`;
+      lines.push(cred);
+      log(g, cred);
+    }
+    if (p.traits.includes("nv-galley") && (g.day === 4 || g.day === 7)) {
+      p.shillings += 1;
+      const adv = `${p.name}: Publisher's Advance. +1s. Purse ${p.shillings}s.`;
+      lines.push(adv);
+      log(g, adv);
+    }
     p.hours = hoursMax(g, p);
     if (g.flags.includes("lose-hour")) p.hours = Math.max(1, p.hours - 1);
     lines.push(`${p.name} has ${p.hours} hours left of ${hoursMax(g, p)}.`);
@@ -9204,11 +9441,13 @@ function useRite(g: Game): Game {
 export function rest(g0: Game, which: "health" | "sanity"): Game {
   const g = clone(g0);
   const p = P(g);
-  if (p.hours < paidHours(g, 2, p)) return g0;
+  const chambers = p.traits.includes("br-chambers") && areaOf(p.site) === "city";
+  if (!chambers && p.hours < paidHours(g, 2, p)) return g0;
   const beforeH = p.health;
   const beforeS = p.sanity;
-  const paid = takeHours(g, p, 2);
+  const paid = chambers ? 0 : takeHours(g, p, 2);
   let n = 2;
+  if (chambers && which === "sanity") n += 1;
   if (g.sites[p.site]?.state === "sanctified" || p.holdings.some((h) => HOLDINGS.find((x) => x.id === h)?.site === p.site)) n += 1;
   if (has(p, "rest_plus") || skillOf(p, "medicine") >= 4) n += 1;
   if (which === "sanity" && has(p, "rest_sanity")) n += 1;
@@ -9240,6 +9479,13 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
     if (g.season === "cholera" && (restSite.type === "rookery" || restSite.type === "port") && n > 1) {
       n -= 1;
       log(g, "The Cholera Fog: foul water near the pumps (−1 Health restored).");
+    }
+    if (p.traits.includes("cp-frostbite") && (g.weather.id === "clear" || areaOf(p.site) === "polar") && n > 1) n -= 1;
+    if (p.traits.includes("ar-laudanum") && n > 1) {
+      if (p.shillings >= 1) {
+        loseMoney(p, 1);
+        log(g, "Parlor Laudanum: 1 extra shilling keeps the full Rest.");
+      } else n -= 1;
     }
     heal(p, n, 0);
     if (p.health > beforeH) p.flags.push(`healed-today:${g.day}`);
@@ -9322,6 +9568,10 @@ export function itemPrice(g: Game, id: string): number {
   if (p.traits.includes("aq-curator") && !p.flags.includes(`aq-cur-disc:${g.act}`)) cost = Math.max(1, cost - 1);
   if (artBuff(p, "smuggler", g.day)) cost = Math.max(0, cost - 2);
   if (vtId(g) === "H4-ticket" && areaOf(p.site) === "city") cost += 1;
+  if (p.traits.includes("br-enemies") && areaOf(p.site) === "city") cost += 1;
+  if (p.traits.includes("sr-debt") && areaOf(p.site) === "mayfair") cost += 1;
+  if (p.traits.includes("cp-locker") && siteOf(p.site).type === "port") cost = Math.max(1, cost - 1);
+  if (p.flags.includes("art-aristocrat-credit")) cost = Math.max(0, cost - 1);
   return cost;
 }
 
@@ -9483,6 +9733,7 @@ function buyNow(g0: Game, index: number): Game {
   loseMoney(p, cost);
   if (p.traits.includes("aq-curator") && !p.flags.includes(`aq-cur-disc:${g.act}`)) p.flags.push(`aq-cur-disc:${g.act}`);
   if (artBuff(p, "smuggler", g.day)) consumeArtBuff(p, "smuggler", g.day);
+  if (p.flags.includes("art-aristocrat-credit")) p.flags = p.flags.filter((f) => f !== "art-aristocrat-credit");
   if (p.flags.includes("dist-market")) p.flags = p.flags.filter((f) => f !== "dist-market");
   g.rows.market.splice(index, 1);
   tidyMarket(g, false);
@@ -9600,6 +9851,7 @@ export function performRitual(g0: Game, kind: "ward" | "cleanse" | "great"): Gam
   const p = P(g);
   const quote = ritualQuote(g, kind);
   if (p.hours < paidHours(g, quote.hours, p) || p.reagents < quote.reagent) return g0;
+  if (p.traits.includes("sm-superstitious")) hurt(g, p, 0, 1);
   if (kind === "great" && p.evidence.A < 1) return g0;
   if (kind === "great" && !["infested", "corrupted"].includes(g.sites[p.site]?.state ?? "")) return g0;
   const st = g.sites[p.site]?.state ?? "normal";
@@ -9651,7 +9903,11 @@ export function hire(g0: Game, id: string): Game {
   const g = clone(g0);
   const p = P(g);
   const c = COMP_BY_ID[id];
-  const hireCost = c ? c.hire + (p.traits.includes("ag-cold") ? 1 : 0) : 0;
+  let hireCost = c ? c.hire + (p.traits.includes("ag-cold") ? 1 : 0) : 0;
+  if (c && p.traits.includes("nv-salon-reader") && siteOf(p.site).type === "institution") hireCost = Math.max(1, hireCost - 1);
+  if (c && p.traits.includes("sr-patronage")) hireCost = Math.max(1, hireCost - 1);
+  if (c && p.traits.includes("ar-snub")) hireCost += 1;
+  if (c && p.flags.includes("art-aristocrat-credit")) hireCost = Math.max(0, hireCost - 1);
   if (!c || p.hours < 1 || p.shillings < hireCost) return g0;
   if (p.companion) return g0;
   const s = siteOf(p.site);
@@ -9659,6 +9915,7 @@ export function hire(g0: Game, id: string): Game {
   if (!ok) return g0;
   spendHours(g, p, 1);
   loseMoney(p, hireCost);
+  if (p.flags.includes("art-aristocrat-credit")) p.flags = p.flags.filter((f) => f !== "art-aristocrat-credit");
   if (p.traits.includes("ag-cold")) log(g, "Too Long on the Watch: hiring costs 1s more.");
   const role = PROF_BY_ID[p.professionId]?.role;
   const bond = has(p, "seduction_bond") || role === c.role ? 1 : 0;
@@ -9930,6 +10187,7 @@ export interface InheritanceLedger {
   fallenName: string;
   fallenCalling: string;
   finalSite: string;
+  finalSiteId: string;
   epitaph: string;
   purseText: string;
   deedsText: string;
@@ -9980,6 +10238,7 @@ export function inheritanceSummary(dead: Player): InheritanceLedger {
     fallenName: dead.name,
     fallenCalling: prof?.name ?? dead.professionId,
     finalSite: siteName,
+    finalSiteId: dead.site,
     epitaph,
     purseText: inheritedPurse(dead),
     deedsText: deedPhrase(dead.vp),
@@ -10006,6 +10265,7 @@ function openSuccessor(g: Game, dead: Player): Game {
   g.flags = g.flags.filter((f) => !f.startsWith("heir-offer:"));
   g.flags.push(`heir-offer:${a}:${b}`);
   g.active = g.players.indexOf(dead);
+  g.lastLead = { siteId: dead.site, fallenName: dead.name, consumed: false };
   g.modal = { kind: "heir", options: [a, b] };
   return g;
 }
@@ -10910,6 +11170,299 @@ export function weatherName(id: string) {
 export function weatherRule(id: string) {
   return WEATHER.find((w) => w.id === id)?.text ?? "";
 }
+
+function holdsWhispering(p: Player) {
+  return p.relics.some((id) => !!relicDef(id)?.whispering) || p.items.some((i) => !!itemDef(i.id)?.whispering);
+}
+
+function part3TraitScoreMods(
+  g: Game,
+  p: Player,
+  stat: Stat,
+  skill: SkillId | undefined,
+  opts: {
+    force?: boolean;
+    hazard?: boolean;
+    human?: boolean;
+    encounter?: boolean;
+    confront?: boolean;
+    horror?: boolean;
+    friendly?: boolean;
+    hire?: boolean;
+    face?: boolean;
+    evade?: boolean;
+  },
+  forYou: string[],
+  against: string[],
+): number {
+  const site = siteOf(p.site);
+  const area = areaOf(p.site);
+  let delta = 0;
+  const plus = (label: string, n = 1) => { delta += n; forYou.push(`${label} (+${n})`); };
+  const minus = (label: string, n = 1) => { delta -= n; against.push(`${label} (−${n})`); };
+  const dark = afterDark(p) || g.flags.includes("lamplit");
+  const confront = !!opts.confront || !!opts.horror;
+
+  if (hasTrait(p, "dl-coach") && skill === "streetwise" && (opts.hire || !!site.market)) plus("Private Brougham");
+  if (hasTrait(p, "dl-opera") && site.type === "society" && (stat === "PER" || skill === "investigation")) plus("Opera-Glass Eye");
+  if (hasTrait(p, "dl-patron") && stat === "INT" && (site.type === "society" || site.type === "institution")) plus("Silent Patron");
+  if (hasTrait(p, "dl-scandal") && stat === "CHA" && area === "mayfair") minus("Whispered Scandal");
+  if (hasTrait(p, "dl-corset") && ((stat === "STR" && (!!opts.force || confront)) || skill === "survival")) minus("Tight-Laced Breath");
+  if (hasTrait(p, "dl-gossip") && skill === "stealth" && isLondon(area)) minus("Too Well Known");
+
+  if (hasTrait(p, "nv-galley") && skill === "investigation" && site.type === "institution") plus("Publisher's Advance");
+  if (hasTrait(p, "nv-shorthand") && skill === "investigation" && (site.type === "institution" || site.type === "ruin")) plus("Shorthand Margin");
+  if (hasTrait(p, "nv-candle") && stat === "PER" && dark) plus("Midnight Desk");
+  if (hasTrait(p, "nv-pseudonym") && skill === "deception" && site.type === "society") plus("Nom de Plume");
+  if (hasTrait(p, "nv-correspondent") && skill === "ancient") plus("Foreign Correspondent");
+  if (hasTrait(p, "nv-occult-eye") && skill === "occult") plus("Proofreader of the Unseen");
+  if (hasTrait(p, "nv-salon-reader") && stat === "CHA" && site.type === "institution") plus("Reading-Room Regular");
+  if (hasTrait(p, "nv-epilogue") && (skill === "investigation" || skill === "occult") && opts.encounter) plus("Second Draft");
+  if (hasTrait(p, "nv-inkstained") && skill === "etiquette" && site.type === "society") minus("Ink-Stained Sleeves");
+  if (hasTrait(p, "nv-insomnia") && stat === "WIL" && !safeHere(g, p)) minus("The Unfinished Chapter");
+  if (hasTrait(p, "nv-frail") && stat === "STR" && confront) minus("Consumptive Cough");
+  if (hasTrait(p, "nv-deadline") && skill === "investigation" && (g.day === 3 || g.day === 6)) minus("Serial Deadline");
+  if (hasTrait(p, "nv-haunted-pen") && (skill === "occult" || skill === "ancient") && g.terror >= 8) minus("Automatic Writing");
+  if (hasTrait(p, "nv-bad-reviews") && stat === "CHA" && area === "city") minus("Pan in the Quarterly");
+  if (hasTrait(p, "nv-clumsy") && skill === "firearms") minus("Unsteady with Iron");
+  if (hasTrait(p, "nv-obsession") && opts.evade && confront) minus("Must See the Ending");
+
+  if (hasTrait(p, "br-brief") && skill === "etiquette" && area === "city") plus("Retainer Fee");
+  if (hasTrait(p, "br-cross") && (skill === "deception" || stat === "CHA") && (site.type === "society" || site.type === "institution" || opts.face || opts.human)) plus("Cross-Examination");
+  if (hasTrait(p, "br-chambers") && stat === "WIL" && area === "city") plus("Chambers Key");
+  if (hasTrait(p, "br-precedent") && site.type === "institution" && (skill === "ancient" || stat === "LOR")) plus("Ancient Precedent");
+  if (hasTrait(p, "br-subpoena") && skill === "investigation") plus("Writ of Subpoena");
+  if (hasTrait(p, "br-bail") && skill === "etiquette") plus("Bail & Recognizance");
+  if (hasTrait(p, "br-clerk") && stat === "PER" && area === "city") plus("Devoted Junior Clerk");
+  if (hasTrait(p, "br-stoneface") && stat === "WIL" && (confront || site.type === "society" || !!opts.human)) plus("Bench Composure");
+  if (hasTrait(p, "br-billable") && skill === "etiquette" && area === "city") minus("Chambers Overhead");
+  if (hasTrait(p, "br-paperwork") && skill === "streetwise" && (site.type === "rookery" || area === "docks")) minus("Strict Procedure");
+  if (hasTrait(p, "br-sceptic") && skill === "occult" && g.terror < 8) minus("Rationalist to a Fault");
+  if (hasTrait(p, "br-enemies") && stat === "CHA" && area === "city") minus("Old Opposing Counsel");
+  if (hasTrait(p, "br-wig") && (stat === "STR" || skill === "survival")) minus("Soft Hands");
+  if (hasTrait(p, "br-oath") && (skill === "stealth" || skill === "streetwise")) minus("Officer of the Court");
+  if (hasTrait(p, "br-gout") && skill === "survival" && isLondon(area)) minus("Port-Wine Gout");
+  if (hasTrait(p, "br-sealed") && stat === "WIL" && holdsWhispering(p)) minus("The Sealed Brief");
+
+  if (hasTrait(p, "sr-stage") && skill === "deception" && (site.type === "society" || site.type === "rookery")) plus("Stage Presence");
+  if (hasTrait(p, "sr-backstage") && (skill === "streetwise" || skill === "stealth") && area === "southwark") plus("Backstage Pass");
+  if (hasTrait(p, "sr-encore") && (stat === "CHA" || skill === "deception") && opts.friendly) plus("Bouquet at the Stage Door");
+  if (hasTrait(p, "sr-breath") && (skill === "mesmerism" || (stat === "WIL" && (!!opts.horror || confront)))) plus("Trained Diaphragm");
+  if (hasTrait(p, "sr-eyes") && stat === "PER" && dark) plus("Footlight Gaze");
+  if (hasTrait(p, "sr-understudy") && skill === "etiquette") plus("Quick Change");
+  if (hasTrait(p, "sr-understudy") && opts.evade && confront && !p.flags.includes("sr-change-act")) plus("Quick Change", 2);
+  if (hasTrait(p, "sr-locket") && skill === "mesmerism") plus("Velvet Reticule");
+  if (hasTrait(p, "sr-patronage") && stat === "INT" && site.type === "society") plus("Box-Seat Admirer");
+  if (hasTrait(p, "sr-limelight") && skill === "stealth" && isLondon(area) && area !== "southwark") minus("Known Face in the Pit");
+  if (hasTrait(p, "sr-jealousy") && stat === "CHA" && area === "southwark") minus("Rival Primadonna");
+  if (hasTrait(p, "sr-voice") && stat === "CHA" && g.weather.id === "fog") minus("Hoarse in the Fog");
+  if (hasTrait(p, "sr-fragile") && stat === "STR" && (confront || skill === "survival")) minus("Glass-Slipper Step");
+  if (hasTrait(p, "sr-curtain") && stat === "CHA" && p.evidence.T <= 0) minus("Waiting for Applause");
+  if (hasTrait(p, "sr-unlettered") && skill === "ancient") minus("No Time for Latin");
+  if (hasTrait(p, "sr-debt") && skill === "etiquette" && area === "mayfair") minus("Wardrobe Account");
+  if (hasTrait(p, "sr-balcony") && stat === "WIL" && g.terror >= 10) minus("The Empty Balcony");
+
+  if (hasTrait(p, "sm-iron") && skill === "survival") plus("Iron Constitution");
+  if (hasTrait(p, "sm-wharf") && skill === "streetwise" && (site.type === "port" || area === "docks")) plus("Wharf Foreman's Nod");
+  if (hasTrait(p, "sm-brace") && stat === "WIL" && confront) plus("Shoulder to the Door");
+  if (hasTrait(p, "sm-parlor") && (skill === "etiquette" || stat === "CHA") && site.type === "society") minus("Out of Place in Silk");
+  if (hasTrait(p, "sm-scar") && stat === "PER" && p.health <= 3) minus("Old Chain-Wound");
+  if (hasTrait(p, "sm-superstitious") && skill === "occult") minus("Salt Over the Shoulder");
+
+  if (hasTrait(p, "cp-watch") && (skill === "intimidation" || (stat === "CHA" && (site.type === "port" || !!p.companion)))) plus("Quarterdeck Bearing");
+  if (hasTrait(p, "cp-sextant") && skill === "survival" && !isLondon(area)) plus("Brass Sextant");
+  if (hasTrait(p, "cp-locker") && stat === "STR" && confront) plus("Bosun's Locker");
+  if (hasTrait(p, "cp-frostbite") && skill === "survival" && (g.weather.id === "clear" || area === "polar")) minus("Franklin's Chill");
+  if (hasTrait(p, "cp-court") && skill === "etiquette" && (site.type === "society" || site.type === "institution")) minus("Admiralty Inquiry");
+  if (hasTrait(p, "cp-ghostcrew") && stat === "WIL" && g.terror >= 9) minus("The Watch Below");
+
+  if (hasTrait(p, "ar-signet") && skill === "deception" && (site.type === "society" || site.type === "institution")) plus("Signet of the House");
+  if (hasTrait(p, "ar-duelist") && confront && (skill === "firearms" || stat === "STR")) plus("Continental Fencing");
+  if (hasTrait(p, "ar-library") && (skill === "ancient" || stat === "LOR") && (site.type === "ruin" || site.type === "society")) plus("Country-House Library");
+  if (hasTrait(p, "ar-valet") && skill === "streetwise" && isLondon(area)) plus("Discreet Valet");
+  if (hasTrait(p, "ar-heirloom-eye") && skill === "investigation" && (site.type === "ruin" || !!site.market)) plus("Collector's Provenance");
+  if (hasTrait(p, "ar-bloodline") && stat === "WIL") plus("Old Blood, Cold Nerve");
+  if (hasTrait(p, "ar-patron") && stat === "PER" && site.type === "society") plus("Club Committee");
+  if (hasTrait(p, "ar-estate") && skill === "etiquette" && (site.type === "society" || !!site.market)) plus("Mortgaged Consols");
+  if (hasTrait(p, "ar-name") && stat === "CHA" && area === "mayfair") minus("Blackballed at White's");
+  if (hasTrait(p, "ar-slums") && skill === "streetwise" && (site.type === "rookery" || area === "whitechapel")) minus("Silk in the Rookery");
+  if (hasTrait(p, "ar-pride") && skill === "stealth") minus("Will Not Run");
+  if (hasTrait(p, "ar-creditors") && stat === "CHA" && p.shillings >= 8) minus("Creditors at the Door");
+  if (hasTrait(p, "ar-portrait") && stat === "WIL" && area === "mayfair" && g.terror >= 8) minus("The Watching Ancestor");
+  if (hasTrait(p, "ar-soft") && skill === "survival" && !isLondon(area)) minus("Never Carried a Pack");
+  if (hasTrait(p, "ar-snub") && stat === "CHA" && opts.hire) minus("Haughty Tone");
+  if (hasTrait(p, "ar-laudanum") && skill === "medicine") minus("Parlor Laudanum");
+
+  if (p.flags.includes("art-darling-plus") && (stat === "CHA" || skill === "etiquette")) plus("The Calling Card");
+  if (p.flags.includes("art-novelist-plus") && (skill === "occult" || skill === "investigation")) plus("Ink & Candlelight");
+  if (p.flags.includes("art-barrister-plus") && (skill === "deception" || skill === "investigation")) plus("Point of Order");
+  if (p.flags.includes("art-siren-plus") && (stat === "CHA" || skill === "seduction" || skill === "deception")) plus("Hold the Room");
+  if (p.flags.includes("art-strongman-plus") && (stat === "STR" || opts.force || confront)) plus("Heave the Chain");
+  if (p.flags.includes("art-captain-plus") && (skill === "navigation" || skill === "survival")) plus("Dead Reckoning");
+
+  return delta;
+}
+
+function consumePart3ArtPlus(p: Player, stat: Stat, skill: SkillId | undefined, ctx: RollCtx, approach: Approach) {
+  const confront = ctx.type === "confront" || ctx.type === "horror" || ctx.type === "antagonist";
+  if (p.flags.includes("art-darling-plus") && (stat === "CHA" || skill === "etiquette")) p.flags = p.flags.filter((f) => f !== "art-darling-plus");
+  if (p.flags.includes("art-novelist-plus") && (skill === "occult" || skill === "investigation")) p.flags = p.flags.filter((f) => f !== "art-novelist-plus");
+  if (p.flags.includes("art-barrister-plus") && (skill === "deception" || skill === "investigation")) p.flags = p.flags.filter((f) => f !== "art-barrister-plus");
+  if (p.flags.includes("art-siren-plus") && (stat === "CHA" || skill === "seduction" || skill === "deception")) p.flags = p.flags.filter((f) => f !== "art-siren-plus");
+  if (p.flags.includes("art-strongman-plus") && (stat === "STR" || approach.id === "force" || confront)) p.flags = p.flags.filter((f) => f !== "art-strongman-plus");
+  if (p.flags.includes("art-captain-plus") && (skill === "navigation" || skill === "survival")) p.flags = p.flags.filter((f) => f !== "art-captain-plus");
+}
+
+function applyPart3AfterTest(g: Game, p: Player, approach: Approach, outcome: "full" | "complicated" | "failure", ctx: RollCtx, notes: string[]) {
+  const skill = approach.test?.skill;
+  const stat = approach.test?.stat;
+  if (p.traits.includes("nv-occult-eye") && outcome === "complicated" && skill === "occult" && !p.flags.includes("nv-proof-day")) {
+    p.flags.push("nv-proof-day");
+    gainEv(g, p, "A", 1);
+    notes.push("Proofreader of the Unseen: +1 Arcane.");
+  }
+  if (p.traits.includes("nv-epilogue") && outcome === "failure" && (skill === "investigation" || skill === "occult") && !p.flags.includes("nv-draft-act")) {
+    p.flags.push("nv-draft-act");
+    gainEv(g, p, "T", 1);
+    notes.push("Second Draft: +1 Testimony.");
+  }
+  if (p.traits.includes("nv-haunted-pen") && outcome === "full" && (skill === "occult" || skill === "ancient") && g.terror >= 8 && !p.flags.includes("nv-pen-day")) {
+    p.flags.push("nv-pen-day");
+    hurt(g, p, 0, 1);
+    notes.push("Automatic Writing: −1 Sanity.");
+  }
+  if (p.traits.includes("br-subpoena") && outcome === "full" && skill === "investigation" && !p.flags.includes("br-subpoena-day")) {
+    p.flags.push("br-subpoena-day");
+    gainEv(g, p, "T", 1);
+    notes.push("Writ of Subpoena: +1 Testimony.");
+  }
+  if (p.traits.includes("br-oath") && outcome === "complicated" && (skill === "stealth" || skill === "streetwise")) {
+    const area = areaOf(p.site);
+    const box = g.infamy[area] ?? {};
+    g.infamy[area] = box;
+    const before = box[p.id] ?? 0;
+    box[p.id] = Math.min(3, before + 1);
+    if ((box[p.id] ?? 0) > before) noteInfamyGain(g, p, area);
+    notes.push("Officer of the Court: +1 Infamy.");
+  }
+  if (p.traits.includes("sr-encore") && outcome === "full" && (stat === "CHA" || skill === "deception") && !p.flags.includes("sr-encore-day")) {
+    p.flags.push("sr-encore-day");
+    p.shillings += 1;
+    notes.push("Bouquet at the Stage Door: +1s.");
+  }
+  if (p.traits.includes("sr-balcony") && outcome === "failure" && stat === "WIL" && g.terror >= 10) {
+    hurt(g, p, 0, 1);
+    notes.push("The Empty Balcony: −1 Sanity.");
+  }
+  if (p.traits.includes("cp-sextant") && outcome === "full" && skill === "survival" && !isLondon(areaOf(p.site)) && !p.flags.includes("cp-sextant-act")) {
+    p.flags.push("cp-sextant-act");
+    gainEv(g, p, "C", 1);
+    notes.push("Brass Sextant: +1 Chart.");
+  }
+  void ctx;
+}
+
+function applyPart3Land(g: Game, p: Player) {
+  const site = siteOf(p.site);
+  if (p.traits.includes("dl-patron") && (site.type === "society" || site.type === "institution") && !p.flags.includes("dl-patron-act")) {
+    p.flags.push("dl-patron-act");
+    p.shillings += 3;
+    log(g, "Silent Patron: +3s.");
+  }
+  if (p.traits.includes("ar-estate") && isLondon(site.area) && (!!site.market || site.type === "society") && !p.flags.includes("ar-estate-act")) {
+    p.flags.push("ar-estate-act");
+    p.shillings += 4;
+    log(g, "Mortgaged Consols: +4s.");
+  }
+  if (p.traits.includes("nv-correspondent") && !isLondon(site.area) && !p.flags.includes("nv-corr-act")) {
+    p.flags.push("nv-corr-act");
+    gainEv(g, p, "C", 1);
+    log(g, "Foreign Correspondent: +1 Chart.");
+  }
+}
+
+function consumeLastLead(g: Game, p: Player, approach: Approach, ctx: RollCtx, notes: string[]) {
+  if (!g.lastLead || g.lastLead.consumed || p.site !== g.lastLead.siteId) return;
+  const investigate = approach.test?.skill === "investigation" || approach.id === "investigate";
+  const confront = ctx.type === "confront" || ctx.type === "horror" || ctx.type === "antagonist";
+  if (!investigate && !confront) return;
+  g.lastLead = { ...g.lastLead, consumed: true };
+  const line = `Last Lead spent at ${siteOf(p.site).name}: ${g.lastLead.fallenName}'s final notes guided your hand (+1).`;
+  notes.push(line);
+  log(g, line);
+}
+
+const CURIO_STALL_NAMES: Record<string, string> = {
+  whitechapel: "Whitechapel Pawnbroker's Tray",
+  docks: "Limehouse Dockside Locker",
+  city: "Temple Antiquary's Box",
+  mayfair: "Mayfair Estate Table",
+  southwark: "Southwark Stage-Door Trunk",
+};
+
+const DAILY_CURIO_POOL: readonly { itemId: string; price: number }[] = [
+  { itemId: "salts", price: 1 },
+  { itemId: "lantern", price: 2 },
+  { itemId: "laudanum", price: 2 },
+  { itemId: "chalk", price: 2 },
+  { itemId: "cane", price: 2 },
+  { itemId: "lens", price: 3 },
+];
+
+export function dailyCurioForSite(
+  g: Game,
+  siteId: string,
+): { itemId: string; price: number; stallName: string; sold: boolean } | null {
+  const site = SITE_BY_ID[siteId];
+  if (!site || !site.market || !isLondon(site.area)) return null;
+  const valid = DAILY_CURIO_POOL.filter((c) => !!itemDef(c.itemId));
+  if (!valid.length) return null;
+  const key = `${g.seed}:${g.day}:${siteId}`;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const pick = valid[Math.abs(h) % valid.length]!;
+  const p = g.players[g.active];
+  const sold = !!p?.flags.includes(`curio-bought-${siteId}`);
+  const def = itemDef(pick.itemId);
+  const fairPrice = def ? Math.min(pick.price, Math.max(1, def.cost)) : pick.price;
+  return {
+    itemId: pick.itemId,
+    price: fairPrice,
+    stallName: CURIO_STALL_NAMES[site.area] ?? "London Curio Stall",
+    sold,
+  };
+}
+
+export function buyDailyCurio(g0: Game): Game {
+  const g = clone(g0);
+  const p = g.players[g.active];
+  if (!p) return g0;
+  const curio = dailyCurioForSite(g, p.site);
+  if (!curio || curio.sold) return g0;
+  const def = itemDef(curio.itemId);
+  if (!def) return g0;
+  if (p.shillings < curio.price) return g0;
+  if (p.items.filter((i) => !i.legacy).length >= carryLimit(p)) return g0;
+  if (!payMarketHour(g, p)) return g0;
+  loseMoney(p, curio.price);
+  p.items.push({ id: curio.itemId, uses: def.uses });
+  p.flags.push(`curio-bought-${p.site}`);
+  log(g, `Daily Curio Stall (${curio.stallName}): bought ${def.name} for ${curio.price}s.`);
+  return g;
+}
+
+export function passDayReminder(g: Game): string | null {
+  const bits: string[] = [];
+  if (g.season === "comet") bits.push("The Comet of '56: −1 to tonight's Night Roll d20");
+  else if (g.season === "cholera") bits.push("The Cholera Fog: Exposed lodging taxes +1 extra Health");
+  const bloc = g.blocTension?.active ? g.blocTension.label : null;
+  if (bloc) bits.push(`Bloc Tension (${bloc}): rival Standing ripples active`);
+  return bits.length ? bits.join(" · ") : null;
+}
+
 export function itemDef(id: string) {
   return ITEMS.find((i) => i.id === id);
 }

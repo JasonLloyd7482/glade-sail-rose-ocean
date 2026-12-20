@@ -127,7 +127,7 @@ export const PROFESSIONS: Profession[] = [
   P("reporter", "Fleet Street Reporter", "Reporter", false, "Margaret Quill", "A pencil behind the ear, ink on her collar, and a plain closed notebook at her chest.", "L-SB1", 3, 5, [4, 7, 5, 6, 6, 5], { investigation: 2, deception: 2, streetwise: 2 }, [pas("friendly_coin", "The Late Edition", "Friendly full successes pay 1 extra shilling."), pas("investigation_plus", "Sources", "A full success on Investigation gains extra evidence of the site's kind.")], rite("headline", "Stop the Presses", "Once an Act: gain 2 Testimony and 1 Infamy. The city reads it anyway."), "Sensational, dramatic, already writing the apology.", { id: "w_cha_complicated", text: "A complicated Charm success costs 1s." }, { id: "s_t_vp", text: "The first time each Act you hold 4 Testimony at Dawn, gain 1 VP and spend 1." }, personal("The Last Line", "The headline wrote itself. Your name is in the last line, and the date is tomorrow.", "L-SB1", "L-MB1", "CHA", "deception", "INT", "investigation")),
   P("officer", "Grizzled Retired Army Officer", "Officer", true, "Captain Rupert Ashdown", "Crimean greatcoat. The ranks behind him are not entirely memory.", "L-SB1", 3, 7, [8, 4, 4, 6, 4, 7], { firearms: 3, survival: 2, intimidation: 2 }, [pas("confront_hit", "Hold the Line", "Your first full success in a confrontation scores 1 extra hit."), pas("hazard_adv", "Campaign Legs", "Advantage on expedition hazards.")], rite("line", "The Command", "Once an Act: if a horror is here, score 2 hits against it. Otherwise gain 1 Standing and 1 VP."), "Terse. The lip stays stiff until it doesn't.", { id: "w_confront_fail", text: "Failing a confrontation round costs 1 extra Sanity." }, { id: "s_force", text: "Force tests are at +1." }, personal("The Old Password", "It still opens doors. Something on the other side salutes.", "L-SB1", "E1", "STR", "firearms", "WIL", "survival")),
   P("medium", "Spiritualist Medium", "Medium", false, "Madame Elise Vane", "A pale hand on her shoulder that the sitters insist is a trick of gaslight.", "L-SB2", 2, 4, [4, 6, 6, 7, 5, 7], { mesmerism: 3, occult: 2 }, [pas("rest_sanity", "The Quiet Sit", "Rest restores 1 extra Sanity."), pas("seduction_bond", "They Already Know You", "Hired companions start at Bond 1.")], rite("prayer", "The Other Voice", "Once an Act: recover 2 Sanity and ward this site. At Terror 10+, the ward costs 1 Sanity."), "Intimate, interrupted by people who are not in the room.", { id: "w_testimony_sanity", text: "The first Testimony you gain each day costs 1 Sanity." }, { id: "s_bond_up", text: "Shared Confidence also lifts your companion's spirit one step." }, personal("Errands for the Dead", "They have begun to use your voice. The commissions are small. For now.", "L-SB2", "L-SB4", "WIL", "mesmerism", "CHA", "seduction")),
-  P("antiquarian", "Eccentric Antiquarian", "Antiquarian", false, "Mr. Horace Quill", "A loupe on a cord, and a small weeping mask at his chest.", "L-TC4", 3, 6, [4, 4, 8, 5, 7, 5], { ancient: 3, investigation: 2 }, [pas("ancient_clue", "The Free Clue", "A full success on Ancient Languages yields 1 Arcane evidence."), pas("lore_ruin", "Provenance", "+1 Lore at ruins.")], rite("catalogue", "Catalogue Raisonné", "Once an Act: gain 1 Arcane evidence, or draw a relic if you are at a ruin."), "Dry catalogue entries, growing damp.", { id: "w_relic_sanity", text: "Gaining a Whispering relic costs 1 Sanity." }, { id: "s_relic_keep", text: "When you would draw a relic and the cabinet is empty, gain 2 XP instead." }, personal("It Is Still Weeping", "The mask was dry in the catalogue. The catalogue is wrong.", "L-TC4", "E2", "LOR", "ancient", "INT", "investigation")),
+  P("antiquarian", "Eccentric Antiquarian", "Antiquarian", false, "Mr. Barnaby Aldridge", "A loupe on a cord, and a small weeping mask at his chest.", "L-TC4", 3, 6, [4, 4, 8, 5, 7, 5], { ancient: 3, investigation: 2 }, [pas("ancient_clue", "The Free Clue", "A full success on Ancient Languages yields 1 Arcane evidence."), pas("lore_ruin", "Provenance", "+1 Lore at ruins.")], rite("catalogue", "Catalogue Raisonné", "Once an Act: gain 1 Arcane evidence, or draw a relic if you are at a ruin."), "Dry catalogue entries, growing damp.", { id: "w_relic_sanity", text: "Gaining a Whispering relic costs 1 Sanity." }, { id: "s_relic_keep", text: "When you would draw a relic and the cabinet is empty, gain 2 XP instead." }, personal("It Is Still Weeping", "The mask was dry in the catalogue. The catalogue is wrong.", "L-TC4", "E2", "LOR", "ancient", "INT", "investigation")),
   P("apothecary", "Back-Alley Apothecary", "Apothecary", false, "Mr. Cornelius Wren", "Bottles without labels, gaslight, and a black vial still waiting to be drunk.", "L-DL2", 3, 8, [5, 4, 5, 7, 7, 5], { medicine: 3, occult: 1, deception: 1, streetwise: 1 }, [pas("reagent_cheap", "The Back Shelf", "You buy Reagents for 1s."), pas("rest_plus", "A Measured Dose", "Rest restores 1 extra.")], rite("vial", "The Black Vial", "Once an Act: gain 2 Reagents and lose 1 Sanity."), "Practical, cynical, a little pharmaceutical Latin.", { id: "w_no_dose", text: "On any day you do not use a tincture, vial, or laudanum, Willpower tests are at −1." }, { id: "s_reagent_heal", text: "Spending a Reagent for a ritual restores 1 Health." }, personal("The Cure That Remembers", "It works. It also remembers every mouth it has passed through.", "L-DL2", "L-WC2", "INT", "medicine", "LOR", "occult")),
   P("agent", "Discreet Private Inquiry Agent", "Inquiry agent", true, "Mr. Jonah Pike", "A shuttered lantern and a doorway he treats as a profession.", "L-DL3", 3, 6, [5, 5, 4, 7, 6, 6], { investigation: 3, stealth: 2, deception: 1 }, [pas("investigation_plus", "Case Notes", "A full success on Investigation gains extra evidence of the site's kind."), pas("deception_clean", "No Witnesses", "Complicated Deception successes never give Infamy.")], rite("casefile", "The File Marked Private", "Once an Act: read the title of the next hidden stage of either doom, in your journal."), "Subject. Observation. Conclusion. Doubt.", { id: "w_isolated_cha", text: "While Isolated, Charm tests are at −1." }, { id: "s_stealth_decline", text: "You may decline one landing encounter a day even without Stealth 4. Horrors still see you." }, personal("Two Cities, One Man", "The client paid for a man who was seen on two docks at the same hour.", "L-DL3", "A6", "PER", "investigation", "CHA", "deception")),
   P("keeper", "Stoic Asylum Keeper", "Keeper", true, "Mr. Obadiah Stoke", "Keys, straps, and a voice that can make a ward go quiet.", "L-SB4", 3, 5, [7, 4, 4, 6, 5, 7], { intimidation: 2, medicine: 2, mesmerism: 2 }, [pas("wil_institution", "The Ward Is Listening", "+1 Willpower at Institutions."), pas("rest_sanity", "Lights Out", "Rest restores 1 extra Sanity.")], rite("keys", "Stronger Restraints", "Once an Act, at an Institution: recover 3 Sanity. At Terror 10+, also lose 1 Health."), "Dry, clinical, cracking along the keys.", { id: "w_confront_fail", text: "Failing a confrontation round costs 1 extra Sanity." }, { id: "s_horror_adv", text: "Advantage on the horror check that opens a confrontation." }, personal("The Combination", "A patient recited a lock you have never owned. The lock, somewhere, opened.", "L-SB4", "L-SB3", "WIL", "mesmerism", "STR", "intimidation")),
@@ -473,6 +473,102 @@ export const TRAITS: TraitDef[] = [
   { id: "sg-parlour", name: "Salt on the Boots", kind: "bane", band: 1, calling: "smuggler", names: [{ skill: "etiquette" }], text: "−1 Etiquette at Society sites." },
   { id: "sg-superstition", name: "River Superstition", kind: "bane", band: 1, calling: "smuggler", names: [{ stat: "WIL" }], text: "−1 Willpower against Veil horrors at Water sites." },
   { id: "sg-watch", name: "River Police Warrant", kind: "bane", band: 2, calling: "smuggler", text: "Whenever you gain Infamy in Docks & Limehouse or Southwark, lose 1s in bribes (if able)." },
+
+  // === 15. Society Darling (+3 Boons, +3 Banes -> 8+8) ===
+  { id: "dl-coach", name: "Private Brougham", kind: "boon", band: 1, calling: "darling", names: [{ skill: "streetwise" }], text: "Your first cab ride each day in London is free, and +1 Streetwise when hiring carriage or escort." },
+  { id: "dl-opera", name: "Opera-Glass Eye", kind: "boon", band: 1, calling: "darling", names: [{ stat: "PER" }, { skill: "investigation" }], text: "+1 Perception and +1 Investigation at Society sites and salons." },
+  { id: "dl-patron", name: "Silent Patron", kind: "boon", band: 2, calling: "darling", names: [{ stat: "INT" }], text: "Once an Act, gain 3s at a Society or Institution site without spending an Hour." },
+  { id: "dl-scandal", name: "Whispered Scandal", kind: "bane", band: 1, calling: "darling", names: [{ stat: "CHA" }], text: "Start with 1 Infamy in Mayfair & Belgravia." },
+  { id: "dl-corset", name: "Tight-Laced Breath", kind: "bane", band: 1, calling: "darling", names: [{ stat: "STR" }], text: "−1 Strength on Force and Survival tests." },
+  { id: "dl-gossip", name: "Too Well Known", kind: "bane", band: 2, calling: "darling", names: [{ skill: "stealth" }], text: "−1 Stealth in London, and Evade tests cost +1 Peril." },
+
+  // === 16. Gothic Novelist (8 Boons, 8 Banes -> 8+8) ===
+  { id: "nv-galley", name: "Publisher's Advance", kind: "boon", band: 1, calling: "novelist", text: "Start with +3s, and gain +1s at the start of each Act." },
+  { id: "nv-shorthand", name: "Shorthand Margin", kind: "boon", band: 1, calling: "novelist", names: [{ stat: "INT" }, { skill: "investigation" }], text: "+1 Investigation at Institutions and Ruins." },
+  { id: "nv-candle", name: "Midnight Desk", kind: "boon", band: 1, calling: "novelist", names: [{ stat: "PER" }], text: "+1 Perception after dark (when lamplit or at Dusk)." },
+  { id: "nv-pseudonym", name: "Nom de Plume", kind: "boon", band: 1, calling: "novelist", names: [{ skill: "deception" }, { skill: "etiquette" }], text: "+1 Deception at Society sites, and failed Deception tests do not raise Infamy once per Act." },
+  { id: "nv-correspondent", name: "Foreign Correspondent", kind: "boon", band: 1, calling: "novelist", names: [{ skill: "ancient" }], text: "+1 Ancient Languages, and +1 Chart evidence the first time you visit an Overseas site each Act." },
+  { id: "nv-occult-eye", name: "Proofreader of the Unseen", kind: "boon", band: 2, calling: "novelist", names: [{ skill: "occult" }], text: "+1 Occult, and once a day a complicated Occult success yields 1 Arcane evidence." },
+  { id: "nv-salon-reader", name: "Reading-Room Regular", kind: "boon", band: 2, calling: "novelist", names: [{ stat: "CHA" }], text: "+1 Charm at Institutions, and hiring a Companion at an Institution costs 1s less." },
+  { id: "nv-epilogue", name: "Second Draft", kind: "boon", band: 2, calling: "novelist", text: "Once an Act, after a failed Investigation or Occult roll, gain 1 Testimony anyway." },
+  { id: "nv-inkstained", name: "Ink-Stained Sleeves", kind: "bane", band: 1, calling: "novelist", names: [{ skill: "etiquette" }], text: "−1 Etiquette at Society sites." },
+  { id: "nv-insomnia", name: "The Unfinished Chapter", kind: "bane", band: 1, calling: "novelist", text: "When you Sleep at an Exposed site, lose 1 extra Sanity." },
+  { id: "nv-frail", name: "Consumptive Cough", kind: "bane", band: 1, calling: "novelist", names: [{ stat: "STR" }], text: "−1 Strength on Confrontation tests." },
+  { id: "nv-deadline", name: "Serial Deadline", kind: "bane", band: 1, calling: "novelist", text: "On Day 3 and Day 6, if you hold 0 Testimony at Dawn, lose 1s to your publisher." },
+  { id: "nv-haunted-pen", name: "Automatic Writing", kind: "bane", band: 2, calling: "novelist", text: "At Terror 8+, your first full Occult or Ancient success each day costs 1 Sanity." },
+  { id: "nv-bad-reviews", name: "Pan in the Quarterly", kind: "bane", band: 1, calling: "novelist", text: "Start with −1 Standing in Temple & The City (min 0) and 1 Infamy there." },
+  { id: "nv-clumsy", name: "Unsteady with Iron", kind: "bane", band: 2, calling: "novelist", names: [{ skill: "firearms" }], text: "−1 Firearms, and you cannot carry more than 3 Items." },
+  { id: "nv-obsession", name: "Must See the Ending", kind: "bane", band: 2, calling: "novelist", text: "Evading a recurring foe costs 1 Sanity." },
+
+  // === 17. Shadowed Barrister (8 Boons, 8 Banes -> 8+8) ===
+  { id: "br-brief", name: "Retainer Fee", kind: "boon", band: 1, calling: "barrister", text: "Income +1s at Dawn while Temple & The City Standing is 1 or higher." },
+  { id: "br-cross", name: "Cross-Examination", kind: "boon", band: 1, calling: "barrister", names: [{ stat: "CHA" }, { skill: "deception" }], text: "+1 Deception and +1 Charm when questioning human witnesses or Familiar Faces." },
+  { id: "br-chambers", name: "Chambers Key", kind: "boon", band: 1, calling: "barrister", text: "Rest at any Temple & The City site is free and restores +1 extra Sanity." },
+  { id: "br-precedent", name: "Ancient Precedent", kind: "boon", band: 1, calling: "barrister", names: [{ stat: "LOR" }, { skill: "ancient" }], text: "+1 Ancient Languages and +1 Lore at Institutions." },
+  { id: "br-subpoena", name: "Writ of Subpoena", kind: "boon", band: 2, calling: "barrister", names: [{ skill: "investigation" }], text: "+1 Investigation, and once a day a full Investigation success yields +1 Testimony." },
+  { id: "br-bail", name: "Bail & Recognizance", kind: "boon", band: 2, calling: "barrister", names: [{ skill: "etiquette" }], text: "+1 Etiquette, and clearing Infamy costs 1s less (minimum 1s)." },
+  { id: "br-clerk", name: "Devoted Junior Clerk", kind: "boon", band: 1, calling: "barrister", names: [{ stat: "PER" }], text: "+1 Perception in Temple & The City, and carry up to 5 Items." },
+  { id: "br-stoneface", name: "Bench Composure", kind: "boon", band: 2, calling: "barrister", names: [{ stat: "WIL" }], text: "+1 Willpower against human foes and Society shocks." },
+  { id: "br-billable", name: "Chambers Overhead", kind: "bane", band: 1, calling: "barrister", text: "At the end of each Act, pay 2s chambers rent or lose 1 Standing in Temple & The City." },
+  { id: "br-paperwork", name: "Strict Procedure", kind: "bane", band: 1, calling: "barrister", names: [{ skill: "streetwise" }], text: "−1 Streetwise at Rookeries and Docks." },
+  { id: "br-sceptic", name: "Rationalist to a Fault", kind: "bane", band: 1, calling: "barrister", names: [{ skill: "occult" }], text: "−1 Occult below Terror 8." },
+  { id: "br-enemies", name: "Old Opposing Counsel", kind: "bane", band: 2, calling: "barrister", text: "Start with 1 Infamy in Temple & The City, and Market prices there are +1s." },
+  { id: "br-wig", name: "Soft Hands", kind: "bane", band: 1, calling: "barrister", names: [{ stat: "STR" }], text: "−1 Strength on Force and Survival tests." },
+  { id: "br-oath", name: "Officer of the Court", kind: "bane", band: 2, calling: "barrister", text: "A complicated Stealth or Streetwise success adds 1 Infamy." },
+  { id: "br-gout", name: "Port-Wine Gout", kind: "bane", band: 1, calling: "barrister", text: "Walking between London districts costs +1 Hour unless you take a cab." },
+  { id: "br-sealed", name: "The Sealed Brief", kind: "bane", band: 2, calling: "barrister", text: "Holding a Whispering Relic gives −1 Willpower." },
+
+  // === 18. Music Hall Siren (8 Boons, 8 Banes -> 8+8) ===
+  { id: "sr-stage", name: "Stage Presence", kind: "boon", band: 1, calling: "siren", names: [{ skill: "deception" }], text: "+1 Deception at Society and Rookery sites." },
+  { id: "sr-backstage", name: "Backstage Pass", kind: "boon", band: 1, calling: "siren", names: [{ skill: "streetwise" }, { skill: "stealth" }], text: "+1 Streetwise and +1 Stealth in Southwark & Bankside." },
+  { id: "sr-encore", name: "Bouquet at the Stage Door", kind: "boon", band: 1, calling: "siren", text: "Once a day, a full Charm or Deception success also pays +1s." },
+  { id: "sr-breath", name: "Trained Diaphragm", kind: "boon", band: 1, calling: "siren", names: [{ stat: "WIL" }], text: "+1 Willpower on Mesmerism and Terror-resisting tests." },
+  { id: "sr-eyes", name: "Footlight Gaze", kind: "boon", band: 1, calling: "siren", names: [{ stat: "PER" }], text: "+1 Perception at Dusk and after dark." },
+  { id: "sr-understudy", name: "Quick Change", kind: "boon", band: 2, calling: "siren", names: [{ skill: "etiquette" }], text: "+1 Etiquette, and once an Act you may Evade a Confrontation at +2." },
+  { id: "sr-locket", name: "Velvet Reticule", kind: "boon", band: 2, calling: "siren", names: [{ skill: "mesmerism" }], text: "+1 Mesmerism, and your Smelling Salts start with +1 extra use." },
+  { id: "sr-patronage", name: "Box-Seat Admirer", kind: "boon", band: 2, calling: "siren", names: [{ stat: "INT" }], text: "+1 Intelligence at Society sites, and Companions cost 1s less to hire." },
+  { id: "sr-limelight", name: "Known Face in the Pit", kind: "bane", band: 1, calling: "siren", names: [{ skill: "stealth" }], text: "−1 Stealth in London outside Southwark." },
+  { id: "sr-jealousy", name: "Rival Primadonna", kind: "bane", band: 1, calling: "siren", text: "Start with 1 Infamy in Southwark & Bankside." },
+  { id: "sr-voice", name: "Hoarse in the Fog", kind: "bane", band: 1, calling: "siren", text: "During Pea-Souper Fog weather, −1 Charm." },
+  { id: "sr-fragile", name: "Glass-Slipper Step", kind: "bane", band: 1, calling: "siren", names: [{ stat: "STR" }], text: "−1 Strength on Confrontation and Survival tests." },
+  { id: "sr-curtain", name: "Waiting for Applause", kind: "bane", band: 2, calling: "siren", text: "Ending the day with 0 Testimony costs 1 Sanity." },
+  { id: "sr-unlettered", name: "No Time for Latin", kind: "bane", band: 1, calling: "siren", names: [{ skill: "ancient" }], text: "−1 Ancient Languages." },
+  { id: "sr-debt", name: "Wardrobe Account", kind: "bane", band: 2, calling: "siren", text: "Market prices are +1s in Mayfair & Belgravia." },
+  { id: "sr-balcony", name: "The Empty Balcony", kind: "bane", band: 2, calling: "siren", text: "At Terror 10+, lose 1 extra Sanity on failed Willpower tests." },
+
+  // === 19. Thames Dock Strongman (+3 Boons, +3 Banes -> 8+8) ===
+  { id: "sm-iron", name: "Iron Constitution", kind: "boon", band: 1, calling: "strongman", names: [{ skill: "survival" }], text: "+1 Survival, and weather hazards never cost you extra Hours." },
+  { id: "sm-wharf", name: "Wharf Foreman's Nod", kind: "boon", band: 1, calling: "strongman", names: [{ skill: "streetwise" }], text: "+1 Streetwise at Ports and Docks, and Safe lodging at Docks costs 1s less." },
+  { id: "sm-brace", name: "Shoulder to the Door", kind: "boon", band: 2, calling: "strongman", names: [{ stat: "WIL" }], text: "+1 Willpower in Confrontations, and once a day ignore 1 Sanity loss from a Confrontation." },
+  { id: "sm-parlor", name: "Out of Place in Silk", kind: "bane", band: 1, calling: "strongman", names: [{ skill: "etiquette" }], text: "−1 Etiquette and −1 Charm at Society sites." },
+  { id: "sm-scar", name: "Old Chain-Wound", kind: "bane", band: 1, calling: "strongman", text: "When Health is 3 or lower, −1 Perception." },
+  { id: "sm-superstitious", name: "Salt Over the Shoulder", kind: "bane", band: 2, calling: "strongman", names: [{ skill: "occult" }], text: "−1 Occult, and performing a Ritual costs +1 Sanity." },
+
+  // === 20. Cursed Naval Captain (+3 Boons, +3 Banes -> 8+8) ===
+  { id: "cp-watch", name: "Quarterdeck Bearing", kind: "boon", band: 1, calling: "captain", names: [{ stat: "CHA" }, { skill: "intimidation" }], text: "+1 Intimidation and +1 Charm at Ports and with Companions." },
+  { id: "cp-sextant", name: "Brass Sextant", kind: "boon", band: 1, calling: "captain", names: [{ skill: "survival" }], text: "+1 Survival on Overseas and Polar expeditions, and gain +1 Chart on your first full Survival success each Act." },
+  { id: "cp-locker", name: "Bosun's Locker", kind: "boon", band: 2, calling: "captain", names: [{ stat: "STR" }], text: "+1 Strength in Confrontations, and Market items at Ports cost 1s less (minimum 1s)." },
+  { id: "cp-frostbite", name: "Franklin's Chill", kind: "bane", band: 1, calling: "captain", text: "In Cold or Polar weather, Rest restores 1 fewer Health (min 1)." },
+  { id: "cp-court", name: "Admiralty Inquiry", kind: "bane", band: 1, calling: "captain", names: [{ skill: "etiquette" }], text: "−1 Etiquette at Society sites and Institutions." },
+  { id: "cp-ghostcrew", name: "The Watch Below", kind: "bane", band: 2, calling: "captain", text: "At Terror 9+, your Night Roll d20 suffers −1." },
+
+  // === 21. Disgraced Aristocrat (8 Boons, 8 Banes -> 8+8) ===
+  { id: "ar-signet", name: "Signet of the House", kind: "boon", band: 1, calling: "aristocrat", names: [{ skill: "deception" }], text: "+1 Deception at Society and Institution sites, and waive entry fees up to 2s once a day." },
+  { id: "ar-duelist", name: "Continental Fencing", kind: "boon", band: 1, calling: "aristocrat", names: [{ stat: "STR" }, { skill: "firearms" }], text: "+1 Firearms and +1 Strength in Confrontations." },
+  { id: "ar-library", name: "Country-House Library", kind: "boon", band: 1, calling: "aristocrat", names: [{ stat: "LOR" }, { skill: "ancient" }], text: "+1 Ancient Languages and +1 Lore at Ruins and Society sites." },
+  { id: "ar-valet", name: "Discreet Valet", kind: "boon", band: 1, calling: "aristocrat", text: "Carry up to 5 Items, and your first cab in London each day is free." },
+  { id: "ar-heirloom-eye", name: "Collector's Provenance", kind: "boon", band: 1, calling: "aristocrat", names: [{ stat: "INT" }, { skill: "investigation" }], text: "+1 Investigation at Ruins and Markets." },
+  { id: "ar-bloodline", name: "Old Blood, Cold Nerve", kind: "boon", band: 2, calling: "aristocrat", names: [{ stat: "WIL" }], text: "+1 Willpower, and once a day ignore 1 Terror-driven Sanity loss." },
+  { id: "ar-patron", name: "Club Committee", kind: "boon", band: 2, calling: "aristocrat", names: [{ stat: "PER" }], text: "+1 Perception at Society sites, and gaining Standing in Mayfair also grants +1s." },
+  { id: "ar-estate", name: "Mortgaged Consols", kind: "boon", band: 2, calling: "aristocrat", text: "Once an Act, draw +4s from family consols at any London Market or Society site (0h)." },
+  { id: "ar-name", name: "Blackballed at White's", kind: "bane", band: 1, calling: "aristocrat", text: "Start with 1 Infamy in Mayfair & Belgravia." },
+  { id: "ar-slums", name: "Silk in the Rookery", kind: "bane", band: 1, calling: "aristocrat", names: [{ skill: "streetwise" }], text: "−1 Streetwise at Rookeries and Whitechapel." },
+  { id: "ar-pride", name: "Will Not Run", kind: "bane", band: 2, calling: "aristocrat", names: [{ skill: "stealth" }], text: "−1 Stealth, and Evading a Confrontation costs 1 Standing in this area (if any)." },
+  { id: "ar-creditors", name: "Creditors at the Door", kind: "bane", band: 2, calling: "aristocrat", text: "At Dawn, if your purse holds 8s or more, pay 1s to old creditors." },
+  { id: "ar-portrait", name: "The Watching Ancestor", kind: "bane", band: 2, calling: "aristocrat", text: "Sleeping in Safe lodging in Mayfair still costs 1 Sanity at Terror 8+." },
+  { id: "ar-soft", name: "Never Carried a Pack", kind: "bane", band: 1, calling: "aristocrat", names: [{ skill: "survival" }], text: "−1 Survival on Overseas and Polar sites." },
+  { id: "ar-snub", name: "Haughty Tone", kind: "bane", band: 1, calling: "aristocrat", text: "Hiring a Companion costs +1s." },
+  { id: "ar-laudanum", name: "Parlor Laudanum", kind: "bane", band: 1, calling: "aristocrat", text: "Rest restores 1 fewer Health (minimum 1) unless you spend 1 extra shilling." },
 ];
 
 export const BACKSTORIES: BackstoryDef[] = [
@@ -696,13 +792,7 @@ export function portraitAltFor(professionId: string, v?: 1 | 2 | 3): string {
 const QUICK_SKILLS = new Set<SkillId>(["investigation", "forensics", "medicine", "navigation", "ancient", "occult"]);
 
 export function isCabinet(id: string | null | undefined): boolean {
-  return (
-    id === "strongman" || id === "darling" || id === "inspector" || id === "urchin" ||
-    id === "officer" || id === "agent" || id === "keeper" || id === "surgeon" ||
-    id === "captain" || id === "smuggler" || id === "apothecary" ||
-    id === "scholar" || id === "vicar" || id === "occultist" || id === "reporter" ||
-    id === "medium" || id === "antiquarian"
-  );
+  return !!id && !!PROF_BY_ID[id];
 }
 
 export function pastEffect(b: BackstoryDef): string {
@@ -783,7 +873,7 @@ export function cabinetReady(professionId: string | null | undefined, ids: strin
 const CORE_LOCK = new Set([
   "inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain",
   "smuggler", "apothecary", "scholar", "vicar", "occultist", "reporter",
-  "medium", "antiquarian",
+  "medium", "antiquarian", "darling", "novelist", "barrister", "siren", "aristocrat",
 ]);
 
 function lockedKeys(professionId: string): Set<string> {
@@ -1000,6 +1090,48 @@ export const CALLING_ARTS: Record<string, CallingArtDef> = {
     id: "art-smuggler",
     name: "False Manifest",
     summary: "Once/day, 0h at a Port, Docks, or Southwark site (or with ≥1s): gain +2s, and your next Market purchase or water fare today costs 2s less (min 0s) with Excise checks waived.",
+  },
+  darling: {
+    callingId: "darling",
+    id: "art-darling",
+    name: "The Calling Card",
+    summary: "Once/day, 0h at a Society site or in Mayfair: gain +1s (+2s at Standing 2+) and +1 to your next Charm or Etiquette test today.",
+  },
+  novelist: {
+    callingId: "novelist",
+    id: "art-novelist",
+    name: "Ink & Candlelight",
+    summary: "Once/day, 0h anywhere: spend 1 Testimony (or 1 Sanity if at 0 Testimony) for +1 Arcane and +1 to your next Occult or Investigation test today.",
+  },
+  barrister: {
+    callingId: "barrister",
+    id: "art-barrister",
+    name: "Point of Order",
+    summary: "Once/day, 0h at an Institution, Society site, or Temple: clear 1 Infamy here (or +1 Testimony if clean) and +1 to your next Deception or Investigation test today.",
+  },
+  siren: {
+    callingId: "siren",
+    id: "art-siren",
+    name: "Hold the Room",
+    summary: "Once/day, 0h at a Society site, Rookery, or Southwark: restore 1 Sanity and +1 to your next Charm, Seduction, or Deception test today.",
+  },
+  strongman: {
+    callingId: "strongman",
+    id: "art-strongman",
+    name: "Heave the Chain",
+    summary: "Once/day, 0h anywhere: prevent the next 1 Health loss today and gain +1 to your next Strength, Force, or Confrontation test today.",
+  },
+  captain: {
+    callingId: "captain",
+    id: "art-captain",
+    name: "Dead Reckoning",
+    summary: "Once/day, 0h at a Port, Docks, or Overseas/Polar site: gain +1 Chart (or 1h off your next travel leg) and +1 to your next Navigation or Survival test today.",
+  },
+  aristocrat: {
+    callingId: "aristocrat",
+    id: "art-aristocrat",
+    name: "Family Credit",
+    summary: "Once/day, 0h at a London Society site, Market, or Mayfair: gain +2s (+3s at Mayfair Standing 2+) and −1s on your next Market or Hire cost today.",
   },
 };
 

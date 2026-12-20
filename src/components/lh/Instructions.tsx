@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EVIDENCE_NOTE, WithEvidence } from "@/components/lh/EvidenceNote";
 import { QUICK_STUDY_TEXT } from "@/game/people";
 import { resetHints } from "@/game/hints";
@@ -129,7 +129,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Boons and Banes",
-        text: "Each Core calling then offers Boons and Banes, labeled Band I or Band II. Callings 1–14 now each carry 3 mourning cabinet-card portraits, cycled with ‹ and ›, and full 8-Boon / 8-Bane Cabinets, plus a once-per-day Signature Calling Art alongside the once-per-Act Rite. Every Calling card previews its Strength, Weakness, and Signature Calling Art before selection. A custom name is preserved while you cycle. Keep 1 Boon and 1 Bane. A second Boon is allowed only with a second Bane, up to 2 and 2. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test. Charm bonuses do not stack. Only the highest flat Charm bonus counts. Mastery unlocks at Skill 6. Other callings still keep one Boon and one Bane or Quirk.",
+        text: "Each Core calling then offers Boons and Banes, labeled Band I or Band II. All 21 Callings now each carry 3 mourning cabinet-card portraits, cycled with ‹ and ›, and full 8-Boon / 8-Bane Cabinets, plus a once-per-day Signature Calling Art alongside the once-per-Act Rite. Every Calling card previews its Strength, Weakness, and Signature Calling Art before selection. A custom name is preserved while you cycle. Keep 1 Boon and 1 Bane. A second Boon is allowed only with a second Bane, up to 2 and 2. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test. Charm bonuses do not stack. Only the highest flat Charm bonus counts. Mastery unlocks at Skill 6.",
       },
       {
         heading: "The lock",
@@ -422,7 +422,7 @@ export const MANUAL_PAGES: ManualPage[] = [
     note: "New systems added in Edition v1.405 to deepen Callings 8–14, Confrontations, and London's rival quarters.",
     rules: [
       "Callings 8–14 each offer a once-per-day, 0-Hour Signature Calling Art: Close Ranks (Officer), Part the Veil (Medium), Provenance Ledger (Antiquarian), Bitter Draught (Apothecary), Dead Drop (Inquiry Agent), Iron Keys & Quiet Voice (Asylum Keeper), and False Manifest (Smuggler).",
-      "The Mourning Inheritance Telegram shows the fallen investigator's full purse including vaulted shillings, half of each Evidence type rounded up, Deeds, a surviving Companion, and an heirloom Relic, then offers two rich successor cards.",
+      "The Mourning Inheritance Telegram shows the fallen investigator's full purse including vaulted shillings, half of each Evidence type rounded up, Deeds, a surviving Companion, and an heirloom Relic — printing Heirloom Relic: none when no relic is held — and names the fallen investigator's Last Lead site, then offers two rich successor cards.",
       "A Confrontation opens with a Narrator Tell and a pre-roll stance: Press (+1 roll, +1 harm on Failure), Hold (balanced), or Give Ground (−1 roll, −1 harm on Failure, clean disengage on Complicated). Roll Anatomy odds update as you toggle.",
       "The Morning Chronicle prints a BLOC TENSION wire for one London district rivalry. Gaining Standing in one district cools the rival by 1 Standing and never adds Infamy. Two new seasons, The Cholera Fog and The Comet of '56, join the year.",
     ],
@@ -433,7 +433,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "The Mourning Inheritance Telegram",
-        text: "The Mourning Inheritance Telegram shows the fallen investigator's full purse including vaulted shillings, half of each Evidence type rounded up, Deeds, a surviving Companion, and an heirloom Relic, then offers two rich successor cards.",
+        text: "The Mourning Inheritance Telegram shows the fallen investigator's full purse including vaulted shillings, half of each Evidence type rounded up, Deeds, a surviving Companion, and an heirloom Relic — printing Heirloom Relic: none when no relic is held — and names the fallen investigator's Last Lead site, then offers two rich successor cards.",
       },
       {
         heading: "Fight Tells & Pre-Roll Stances",
@@ -445,6 +445,29 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
     ],
   },
+  taught({
+    id: 17,
+    title: "Final Calling Arts, Last Lead, Curio Stalls & Parlor Audio",
+    note: "New systems and comforts added in Edition v1.406 — completing all 21 Callings.",
+    sections: [
+      {
+        heading: "Callings 15–21 Signature Arts (0 Hours, Once/Day)",
+        text: "All 21 Callings are now full Cabinet Callings with 8 Boons, 8 Banes, and a once-per-day 0-Hour Art: The Calling Card (Darling), Ink & Candlelight (Novelist), Point of Order (Barrister), Hold the Room (Siren), Heave the Chain (Strongman), Dead Reckoning (Captain), and Family Credit (Aristocrat).",
+      },
+      {
+        heading: "Last Lead on the Inheritance Telegram",
+        text: "When an investigator falls, the Mourning Inheritance Telegram records their final site as a Last Lead. Their successor gains +1 on their first Investigate or Confrontation roll at that site.",
+      },
+      {
+        heading: "Daily Curio Stalls, Face Badges & Pass-the-Day Strip",
+        text: "Every London Market opens a fixed-price Daily Curio Stall each Dawn, free from district markup. Familiar Face pins display Unread, Sounded out, or their revealed stance, and Pass the day reminds you whenever The Comet of '56 or Bloc Tension affects tonight.",
+      },
+      {
+        heading: "Parlor Audio, Solo Piano & Smooth Scrolling",
+        text: "The Title screen opens with an 1856 solo felt-piano theme (controlled by Sound: on/off) and organic parchment page-turns. Scroll any booklet page or modal with mouse wheel, trackpad, touch swipe, or Arrow / PageUp / PageDown keys.",
+      },
+    ],
+  }),
 ];
 
 const LOOP = [
@@ -692,11 +715,47 @@ export function Instructions({ version, onClose, closeHint = "Back to Title" }: 
   const [indexOpen, setIndexOpen] = useState(false);
   const page = MANUAL_PAGES[pageNo - 1] ?? MANUAL_PAGES[0]!;
   const last = MANUAL_PAGES.length;
+  const pageRef = useRef<HTMLElement | null>(null);
+  const [scrollCue, setScrollCue] = useState({ up: false, down: false });
+
+  const updateScrollCue = useCallback(() => {
+    const el = pageRef.current;
+    if (!el) return;
+    const up = el.scrollTop > 6;
+    const down = el.scrollTop + el.clientHeight < el.scrollHeight - 6;
+    setScrollCue((prev) => (prev.up === up && prev.down === down ? prev : { up, down }));
+  }, []);
+
+  useEffect(() => {
+    const el = pageRef.current;
+    if (el) el.scrollTop = 0;
+    const raf = requestAnimationFrame(updateScrollCue);
+    window.addEventListener("resize", updateScrollCue);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updateScrollCue);
+    };
+  }, [pageNo, updateScrollCue]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = pageRef.current;
+      if (!el) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); el.scrollBy({ top: 72, behavior: "smooth" }); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); el.scrollBy({ top: -72, behavior: "smooth" }); }
+      else if (e.key === "PageDown") { e.preventDefault(); el.scrollBy({ top: Math.round(el.clientHeight * 0.85), behavior: "smooth" }); }
+      else if (e.key === "PageUp") { e.preventDefault(); el.scrollBy({ top: -Math.round(el.clientHeight * 0.85), behavior: "smooth" }); }
+      else if (e.key === "Home") { e.preventDefault(); el.scrollTo({ top: 0, behavior: "smooth" }); }
+      else if (e.key === "End") { e.preventDefault(); el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <main data-instructions="" className="lh-manual lh-damask">
-      <div className="lh-manual-book">
-        <header className="lh-manual-bar">
+      <div className="lh-manual-book lh-manual-shell">
+        <header className="lh-manual-bar shrink-0">
           <p data-page-label="">
             Page {page.id} of {last}
           </p>
@@ -733,7 +792,16 @@ export function Instructions({ version, onClose, closeHint = "Back to Title" }: 
             </ol>
           </nav>
         ) : null}
-        <article data-page={page.id} className="lh-manual-page">
+        <article
+          ref={pageRef}
+          tabIndex={0}
+          data-manual-scroll=""
+          data-can-scroll-up={scrollCue.up ? "true" : undefined}
+          data-can-scroll-down={scrollCue.down ? "true" : undefined}
+          onScroll={updateScrollCue}
+          data-page={page.id}
+          className="lh-manual-page lh-scroll-body"
+        >
           <h2 className="lh-manual-title">{page.title}</h2>
           <hr className="lh-brass" />
           <p data-archivist="" className="lh-manual-note">
@@ -779,7 +847,8 @@ export function Instructions({ version, onClose, closeHint = "Back to Title" }: 
           )}
           <PageBody page={page} />
         </article>
-        <footer className="lh-manual-bar lh-manual-foot">
+        {scrollCue.down ? <p className="shrink-0 px-3 py-1 text-center text-xs text-[#5c4030]">↓ Scroll for more</p> : null}
+        <footer className="lh-manual-bar lh-manual-foot shrink-0">
           <div className="flex gap-2">
             <button type="button" data-prev="" className="lh-manual-btn flex-1" disabled={page.id === 1} onClick={() => { playSfx("page"); setPageNo((n) => Math.max(1, n - 1)); }}>
               Previous Page

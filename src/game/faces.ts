@@ -73,6 +73,16 @@ export function faceAtSite(siteId: string): FaceDef | null {
   return FACES.find((f) => f.site === siteId) ?? null;
 }
 
+export function faceBadgeStatus(rec?: { uncovered?: boolean; resolved?: boolean; stance?: FaceStance; visits?: number } | null): { label: string; tone: "muted" | "warm" | "copper" } {
+  if (!rec || (!rec.uncovered && !rec.resolved && !(rec.visits ?? 0))) return { label: "Unread", tone: "muted" };
+  if (rec.uncovered || rec.resolved) {
+    const stance = rec.stance ?? "steadfast";
+    const label = stance === "steadfast" ? "Steadfast" : stance === "desperate" ? "Desperate" : "Compromised";
+    return { label, tone: "copper" };
+  }
+  return { label: "Sounded out", tone: "warm" };
+}
+
 export function initFaces(seed: number): FacesState {
   const stances: FaceStance[] = ["steadfast", "steadfast", "desperate", "compromised"];
   const rolled = shuffle(seed || 1, stances);

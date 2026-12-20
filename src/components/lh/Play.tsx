@@ -88,6 +88,9 @@ import {
   fightTellFor,
   inheritanceSummary,
   blocTensionPaperLine,
+  passDayReminder,
+  dailyCurioForSite,
+  buyDailyCurio,
   type FightStance,
 } from "@/game/engine";
 import { AREA_NAME, isLondon, LONDON, REGIONS, SKILL_NAME, STATE_LABEL, STAT_NAME, TYPE_LABEL } from "@/game/labels";
@@ -102,7 +105,7 @@ import { playSfx, reducedMotion, setAmbienceContext } from "@/game/sound";
 import { dismissHint, hintById, hintDismissed, hintsSnapshot, subscribeHints } from "@/game/hints";
 import { GlossarySheet, TermPill } from "@/components/lh/GlossarySheet";
 import type { GlossaryTermId } from "@/game/glossary";
-import { FACE_BY_ID, faceChronicleRumour, faceGreeting, faceTell } from "@/game/faces";
+import { FACE_BY_ID, faceAtSite, faceBadgeStatus, faceChronicleRumour, faceGreeting, faceTell } from "@/game/faces";
 import { activeVeiledTruth, veiledTruthById } from "@/game/veiled";
 import { BACKSTORIES, COMP_BY_ID, PROFESSIONS, PROF_BY_ID, TRAITS, callingArtFor, pastEffect, portraitAltFor, portraitFor, trainOffer } from "@/game/people";
 import { COUNTER_CABLE_SITES } from "@/game/overseas-omens";
@@ -217,14 +220,14 @@ function ActionPips({ n }: { n: number }) {
   );
 }
 
-function HintCard({ id }: { id: string }) {
+function HintCard({ id, onDismiss }: { id: string; onDismiss?: () => void }) {
   useSyncExternalStore(subscribeHints, hintsSnapshot, () => "");
   const hint = hintById(id);
   if (!hint || hintDismissed(id)) return null;
   return (
-    <div role="note" className="border border-copper/60 bg-panel-2 p-2 text-sm">
+    <div role="note" data-hint-id={id} className="relative z-30 border border-copper/60 bg-panel-2 p-2 text-sm">
       <p>{hint.text}</p>
-      <button type="button" className="mt-2 min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => dismissHint(id)}>
+      <button type="button" className="mt-2 min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => { dismissHint(id); onDismiss?.(); }}>
         Noted
       </button>
     </div>
@@ -633,6 +636,10 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
     if (game.modal?.kind === "roll" && !game.flags.includes("seen-term:peril")) go(notePreviewTerms);
   }, [game, go]);
   const [phoneSlot, setPhoneSlot] = useState<HTMLDivElement | null>(null);
+  const hintContextKey = `${game.day}:${game.phase}:${game.modal?.kind ?? "none"}`;
+  const [hintPausedKey, setHintPausedKey] = useState<string | null>(null);
+  const activeHint = hintPausedKey === hintContextKey ? null : pickHint(game);
+  const artLockRef = useRef<string>("");
   const p = game.players[game.active];
   const season = seasonCard(game.season);
   const terrorRef = useRef<number | null>(null);
@@ -857,8 +864,8 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
           </div>
         </div>
       ) : null}
-      {game.day === 1 && !hintDismissed("hint-guided-day") && guidedFirstDayStep(game, p, paperOpened) ? (
-        <div data-guided-day="" className="relative z-10 mx-auto max-w-6xl px-3 pt-3">
+      {game.day === 1 && !game.modal && !hintDismissed("hint-guided-day") && guidedFirstDayStep(game, p, paperOpened) ? (
+        <div data-guided-day="" className="relative z-30 mx-auto max-w-6xl px-3 pt-3">
           <div className="plate border border-copper p-3">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -1025,7 +1032,12 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             {game.phase === "day" && game.flags.includes("lamplit") ? (
               <p data-lamplight="" className="text-sm italic text-parchment-dim">The lamplighters pass along the cobbles — London is After Dark.</p>
             ) : null}
-            {pickHint(game) === "hint-dusk" ? <HintCard id="hint-dusk" /> : null}
+            {game.lastLead && !game.lastLead.consumed && p.site === game.lastLead.siteId ? (
+              <p data-last-lead-active={game.lastLead.siteId} className="mt-1 border-l-2 border-copper pl-2 text-sm text-copper">
+                Last Lead ({game.lastLead.fallenName}): +1 on your first Investigate or Confrontation roll here.
+              </p>
+            ) : null}
+            {!game.modal && activeHint === "hint-dusk" ? <HintCard id="hint-dusk" onDismiss={() => setHintPausedKey(hintContextKey)} /> : null}
             <p data-world="">{worldLine(game)}</p>
             {activeVeiledTruth(game) ? (
               <div data-veiled-truth={activeVeiledTruth(game)!.id} className="mt-2 border border-copper p-2">
@@ -1150,6 +1162,11 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                     data-calling-art={callingArtState(game, p)!.def.id}
                     disabled={!callingArtState(game, p)!.ready}
                     onClick={() => {
+                      const art = callingArtState(game, p)!;
+                      if (art.spent) artLockRef.current = "";
+                      const lock = `${game.day}:${p.id}:${art.def.id}`;
+                      if (artLockRef.current === lock) return;
+                      artLockRef.current = lock;
                       playSfx("confirm");
                       go(useCallingArt);
                     }}
@@ -1181,8 +1198,23 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                       </span>
                       {a.enabled ? <span className={`mt-0.5 block text-sm leading-snug ${primary ? "text-ink/80" : "text-parchment-dim"}`}>{a.detail}</span> : null}
                       {a.enabled && a.hint ? <span className={`mt-0.5 block text-sm leading-snug ${primary ? "text-ink/80" : "text-copper"}`}>{a.hint}</span> : null}
+                      {a.id === "face" ? (() => {
+                        const faceHere = faceAtSite(p.site);
+                        if (!faceHere) return null;
+                        const badge = faceBadgeStatus(game.faces?.byId[faceHere.id]);
+                        return (
+                          <span
+                            data-face-badge={faceHere.id}
+                            data-face-status={badge.label.toLowerCase()}
+                            className={`mt-1 inline-block border px-1.5 py-0.5 font-display text-[0.7rem] tracking-wide ${badge.tone === "copper" ? "border-copper text-copper" : badge.tone === "warm" ? "border-copper/50 text-parchment" : "border-line text-parchment-dim"}`}
+                          >
+                            {badge.label}
+                          </span>
+                        );
+                      })() : null}
                     </button>
-                    {a.id === "travel" && pickHint(game) === "hint-travel" ? <HintCard id="hint-travel" /> : null}
+                    {a.id === "travel" && !game.modal && activeHint === "hint-travel" ? <HintCard id="hint-travel" onDismiss={() => setHintPausedKey(hintContextKey)} /> : null}
+                    {(a.id === "pass" || (a.id === "travel" && p.hours < 1)) && passDayReminder(game) ? <p data-pass-season-strip="" className="text-xs text-copper">{passDayReminder(game)}</p> : null}
                     </div>
                   );
                 })}
@@ -1388,38 +1420,67 @@ function PassiveLine({ text }: { text: string }) {
 
 const PLATE_ALT: Record<string, string> = {
   st4: "A foggy, empty street at night with the same gas lamp repeating farther down.",
-  wc4: "An open doss-house door onto a dark room of empty cots and one candle.",
   mb2: "Guests in a dim ballroom, their fans all turned toward the empty floor.",
   dl2: "A long pipe on a low table, its smoke curling in loops, in a dim back room.",
   sb2: "A long, bare asylum ward of empty cots, with faint scratch marks on the far wall.",
   lamplighter: "A lamplighter, seen from behind, walks up a street putting out the lamps; those behind him are dark, those ahead still lit.",
+  wc4: "A scuffed doss-house door stands ajar in a peeling, candlelit Whitechapel corridor; inside, iron beds and a tall, hunched shadow loom on the dark back wall.",
+  wc1: "Close-up of a pale, gaunt Victorian child's face in a black doorway, wide unblinking eyes staring out above deep hollow shadows.",
+  dl3: "A worn leather shoe stands in the foggy Thames mud, where a glistening face with sunken eyes and a wide grin has risen from the silt beneath it.",
+  mb1: "A blank black-bordered card stands on a mahogany hall table beside a candle flame bent toward it; a tall gilt mirror reflects a long, faceless dark figure.",
+  st2: "Pale, clutching ghostly hands reach out of coal-fog along a cobbled alley lit by a gaslamp fixed to the right-hand brick wall.",
+  po2: "The towering Ross Ice Barrier looms over a black polar sea, seen from a frost-rimed ship, its face hollowed into dark, rib-like caves.",
+  prophet: "A sodden preacher in a dripping black coat and hat stands still among wreck timbers on the foggy Thames mud, a faint face in his reflection.",
+  gentleman: "A grey-coated gentleman with a shadowed, faceless head stands at the head of a long candlelit salon table, fog at the windows and a dark figure in the mirror behind.",
+  doctor: "A gaunt, pale physician with clouded white spectacles stands beside a leather bag and stacked certificates, a tall thin shadow behind him in a dim corridor.",
+  gale: "A serene lady in a modest high-collared black lace mourning gown sits calmly in three-quarter profile, eyes lowered, beside a blank calling card in a candlelit salon, while the gilt mirror shows her seated in the same chair, gaunter and hollow-eyed, staring coldly out at the viewer with a faint, too-still smile.",
+  erebus: "A frost-rimed naval captain stands in polar mist beside a broken boat and a stone cairn, faint pale figures waiting behind him.",
 };
 
 function EncounterPlate({ id }: { id: string }) {
   const alt = PLATE_ALT[id];
   if (!alt) return null;
   return (
-    <div className="lh-plate mb-3" data-plate={id}>
-      <img src={`/plates/${id}.jpg`} alt={alt} />
-    </div>
+    <figure
+      className="lh-plate mb-3 aspect-[16/9] w-full overflow-hidden rounded-[2px] border border-copper/45 bg-[#231d17]"
+      data-plate={id}
+    >
+      <img
+        src={`/plates/${id}.jpg`}
+        alt={alt}
+        width={1200}
+        height={675}
+        loading="lazy"
+        decoding="async"
+        className="block h-full w-full object-cover"
+      />
+    </figure>
   );
 }
 
 function Shell({ title, onClose, children, footer, plate }: { title: string; onClose?: () => void; children: ReactNode; footer?: ReactNode; plate?: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-lamp/80 p-3 sm:items-center" onClick={onClose}>
-      <div className="plate lamp-glow flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden p-4 text-parchment" onClick={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-start justify-between gap-3">
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-lamp/80 p-3 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="plate lamp-glow flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden p-4 text-parchment"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 flex shrink-0 items-start justify-between gap-3">
           <h2 className="font-display text-xl text-copper">{title}</h2>
           {onClose ? (
-            <button type="button" className="min-h-11 px-2 text-parchment-dim" onClick={onClose}>
+            <button type="button" className="min-h-11 shrink-0 px-2 text-parchment-dim" onClick={onClose}>
               Close
             </button>
           ) : null}
         </div>
-        {plate}
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain text-[1.05rem] leading-snug">{children}</div>
-        {footer}
+        <div tabIndex={0} data-modal-scroll="" className="lh-scroll-body space-y-3 pr-0.5 text-[1.05rem] leading-snug">
+          {plate}
+          {children}
+        </div>
+        {footer ? <div className="mt-3 shrink-0">{footer}</div> : null}
       </div>
     </div>
   );
@@ -1449,6 +1510,7 @@ function Modals({
   const [chips, setChips] = useState<string[]>([]);
   const [stance, setStance] = useState<FightStance>("hold");
   const [confirmPark, setConfirmPark] = useState(false);
+  const [acceptedBeatKey, setAcceptedBeatKey] = useState("");
   const seenView = useRef("");
   const rollKey = m?.kind === "roll" ? `${m.title}\0${m.cardId ?? ""}\0${m.ctx.type}` : "";
   useEffect(() => {
@@ -1456,6 +1518,9 @@ function Modals({
     setStance("hold");
     setConfirmPark(false);
   }, [rollKey, game.modal?.kind]);
+  useEffect(() => {
+    if (m?.kind !== "roll" || !m.view) setAcceptedBeatKey("");
+  }, [m]);
   useEffect(() => {
     if (m?.kind !== "roll" || !m.view) {
       setHoldView(false);
@@ -1510,6 +1575,7 @@ function Modals({
     const slipAway = !view && m.ctx.type === "encounter" && canDecline(game);
     const plateId = m.ctx.type === "antagonist" ? m.ctx.antId : m.ctx.type === "encounter" ? (m.cardId ?? "") : "";
     const plated = m.ctx.type === "encounter" || m.ctx.type === "antagonist";
+    const beatKey = view ? `${m.title}:${view.outcome}:${view.formula ?? ""}:${view.notes.join("|")}` : "";
     return (
       <Shell
         title={m.title}
@@ -1669,9 +1735,9 @@ function Modals({
           <>
             <p className="italic text-parchment-dim">The die clatters.</p>
             <div className="flex flex-wrap gap-2">
-              <Btn onClick={() => { setAssist(false); go(accept); }}>Accept the result</Btn>
+              <Btn onClick={() => { setAcceptedBeatKey(beatKey); setAssist(false); go(accept); }}>Accept the result</Btn>
               {view.outcome === "failure" && rerollReady(game) ? (
-                <Ghost onClick={() => { seenView.current = ""; playSfx("dice"); go(reroll); }}>Reroll, once</Ghost>
+                <Ghost onClick={() => { seenView.current = ""; setAcceptedBeatKey(""); playSfx("dice"); go(reroll); }}>Reroll, once</Ghost>
               ) : null}
             </div>
           </>
@@ -1684,6 +1750,7 @@ function Modals({
                 ))}
               </div>
             ) : null}
+            {view && acceptedBeatKey !== beatKey ? (
             <div
               data-outcome-beat={view.formula?.startsWith("No roll") ? "none" : view.outcome}
               className={`lh-outcome-beat ${outcomeBeatClass(view)}`}
@@ -1701,6 +1768,7 @@ function Modals({
               ) : null}
               <p className="mt-1 break-words text-sm leading-snug text-parchment-dim">{view.formula}</p>
             </div>
+            ) : null}
             {view.formula?.startsWith("No roll") ? null : view.dice.length > 1 ? (
               <p className="text-sm text-parchment-dim">
                 {view.kept === "higher" ? "Disadvantage" : "Advantage"}. Faces {view.dice.join(" and ")}. The {view.kept === "higher" ? "higher" : "lower"} face counted: {view.die}.
@@ -1729,12 +1797,12 @@ function Modals({
             {view.glitch ? <p className="text-bruise">{view.glitch}</p> : null}
             <p data-result-pending="">Not yet applied. Accept to apply.</p>
             <div className="flex flex-wrap gap-2">
-              <Btn onClick={() => { setAssist(false); go(accept); }}>Accept the result</Btn>
+              <Btn onClick={() => { setAcceptedBeatKey(beatKey); setAssist(false); go(accept); }}>Accept the result</Btn>
               {view.outcome === "complicated" && SITE_BY_ID[p.site]?.type === "society" && p.items.some((i) => i.id === "letter" && i.uses > 0) ? (
-                <Btn onClick={() => { setAssist(false); go(presentLetter); }}>Present your Letter of Introduction: make it a full success</Btn>
+                <Btn onClick={() => { setAcceptedBeatKey(beatKey); setAssist(false); go(presentLetter); }}>Present your Letter of Introduction: make it a full success</Btn>
               ) : null}
               {view.outcome === "failure" && rerollReady(game) ? (
-                <Ghost onClick={() => { seenView.current = ""; playSfx("dice"); go(reroll); }}>Reroll, once</Ghost>
+                <Ghost onClick={() => { seenView.current = ""; setAcceptedBeatKey(""); playSfx("dice"); go(reroll); }}>Reroll, once</Ghost>
               ) : null}
             </div>
           </>
@@ -1822,7 +1890,7 @@ function Modals({
           {cabLabel}
         </label>
         {list.length === 0 ? <p>No route you can pay for with the hours you have left.</p> : null}
-        <div className="grid max-h-[50vh] gap-2 overflow-y-auto overscroll-contain pr-1" onWheel={(e) => e.stopPropagation()}>
+        <div className="grid max-h-[50vh] gap-2 overflow-y-auto overscroll-contain pr-1 lh-scroll-body">
           {list.map((pl) => {
             const s = SITE_BY_ID[pl.site];
             const label = travelLabel(pl.hours, pl.legs, game.weather.id, p.traits, cab, game.season);
@@ -1869,6 +1937,29 @@ function Modals({
             );
           })}
         </div>
+        {(() => {
+          const curio = dailyCurioForSite(game, p.site);
+          const curioItem = curio ? itemDef(curio.itemId) : null;
+          if (!curio || !curioItem) return null;
+          const canAfford = !curio.sold && p.shillings >= curio.price && (p.hours >= 1 || p.flags.includes("market-paid"));
+          return (
+            <div data-market-curio={curio.itemId} className="border border-copper/60 bg-panel-2 p-3">
+              <p className="font-display text-sm text-copper">Daily Curio Stall — {curio.stallName}</p>
+              <p className="text-xs text-parchment-dim">Fixed price today (no district markup)</p>
+              <button
+                type="button"
+                disabled={!canAfford}
+                className="mt-2 min-h-11 w-full bg-copper px-3 py-2 text-left text-ink disabled:opacity-40"
+                onClick={() => { playSfx("brass"); go(buyDailyCurio); }}
+              >
+                <span className="font-display">
+                  {curioItem.name} ({shillings(curio.price)}){curio.sold ? " · Sold today" : ""}
+                </span>
+                <span className="mt-0.5 block text-sm leading-snug text-ink/80">{curioItem.text}</span>
+              </button>
+            </div>
+          );
+        })()}
         <div className="flex flex-wrap gap-2">
           <Ghost onClick={() => { playSfx("brass"); go(buyReagent); }}>{`Buy a reagent · ${reagentReading(game)}`}</Ghost>
         </div>
@@ -2102,6 +2193,7 @@ function Modals({
       <Shell title={m.title} onClose={lodging || nightChoice || harbour || lockedFork ? undefined : () => go(dismissChooser)}>
         {pickHint(game) === "hint-night" ? <HintCard id="hint-night" /> : null}
         {pickHint(game) === "hint-ward" ? <HintCard id="hint-ward" /> : null}
+        {nightChoice && passDayReminder(game) ? <p data-pass-season-strip="" className="text-xs text-copper">{passDayReminder(game)}</p> : null}
         <p>{readLedger(m.text)}</p>
         {m.options.map((o) => (
           <button key={o.id} type="button" autoFocus={o.id.startsWith("harbour-pay:")} data-night-choice={nightChoice ? o.id : undefined} data-harbour={harbour ? o.id : undefined} disabled={!!o.blocked} className="min-h-11 w-full border border-line px-3 py-2 text-left disabled:pointer-events-none disabled:opacity-40" onClick={() => go((g) => fork(repairEmptyNight(g), o.id))}>
@@ -2165,9 +2257,12 @@ function Modals({
                   {ledger.companionName ? (
                     <p><span className="text-copper">Surviving Companion:</span> {ledger.companionName}</p>
                   ) : null}
-                  {ledger.heirloomName ? (
-                    <p><span className="text-copper">Heirloom Relic:</span> {ledger.heirloomName}</p>
-                  ) : null}
+                  <p data-inheritance-heirloom="">
+                    <span className="text-copper">Heirloom Relic:</span> {ledger.heirloomName ?? "none"}
+                  </p>
+                  <p data-inheritance-last-lead="">
+                    <span className="text-copper">Last Lead:</span> {ledger.finalSite} — +1 on your first Investigate or Confrontation roll there.
+                  </p>
                 </div>
               </>
             ) : (
@@ -2324,7 +2419,12 @@ function Modals({
             <div key={`${it.id}-${i}`} className="flex items-center justify-between gap-2 text-sm">
               <span>{pocketLine(it.id, def?.name ?? it.id, it.uses, def?.text ?? "", p.flags.includes("salts"))}</span>
               {pocketUse(it.id, it.uses) ? (
-                <button type="button" className="min-h-11 min-w-11 shrink-0 px-3 text-copper" onClick={() => go((g) => useItem(g, i))}>
+                <button
+                  type="button"
+                  data-pocket-use={it.id}
+                  className="min-h-12 min-w-14 shrink-0 border border-copper/50 bg-panel-2 px-4 py-2 font-display text-sm text-copper"
+                  onClick={() => go((g) => useItem(g, i))}
+                >
                   Use
                 </button>
               ) : null}
