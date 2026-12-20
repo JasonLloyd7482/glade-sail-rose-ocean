@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugCycleVeiled, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugJumpFace, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugResetCallingArt, debugResetFaceCooldown, debugScore, debugSeason, debugSite, debugSpawnHorror, debugStanding, debugTriggerNight, debugTriggerOverseasOmen, debugTriggerVeiled, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
+import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugCycleBlocTension, debugCycleVeiled, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugJumpFace, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugResetCallingArt, debugResetFaceCooldown, debugScore, debugSeason, debugSite, debugSpawnHorror, debugStanding, debugTriggerInheritance, debugTriggerNight, debugTriggerOverseasOmen, debugTriggerVeiled, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
 import { FACE_IDS } from "@/game/faces";
 import { ENCOUNTERS, IMP_BY_ID } from "@/game/cards";
-import { COMPANIONS, TRAITS } from "@/game/people";
+import { COMPANIONS, TRAITS, isCabinet } from "@/game/people";
 import { ANTAGONISTS, ITEMS, MANIFESTS, SITES } from "@/game/world";
 import type { Game } from "@/game/types";
 
@@ -185,7 +185,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
   const [site, setSite] = useState("L-WC1");
   const [state, setState] = useState<(typeof SITE_STATES)[number]>("Calm");
   const pins = [
-    ...TRAITS.filter((t) => t.calling === "inspector" || t.calling === "urchin" || t.calling === "officer" || t.calling === "agent" || t.calling === "keeper" || t.calling === "surgeon" || t.calling === "captain" || t.calling === "smuggler" || t.calling === "apothecary"),
+    ...TRAITS.filter((t) => isCabinet(t.calling)),
     ...TRAITS.filter((t) => t.id === "dl-delicate"),
   ];
   const [trait, setTrait] = useState(pins[0]?.id ?? "");
@@ -660,7 +660,15 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <option value="banks">A Run on the Banks</option>
               <option value="frost">The Great Frost</option>
               <option value="gas">The Gasworks Strike</option>
+              <option value="cholera">The Cholera Fog</option>
+              <option value="comet">The Comet of '56</option>
             </select>
+            <button type="button" data-debug-inheritance="" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugTriggerInheritance)}>
+              Trigger Inheritance Telegram
+            </button>
+            <button type="button" data-debug-bloc="" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugCycleBlocTension)}>
+              Cycle Bloc Tension
+            </button>
             <p className="font-display text-xs tracking-[0.16em] text-copper">Familiar Faces</p>
             <div className="grid grid-cols-2 gap-2">
               {FACE_IDS.map((id) => (

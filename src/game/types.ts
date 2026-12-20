@@ -551,7 +551,7 @@ export type Modal =
   | { kind: "night" }
   | { kind: "act"; lines: string[] }
   | { kind: "final" }
-  | { kind: "roll"; title: string; flavor: string; category?: Category; approaches: Approach[]; ctx: RollCtx; picked?: string; view?: RollView; companion?: boolean; cardId?: string; toll?: Toll; tollPaid?: boolean; loanOffer?: { gain: number; owed: number; due: number } }
+  | { kind: "roll"; title: string; flavor: string; category?: Category; approaches: Approach[]; ctx: RollCtx; picked?: string; view?: RollView; companion?: boolean; cardId?: string; toll?: Toll; tollPaid?: boolean; loanOffer?: { gain: number; owed: number; due: number }; stance?: "press" | "hold" | "give-ground" }
   | { kind: "choice"; title: string; text: string; sites: string[]; marks?: Record<string, string> }
   | { kind: "arrive" }
   | { kind: "fork"; title: string; text: string; options: { id: string; label: string; detail: string; blocked?: string; pills?: string[] }[] }
@@ -606,7 +606,7 @@ export interface Game {
   active: number;
   weather: { id: string; daysLeft: number };
   /** One London season for this run. Saves from before v1.322 omit it and play with none. */
-  season?: "cordon" | "banks" | "frost" | "gas";
+  season?: "cordon" | "banks" | "frost" | "gas" | "cholera" | "comet";
   sites: Record<string, SiteRuntime>;
   hidden: Record<string, boolean>;
   moods: Record<string, string>;
@@ -669,6 +669,19 @@ export interface Game {
   overseasOmen?: OverseasOmenState | null;
   /** Overseas Omen ids already issued this run. Older saves omit this. */
   overseasOmenHistory?: string[];
+  /** London district rivalry. Older saves omit this. */
+  blocTension?: BlocTensionState;
+}
+
+export type LondonAreaId = "whitechapel" | "mayfair" | "city" | "docks" | "southwark";
+
+export interface BlocTensionState {
+  id: string;
+  a: LondonAreaId;
+  b: LondonAreaId;
+  label: string;
+  rumour: string;
+  active: boolean;
 }
 
 export interface OverseasOmenState {

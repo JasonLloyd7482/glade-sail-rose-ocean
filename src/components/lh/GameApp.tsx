@@ -50,7 +50,7 @@ import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.404";
+const VER = "1.405";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -372,7 +372,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1447,7 +1447,7 @@ function CallingPortrait({ id, variant }: { id: string; variant?: 1 | 2 | 3 }) {
   if (!src) return null;
   return (
     <span className="lh-cabinet aspect-[3/4] h-28 w-20 shrink-0 overflow-hidden" style={shot.style}>
-      <img ref={shot.ref} src={src} alt={portraitAltFor(id, variant)} loading="lazy" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover object-top" />
+      <img ref={shot.ref} src={src} alt={portraitAltFor(id, variant)} loading="lazy" decoding="async" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover object-top" />
     </span>
   );
 }
@@ -1750,6 +1750,19 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                           <span className="text-copper">{callingArtFor(p.id)!.name}.</span> {callingArtFor(p.id)!.summary}
                         </p>
                       ) : null}
+                      <div data-calling-hook="" className="mt-2 space-y-1 border-t border-line/70 pt-2 text-xs text-parchment-dim">
+                        <p>
+                          <span className="text-copper">Strength:</span> {p.strength.text}
+                        </p>
+                        <p>
+                          <span className="text-copper">Weakness:</span> {p.weakness.text}
+                        </p>
+                        {p.id === "occultist" ? (
+                          <p>
+                            <span className="text-copper">Names in the Ash:</span> Your first full Occult or Ancient Languages success each day yields +1 Arcane evidence.
+                          </p>
+                        ) : null}
+                      </div>
                       {on ? <LetterLines prof={p} /> : null}
                       <CallingStarts id={p.id} />
                       {on ? <p className="italic text-parchment-dim">A sealed letter waits under the board. You do not read it yet.</p> : null}

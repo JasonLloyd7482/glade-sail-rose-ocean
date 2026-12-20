@@ -411,6 +411,68 @@ export const TRAITS: TraitDef[] = [
   { id: "rp-persona", name: "Barred from the Club", kind: "bane", band: 2, calling: "reporter", text: "Start with 1 Infamy in Mayfair & Belgravia." },
   { id: "rp-docked", name: "Docked by the Editor", kind: "bane", band: 2, calling: "reporter", text: "Dawn income is 1s lower (minimum 1s)." },
   { id: "rp-haunted", name: "The Story Follows You Home", kind: "bane", band: 2, calling: "reporter", text: "On a Night Roll of 1–5, lose 1 Sanity." },
+  { id: "of-mess", name: "Mess-Table Etiquette", kind: "boon", band: 1, calling: "officer", names: [{ skill: "etiquette" }], text: "+1 Etiquette at Society and Institution sites." },
+  { id: "of-sentry", name: "Sentry's Ear", kind: "boon", band: 1, calling: "officer", names: [{ stat: "PER" }], text: "+1 Perception on Encounter tests at night or in Thick Fog." },
+  { id: "of-quarter", name: "Quartermaster's Kit", kind: "boon", band: 2, calling: "officer", names: [{ skill: "survival" }], text: "Carry up to 5 Items, and once per Act gain +1 Survival & Tracking on a hazard or camp test." },
+  { id: "of-stiff", name: "Stiff Collar, Cold Parlor", kind: "bane", band: 1, calling: "officer", names: [{ stat: "CHA" }], text: "−1 Charm on Friendly encounters in Rookeries." },
+  { id: "of-bullet", name: "Old Ball in the Shoulder", kind: "bane", band: 1, calling: "officer", names: [{ stat: "STR" }], text: "In Driving Rain or Lightning Storm, −1 Strength on Force tests." },
+  { id: "of-orders", name: "Waiting for Orders", kind: "bane", band: 2, calling: "officer", text: "On Day 1 of each Act, your first action costs +1 Hour unless it is Travel or Confront." },
+  { id: "md-parlour", name: "Parlour Presence", kind: "boon", band: 1, calling: "medium", names: [{ stat: "CHA" }], text: "+1 Charm at Society sites." },
+  { id: "md-table", name: "The Turning Table", kind: "boon", band: 1, calling: "medium", names: [{ skill: "occult" }], text: "+1 Occult Rituals when testing with Lore." },
+  { id: "md-hush", name: "Hushed Drawing-Room", kind: "boon", band: 1, calling: "medium", names: [{ skill: "etiquette" }], text: "+1 Etiquette against a human." },
+  { id: "md-whisper", name: "Whispers from the Graves", kind: "boon", band: 1, calling: "medium", names: [{ skill: "ancient" }], text: "+1 Ancient Languages at Necropolis and Sacred sites." },
+  { id: "md-silver", name: "Silver-Tongued Séance", kind: "boon", band: 1, calling: "medium", names: [{ skill: "seduction" }], text: "+1 Seduction on Friendly encounters." },
+  { id: "md-echo", name: "Lingering Echo", kind: "boon", band: 2, calling: "medium", names: [{ stat: "LOR" }], text: "Once a day, reroll a failed Lore test at a Sacred or Necropolis site." },
+  { id: "md-veil", name: "A Familiar Knock", kind: "boon", band: 2, calling: "medium", text: "Once an Act, peek an antagonist's or companion's secret, or gain +1 Testimony at a Society site." },
+  { id: "md-quick", name: "Quick Study", kind: "boon", band: 2, calling: "medium", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },
+  { id: "md-frail", name: "Frail Vessel", kind: "bane", band: 1, calling: "medium", names: [{ stat: "STR" }], text: "−1 Strength on Confrontation and Force tests." },
+  { id: "md-cold", name: "Cold Drafts Follow Her", kind: "bane", band: 1, calling: "medium", names: [{ skill: "stealth" }], text: "−1 Stealth at Rookery and Port sites." },
+  { id: "md-charlatan", name: "Branded a Charlatan", kind: "bane", band: 1, calling: "medium", names: [{ skill: "investigation" }], text: "−1 Investigation at Institution sites." },
+  { id: "md-debt", name: "In Debt: Southwark", kind: "bane", band: 1, calling: "medium", text: "Market prices are +1s in Southwark & the Borough. This debt is not Infamy." },
+  { id: "md-grief", name: "Others' Grief", kind: "bane", band: 1, calling: "medium", text: "Whenever a companion's spirit drops, lose 1 Sanity." },
+  { id: "md-open", name: "Leaves the Door Ajar", kind: "bane", band: 2, calling: "medium", text: "At Terror 8+, using The Other Voice also adds +1 Taint." },
+  { id: "md-marked", name: "Marked by the Fog", kind: "bane", band: 2, calling: "medium", text: "If you lodge Exposed, a d6 of 1–2 raises a Fog-Wraith at your site." },
+  { id: "md-trance", name: "Too Deep in Trance", kind: "bane", band: 2, calling: "medium", names: [{ stat: "PER" }], text: "−1 Perception on the first test of each day after a failed Night Roll." },
+  { id: "aq-loupe", name: "Jeweller's Loupe", kind: "boon", band: 1, calling: "antiquarian", names: [{ stat: "PER" }], text: "+1 Perception when inspecting relics, ruins, or forensic clues." },
+  { id: "aq-auction", name: "Auction-House Nod", kind: "boon", band: 1, calling: "antiquarian", names: [{ skill: "etiquette" }], text: "+1 Etiquette at Society and Market sites." },
+  { id: "aq-catalog", name: "Cross-Referenced Index", kind: "boon", band: 1, calling: "antiquarian", names: [{ skill: "investigation" }], text: "+1 Investigation at Institutions and Ruins." },
+  { id: "aq-sigil", name: "Rubbings from the Crypt", kind: "boon", band: 1, calling: "antiquarian", names: [{ skill: "occult" }], text: "+1 Occult Rituals at Necropolis and Ruin sites." },
+  { id: "aq-charts", name: "Old Portolan Charts", kind: "boon", band: 1, calling: "antiquarian", names: [{ skill: "navigation" }], text: "+1 Navigation on overseas voyages and expedition roads." },
+  { id: "aq-curator", name: "Curator's Trunk", kind: "boon", band: 2, calling: "antiquarian", text: "Carry up to 5 Items, and the first Market purchase each Act costs 1s less (minimum 1s)." },
+  { id: "aq-provenance", name: "Sharp Provenance", kind: "boon", band: 2, calling: "antiquarian", names: [{ skill: "forensics" }], text: "Once a day, reroll a failed Forensics or Investigation test at an Institution or Ruin." },
+  { id: "aq-quick", name: "Quick Study", kind: "boon", band: 2, calling: "antiquarian", names: [{ skill: "ancient" }, { skill: "occult" }, { skill: "mesmerism" }], text: QUICK_STUDY_TEXT },
+  { id: "aq-dusty", name: "Dust in the Lungs", kind: "bane", band: 1, calling: "antiquarian", names: [{ stat: "STR" }], text: "−1 Strength on Confrontation and Expedition Hazard tests." },
+  { id: "aq-pedantic", name: "Pedantic Bore", kind: "bane", band: 1, calling: "antiquarian", names: [{ stat: "CHA" }], text: "−1 Charm on Friendly encounters outside Institutions." },
+  { id: "aq-nearsight", name: "Spectacles Fogged", kind: "bane", band: 1, calling: "antiquarian", names: [{ skill: "firearms" }], text: "−1 Firearms in Thick Fog or Driving Rain." },
+  { id: "aq-debt", name: "In Debt: The City", kind: "bane", band: 1, calling: "antiquarian", text: "Market prices are +1s in The City. This debt is not Infamy." },
+  { id: "aq-hoarder", name: "Cannot Part with a Curio", kind: "bane", band: 1, calling: "antiquarian", text: "At the end of each Act, pay 1s for storage or lose 1 Standing in The City." },
+  { id: "aq-cursed", name: "Handles Without Gloves", kind: "bane", band: 2, calling: "antiquarian", text: "Whenever you gain a Relic, roll a d6; on 1–2 take 1 Taint." },
+  { id: "aq-marked", name: "Marked by the Fog", kind: "bane", band: 2, calling: "antiquarian", text: "If you lodge Exposed, a d6 of 1–2 raises a Fog-Wraith at your site." },
+  { id: "aq-obsessed", name: "Lost in the Footnotes", kind: "bane", band: 2, calling: "antiquarian", names: [{ skill: "stealth" }], text: "−1 Stealth, and once per Act when you fail a Lore test lose 1 Hour." },
+  { id: "ap-mortar", name: "Steady Mortar Hand", kind: "boon", band: 1, calling: "apothecary", names: [{ skill: "forensics" }], text: "+1 Forensics when examining bodies, poisons, or vials." },
+  { id: "ap-night", name: "Night-Bell Discretion", kind: "boon", band: 1, calling: "apothecary", names: [{ skill: "stealth" }], text: "+1 Stealth in Rookery and Port sites." },
+  { id: "ap-laudanum", name: "Measured Tincture", kind: "boon", band: 2, calling: "apothecary", names: [{ stat: "WIL" }], text: "Once a day, reroll a failed Willpower test against Horror or Sanity loss." },
+  { id: "ap-fumes", name: "Stained Fingers, Sharp Fumes", kind: "bane", band: 1, calling: "apothecary", names: [{ skill: "etiquette" }], text: "−1 Etiquette at Society sites." },
+  { id: "ap-cough", name: "Sulphur Cough", kind: "bane", band: 1, calling: "apothecary", names: [{ stat: "STR" }], text: "−1 Strength in Yellow Smog or Thick Fog." },
+  { id: "ap-rumour", name: "Whispers at the Dispensary", kind: "bane", band: 2, calling: "apothecary", text: "A failed Deception or Streetwise test in London also adds +1 local Infamy." },
+  { id: "ag-coat", name: "Reversible Coat", kind: "boon", band: 1, calling: "agent", names: [{ skill: "stealth" }], text: "+1 Stealth when slipping away or shadowing in London." },
+  { id: "ag-cipher", name: "Cipher Notebook", kind: "boon", band: 1, calling: "agent", names: [{ stat: "INT" }], text: "+1 Intelligence on Forensics and Casebook tests." },
+  { id: "ag-bolthole", name: "Bolthole Key", kind: "boon", band: 2, calling: "agent", names: [{ skill: "deception" }], text: "Once per Act, lodge Safe in any London Rookery or Port for 0s, and +1 Deception against humans." },
+  { id: "ag-cynic", name: "Trusts No Priest", kind: "bane", band: 1, calling: "agent", names: [{ skill: "occult" }], text: "−1 Occult Rituals at Sacred sites." },
+  { id: "ag-cold", name: "Too Long on the Watch", kind: "bane", band: 1, calling: "agent", names: [{ stat: "CHA" }], text: "−1 Charm when hiring or persuading companions." },
+  { id: "ag-burn", name: "Burned Informant", kind: "bane", band: 2, calling: "agent", text: "Whenever local Infamy reaches 2+, Market and Contract costs in that district increase by +1s." },
+  { id: "kp-keys", name: "Heavy Ring of Keys", kind: "boon", band: 1, calling: "keeper", names: [{ stat: "PER" }], text: "+1 Perception at Institutions and Abandoned sites." },
+  { id: "kp-dose", name: "Ward Sedative", kind: "boon", band: 1, calling: "keeper", names: [{ skill: "medicine" }], text: "+1 Medicine when restoring Health or tending companions." },
+  { id: "kp-voice", name: "The Matron's Cadence", kind: "boon", band: 2, calling: "keeper", names: [{ skill: "mesmerism" }], text: "Once a day, reroll a failed Mesmerism or Calm the Raving test." },
+  { id: "kp-stiff", name: "Institutional Manner", kind: "bane", band: 1, calling: "keeper", names: [{ skill: "etiquette" }], text: "−1 Etiquette at Society sites." },
+  { id: "kp-lantern", name: "Heavy Boots on Cobbles", kind: "bane", band: 1, calling: "keeper", names: [{ skill: "stealth" }], text: "−1 Stealth in London streets." },
+  { id: "kp-locks", name: "Checks Every Bolt Twice", kind: "bane", band: 2, calling: "keeper", text: "The first Travel action after a Failed Night Roll costs +1 Hour." },
+  { id: "sg-lantern", name: "Shuttered River-Lantern", kind: "boon", band: 1, calling: "smuggler", names: [{ skill: "stealth" }], text: "+1 Stealth at Port and Docks & Limehouse sites." },
+  { id: "sg-brace", name: "Belaying Pin", kind: "boon", band: 1, calling: "smuggler", names: [{ stat: "STR" }], text: "+1 Strength in Confrontations at Ports or Rookeries." },
+  { id: "sg-cache", name: "Dry Cache Under the Pier", kind: "boon", band: 2, calling: "smuggler", text: "Carry up to 5 Items, and once per Act gain +2s when visiting any Port site." },
+  { id: "sg-parlour", name: "Salt on the Boots", kind: "bane", band: 1, calling: "smuggler", names: [{ skill: "etiquette" }], text: "−1 Etiquette at Society sites." },
+  { id: "sg-superstition", name: "River Superstition", kind: "bane", band: 1, calling: "smuggler", names: [{ stat: "WIL" }], text: "−1 Willpower against Veil horrors at Water sites." },
+  { id: "sg-watch", name: "River Police Warrant", kind: "bane", band: 2, calling: "smuggler", text: "Whenever you gain Infamy in Docks & Limehouse or Southwark, lose 1s in bribes (if able)." },
 ];
 
 export const BACKSTORIES: BackstoryDef[] = [
@@ -495,9 +557,9 @@ export const PORTRAIT_ALT: Record<string, string> = {
   inspector: "A gaunt, hollow-cheeked Victorian detective inspector with unkempt dark hair, wrapped in a heavy wool overcoat with a tall upturned collar in muted sepia cabinet tones.",
   surgeon: "A composed middle-aged Victorian surgeon in a dark frock coat and waistcoat, a black mourning band on his sleeve, holding a pair of pale gloves.",
   urchin: "A sharp-eyed Victorian East End street urchin glancing sideways in a worn flat cap and ragged scarf with coal-soot smudges, rendered in soft sepia cabinet tones.",
-  officer: "A stern older Victorian army officer with a full grey beard, in a dark braided uniform with epaulettes and a round medal on his chest.",
-  agent: "A watchful young Victorian private inquiry agent in a bowler hat and wire-rimmed spectacles, a small notebook tucked in his breast pocket.",
-  keeper: "A heavyset older Victorian asylum keeper in a dark frock coat, two large old iron keys hanging from a leather strap on his chest.",
+  officer: "A silver-haired retired Victorian army officer with full muttonchops, a buttoned dark wool tunic, and a single campaign medal.",
+  agent: "A sharp-eyed young Victorian private inquiry agent in a dark bowler hat, buttoned overcoat, waistcoat, and cravat.",
+  keeper: "A heavy-set older Victorian asylum keeper in a dark wool overcoat with heavy iron ward keys tucked at his vest.",
   darling: "A poised young Victorian society lady in a sheer lace-edged veil and high-collared black dress, a cameo brooch at her throat.",
   strongman: "A weathered, haggard Victorian dock strongman with fine cracks across his face, a thick coil of rope slung over his shoulder.",
   captain: "A grave older Victorian naval captain with a grey beard, in a double-breasted coat with fringed epaulettes and a closed pocket compass on a chain.",
@@ -576,6 +638,34 @@ const EXTRA_PORTRAITS: Record<string, readonly PortraitEntry[]> = {
       alt: "An eager young bareheaded cub-reporter in wire spectacles with wavy hair, crisp high white collar, dark bow tie, herringbone wool coat, and a plain dark wooden pencil tucked in his breast pocket.",
     },
   ],
+  officer: [
+    { src: "/portraits/officer-2.jpg", alt: "A stern middle-aged Victorian cavalry veteran with a healed cheek scar, trimmed moustache and goatee, braided dark hussar jacket, and wool cape draped over one shoulder." },
+    { src: "/portraits/officer-3.jpg", alt: "A weathered Highland regiment veteran in his late 50s with short silver hair, a cropped silver beard, a dark tartan neck-scarf, and a double-breasted military greatcoat with a brass clasp." },
+  ],
+  medium: [
+    { src: "/portraits/medium-2.jpg", alt: "A serene elderly silver-haired Victorian spiritualist matron, bareheaded with a neat low chignon, wearing a high-collared black mourning dress, dark paisley shawl, and plain oval jet brooch." },
+    { src: "/portraits/medium-3.jpg", alt: "A gaunt, intense Victorian male mesmerist in his late 30s with swept-back dark hair, a neat pointed goatee, a dark velvet-collared frock coat, and a black silk cravat." },
+  ],
+  antiquarian: [
+    { src: "/portraits/antiquarian-2.jpg", alt: "A sharp-eyed Victorian woman antiquarian in her 50s with silver-streaked hair pinned back, slender wire spectacles, a high-collared dark silk bodice, and a small brass loupe on a velvet ribbon." },
+    { src: "/portraits/antiquarian-3.jpg", alt: "A wiry elderly Victorian scholar-collector in a dark velvet skullcap and round spectacles, wearing a worn tweed jacket over a high-buttoned waistcoat with a plain oval stone seal on a dark cord." },
+  ],
+  apothecary: [
+    { src: "/portraits/apothecary-2.jpg", alt: "A steady-eyed Victorian woman herbalist-apothecary in her 40s wearing a tucked linen work-cap, a high-collared dark wool dress, and a stained canvas work-apron with two corked glass phials in the chest pocket." },
+    { src: "/portraits/apothecary-3.jpg", alt: "A pale, solemn young Victorian chemist's apprentice in his late 20s with thin wire spectacles, a crisp high white collar, a dark cravat, and a dark glass vial tucked in his waistcoat pocket." },
+  ],
+  agent: [
+    { src: "/portraits/agent-2.jpg", alt: "A composed Victorian woman inquiry agent in her late 30s wearing a structured dark bonnet, a high-buttoned velvet-collared dark wool coat, and a neat silk neck-bow." },
+    { src: "/portraits/agent-3.jpg", alt: "An unassuming grey-haired older Victorian inquiry agent in his late 50s with a neat short grey beard, wearing a plain worn high-collared dark wool overcoat and dark wool scarf." },
+  ],
+  keeper: [
+    { src: "/portraits/keeper-2.jpg", alt: "A formidable Victorian asylum head matron in her 50s wearing a stiff dark peaked matron's cap, a high-collared dark wool uniform with a crisp white standing collar, and a heavy iron ward key on a cord." },
+    { src: "/portraits/keeper-3.jpg", alt: "A broad-shouldered stoic Victorian ward attendant in his late 30s with short dark hair, sideburns, a high-collared dark wool uniform tunic, a knotted neckerchief, and a plain leather cross-strap." },
+  ],
+  smuggler: [
+    { src: "/portraits/smuggler-2.jpg", alt: "A weather-beaten Victorian Thames waterman in his mid-40s wearing a battered waxed tarpaulin sou'wester hat, round spectacles, a thick ribbed Guernsey turtleneck sweater, and a weathered dark oilskin coat." },
+    { src: "/portraits/smuggler-3.jpg", alt: "A lithe young Victorian docklands smuggler in his early 20s wearing a dark peaked sailor's cap over tousled hair, a knotted dark neckerchief, and a coarse wool pea-coat." },
+  ],
 };
 
 export const PORTRAIT_VARIANTS: Record<string, readonly PortraitEntry[]> = Object.fromEntries(
@@ -610,7 +700,8 @@ export function isCabinet(id: string | null | undefined): boolean {
     id === "strongman" || id === "darling" || id === "inspector" || id === "urchin" ||
     id === "officer" || id === "agent" || id === "keeper" || id === "surgeon" ||
     id === "captain" || id === "smuggler" || id === "apothecary" ||
-    id === "scholar" || id === "vicar" || id === "occultist" || id === "reporter"
+    id === "scholar" || id === "vicar" || id === "occultist" || id === "reporter" ||
+    id === "medium" || id === "antiquarian"
   );
 }
 
@@ -689,7 +780,11 @@ export function cabinetReady(professionId: string | null | undefined, ids: strin
   return matchBands(boons, banes);
 }
 
-const CORE_LOCK = new Set(["inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain", "smuggler", "apothecary", "scholar", "vicar", "occultist", "reporter"]);
+const CORE_LOCK = new Set([
+  "inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain",
+  "smuggler", "apothecary", "scholar", "vicar", "occultist", "reporter",
+  "medium", "antiquarian",
+]);
 
 function lockedKeys(professionId: string): Set<string> {
   const prof = PROF_BY_ID[professionId];
@@ -749,7 +844,7 @@ export function quickStudy(skill: SkillId): boolean {
 }
 
 export function hasQuickStudy(traits: string[]): boolean {
-  return traits.some((id) => id === "dl-quick" || id === "in-quick" || id === "of-quick" || id === "kp-quick" || id === "hs-quick" || id === "cp-quick" || id === "sg-quick" || id === "ap-quick" || id === "sc-quick" || id === "vc-quick" || id === "oc-quick" || id === "rp-quick");
+  return traits.some((id) => id === "dl-quick" || id === "in-quick" || id === "of-quick" || id === "kp-quick" || id === "hs-quick" || id === "cp-quick" || id === "sg-quick" || id === "ap-quick" || id === "sc-quick" || id === "vc-quick" || id === "oc-quick" || id === "rp-quick" || id === "md-quick" || id === "aq-quick");
 }
 
 export function trainOffer(professionId: string | null | undefined, traits: string[], skill: SkillId, current: number, siteId?: string): { cost: number; barred: boolean; named: boolean; bethlem: boolean } {
@@ -863,6 +958,48 @@ export const CALLING_ARTS: Record<string, CallingArtDef> = {
     id: "art-reporter",
     name: "Stop the Press",
     summary: "Once/day, 0h with ≥1 Testimony: spend 1 Testimony for +2s and −1 local Infamy (or +1 VP once per Act if Infamy is 0).",
+  },
+  officer: {
+    callingId: "officer",
+    id: "art-officer",
+    name: "Close Ranks",
+    summary: "Once/day, 0h anywhere: +1 to your next Confrontation, Force, or Expedition Hazard test today, and ignore 1 Health loss from the next wound today.",
+  },
+  medium: {
+    callingId: "medium",
+    id: "art-medium",
+    name: "Part the Veil",
+    summary: "Once/day, 0h with ≥2 Sanity: gain +1 Arcane (at a Sacred, Necropolis, or Ruin site) or +1 Testimony, and +1 to your next Mesmerism or Occult test today (at Terror 10+, also +1 Taint).",
+  },
+  antiquarian: {
+    callingId: "antiquarian",
+    id: "art-antiquarian",
+    name: "Provenance Ledger",
+    summary: "Once/day, 0h at an Institution, Ruin, or Market (or holding a Relic): gain +1 Arcane (at a Ruin or with a Relic) or +2s, and +1 to your next Investigation or Ancient Languages test today.",
+  },
+  apothecary: {
+    callingId: "apothecary",
+    id: "art-apothecary",
+    name: "Bitter Draught",
+    summary: "Once/day, 0h with ≥1 Reagent or ≥1s: spend 1 Reagent (or 1s) to restore 1 Health and 1 Sanity, satisfy your daily dose, and gain +1 to your next Medicine or Willpower test today.",
+  },
+  agent: {
+    callingId: "agent",
+    id: "art-agent",
+    name: "Dead Drop",
+    summary: "Once/day, 0h in London: strike 1 local Infamy and gain +1 Forensic (or +1 Chart if Infamy is 0), plus −1 Peril on your next Investigation, Stealth, or Shadowing test today.",
+  },
+  keeper: {
+    callingId: "keeper",
+    id: "art-keeper",
+    name: "Iron Keys & Quiet Voice",
+    summary: "Once/day, 0h anywhere: restore 1 Sanity, and gain +2 (ignoring Sanity impairment) on your next Intimidation, Mesmerism, or Calm the Raving test today.",
+  },
+  smuggler: {
+    callingId: "smuggler",
+    id: "art-smuggler",
+    name: "False Manifest",
+    summary: "Once/day, 0h at a Port, Docks, or Southwark site (or with ≥1s): gain +2s, and your next Market purchase or water fare today costs 2s less (min 0s) with Excise checks waived.",
   },
 };
 

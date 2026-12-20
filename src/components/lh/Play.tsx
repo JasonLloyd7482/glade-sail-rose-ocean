@@ -48,7 +48,6 @@ import {
   loanPending,
   nightTelegram,
   successorOwed,
-  inheritedPurse,
   performRitual,
   plans,
   presentLetter,
@@ -86,6 +85,10 @@ import {
   useCallingArt,
   answerOverseasOmenInPerson,
   dispatchOverseasCounterCable,
+  fightTellFor,
+  inheritanceSummary,
+  blocTensionPaperLine,
+  type FightStance,
 } from "@/game/engine";
 import { AREA_NAME, isLondon, LONDON, REGIONS, SKILL_NAME, STATE_LABEL, STAT_NAME, TYPE_LABEL } from "@/game/labels";
 import { SeatDebug } from "@/components/lh/SeatDebug";
@@ -101,7 +104,7 @@ import { GlossarySheet, TermPill } from "@/components/lh/GlossarySheet";
 import type { GlossaryTermId } from "@/game/glossary";
 import { FACE_BY_ID, faceChronicleRumour, faceGreeting, faceTell } from "@/game/faces";
 import { activeVeiledTruth, veiledTruthById } from "@/game/veiled";
-import { BACKSTORIES, COMP_BY_ID, PROFESSIONS, PROF_BY_ID, TRAITS, pastEffect, portraitAltFor, portraitFor, trainOffer } from "@/game/people";
+import { BACKSTORIES, COMP_BY_ID, PROFESSIONS, PROF_BY_ID, TRAITS, callingArtFor, pastEffect, portraitAltFor, portraitFor, trainOffer } from "@/game/people";
 import { COUNTER_CABLE_SITES } from "@/game/overseas-omens";
 import type { Approach, Cost, Game, Player, SiteStateName } from "@/game/types";
 
@@ -269,6 +272,8 @@ function paperLines(game: Game) {
     if (!lines.includes(twist.vignette)) lines.push(twist.vignette);
   }
   if (game.overseasOmen && !lines.includes(game.overseasOmen.headline)) lines.push(game.overseasOmen.headline);
+  const bloc = blocTensionPaperLine(game);
+  if (bloc && !lines.includes(bloc)) lines.push(bloc);
   return lines;
 }
 
@@ -1119,6 +1124,24 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 <p className="text-sm leading-snug text-parchment">{todayLead(game)!.line}</p>
               </div>
             ) : null}
+            {game.pending && !game.modal ? (
+              <div
+                data-pending-encounter=""
+                className="lh-pending-banner flex flex-wrap items-center justify-between gap-3 border border-copper bg-panel-2 p-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-display text-xs tracking-[0.2em] uppercase text-copper">Unfinished Encounter Waiting</p>
+                  <p className="text-sm text-parchment">Resolve this card before Nightfall — it is still waiting at {SITE_BY_ID[p.site]?.name}.</p>
+                </div>
+                <button
+                  type="button"
+                  className="min-h-11 shrink-0 border border-copper bg-copper/20 px-4 font-display text-sm text-parchment hover:bg-copper/30"
+                  onClick={() => go((g) => doAction(g, "return"))}
+                >
+                  Return to encounter
+                </button>
+              </div>
+            ) : null}
             {game.phase === "day" && !game.modal ? (
               <div className="grid gap-2">
                 {callingArtState(game, p) ? (
@@ -1424,11 +1447,15 @@ function Modals({
   const [showRoll, setShowRoll] = useState(false);
   const [holdView, setHoldView] = useState(false);
   const [chips, setChips] = useState<string[]>([]);
+  const [stance, setStance] = useState<FightStance>("hold");
+  const [confirmPark, setConfirmPark] = useState(false);
   const seenView = useRef("");
   const rollKey = m?.kind === "roll" ? `${m.title}\0${m.cardId ?? ""}\0${m.ctx.type}` : "";
   useEffect(() => {
     setShowRoll(false);
-  }, [rollKey]);
+    setStance("hold");
+    setConfirmPark(false);
+  }, [rollKey, game.modal?.kind]);
   useEffect(() => {
     if (m?.kind !== "roll" || !m.view) {
       setHoldView(false);
@@ -1477,7 +1504,9 @@ function Modals({
     const view = m.view;
     const approaches = rollApproaches(game);
     const locked = m.ctx.type === "encounter" || m.ctx.type === "confront" || m.ctx.type === "horror";
-    const rollClose = m.ctx.type === "encounter" || m.ctx.type === "discovery" || m.ctx.type === "confront" || m.ctx.type === "horror" ? () => go(parkEncounter) : !view && !locked ? () => go(dismissChooser) : undefined;
+    const parkable = m.ctx.type === "encounter" || m.ctx.type === "discovery" || m.ctx.type === "confront" || m.ctx.type === "horror";
+    const rollClose = parkable && !view ? () => setConfirmPark(true) : parkable ? () => go(parkEncounter) : !view && !locked ? () => go(dismissChooser) : undefined;
+    const fightStance = m.ctx.type === "confront" ? stance : "hold";
     const slipAway = !view && m.ctx.type === "encounter" && canDecline(game);
     const plateId = m.ctx.type === "antagonist" ? m.ctx.antId : m.ctx.type === "encounter" ? (m.cardId ?? "") : "";
     const plated = m.ctx.type === "encounter" || m.ctx.type === "antagonist";
@@ -1496,6 +1525,30 @@ function Modals({
       >
         <p className="italic text-parchment-dim">{m.flavor}</p>
         {m.category ? <p className="font-display text-xs tracking-[0.2em] uppercase text-copper">{m.category}</p> : null}
+        {confirmPark && !view ? (
+          <div data-park-confirm="" className="border border-copper bg-panel-2 p-3 text-sm">
+            <p className="text-parchment">Set this encounter aside for now? You must finish it before ending the day.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="min-h-11 border border-copper bg-copper/20 px-3 font-display text-sm text-parchment"
+                onClick={() => {
+                  setConfirmPark(false);
+                  go(parkEncounter);
+                }}
+              >
+                Set aside
+              </button>
+              <button
+                type="button"
+                className="min-h-11 border border-line px-3 font-display text-sm text-parchment-dim"
+                onClick={() => setConfirmPark(false)}
+              >
+                Stay
+              </button>
+            </div>
+          </div>
+        ) : null}
         {pickHint(game) === "hint-roll" ? <HintCard id="hint-roll" /> : null}
         {pickHint(game) === "hint-ward" ? <HintCard id="hint-ward" /> : null}
         {!view ? (
@@ -1511,9 +1564,43 @@ function Modals({
                 {showRoll ? "Hide the roll" : "Show the roll"}
               </button>
             ) : null}
+            {m.ctx.type === "confront" ? (
+              <div className="space-y-2 border border-copper/50 bg-panel-2 p-3">
+                <p data-fight-tell="" className="text-sm italic text-parchment">
+                  {fightTellFor(game.sites[p.site]?.manifestation?.id ?? "", (game.sites[p.site]?.manifestation?.hits ?? 0) + 1)}
+                </p>
+                <div role="radiogroup" aria-label="Fight stance" className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ["press", "Press", "+1 roll · +1 harm on fail"],
+                      ["hold", "Hold", "Balanced odds"],
+                      ["give-ground", "Give Ground", "−1 roll · safer fail/partial"],
+                    ] as const
+                  ).map(([val, label, hint]) => {
+                    const active = stance === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        data-fight-stance={val}
+                        onClick={() => setStance(val)}
+                        className={`min-h-11 border px-2 py-2 text-left transition-colors ${
+                          active ? "border-copper bg-panel text-parchment" : "border-line bg-panel-2 text-parchment-dim hover:border-copper/60"
+                        }`}
+                      >
+                        <span className="block font-display text-sm">{label}</span>
+                        <span className="mt-0.5 block text-[11px] leading-tight text-parchment-dim">{hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
             <div className="grid gap-2">
               {approaches.map((a) => {
-                const preview = previewRoll(game, a.id, assist);
+                const preview = previewRoll(game, a.id, assist, fightStance);
                 const phen = phenomenonCopy(game, a.id);
                 const face = holdMindOption(m.cardId, a);
                 const blocked = !!a.blocked || !afford(p, a.cost);
@@ -1523,7 +1610,7 @@ function Modals({
                     type="button"
                     data-choice={a.id}
                     disabled={blocked}
-                    onClick={() => { if (a.test) playSfx("dice"); go((g) => cast(g, a.id, assist)); }}
+                    onClick={() => { if (a.test) playSfx("dice"); go((g) => cast(g, a.id, assist, fightStance)); }}
                     className="min-h-11 w-full border border-line bg-panel-2 px-3 py-2 text-left disabled:pointer-events-none disabled:opacity-40"
                   >
                     {face ? (
@@ -1539,7 +1626,7 @@ function Modals({
                     {a.blocked ? <span className="mt-1 block text-sm text-parchment-dim">{a.blocked}</span> : null}
                     <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen ? phen.odds : preview.odds}</span>
                     {preview.tested ? (() => {
-                      const anat = rollAnatomy(game, a.id, assist);
+                      const anat = rollAnatomy(game, a.id, assist, fightStance);
                       if (!anat) return null;
                       return (
                         <div className="mt-1 border-l-2 border-copper/60 pl-2 text-sm leading-snug text-parchment-dim">
@@ -1952,7 +2039,7 @@ function Modals({
           </div>
         ) : null}
         {body.map((l) => (
-          <p key={l}>{l}</p>
+          <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{l}</p>
         ))}
         <Btn onClick={() => go(dismissDawn)}>The day begins</Btn>
       </Shell>
@@ -2050,24 +2137,92 @@ function Modals({
   }
 
   if (m.kind === "heir") {
+    const fallen = game.players.find((pl) => pl.heir && !pl.alive);
+    const ledger = fallen ? inheritanceSummary(fallen) : null;
     return (
-      <Shell title="A successor">
-        <p>Choose who picks up the coat. They will not be the same person.</p>
-        {m.options.map((id) => {
-          const prof = PROF_BY_ID[id];
-          const fallen = game.players.find((pl) => pl.heir && !pl.alive);
-          return (
-            <button key={id} type="button" className="min-h-11 w-full border border-line px-3 py-2 text-left" onClick={() => go((g) => chooseHeir(g, id))}>
-              <span className="font-display">{prof?.name}</span>
-              <span className="mt-0.5 block text-sm text-parchment-dim">{prof?.blurb}</span>
-              {prof && fallen ? (
-                <span className="mt-0.5 block text-sm text-parchment-dim">
-                  Starts at {SITE_BY_ID[prof.start]?.name}. Inherited purse: {inheritedPurse(fallen)}. Strength: {prof.strength.text}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
+      <Shell title="Mourning Telegram — Inheritance">
+        <div data-inheritance-telegram="" className="space-y-4">
+          <div className="border border-copper/70 bg-panel-2 p-3">
+            <p className="font-display text-xs tracking-[0.22em] uppercase text-copper">
+              Westminster Telegraph Office · Priority Dispatch · Day {game.day}
+            </p>
+            {ledger ? (
+              <>
+                <p className="mt-2 font-display text-lg text-parchment">
+                  {ledger.fallenName} <span className="text-sm text-parchment-dim">({ledger.fallenCalling})</span>
+                </p>
+                <p className="text-sm text-parchment-dim">Last seen at {ledger.finalSite}.</p>
+                <p className="mt-1 italic text-parchment-dim">{ledger.epitaph}</p>
+                <div data-inheritance-ledger="" className="mt-3 space-y-1 border-t border-line pt-2 text-sm">
+                  <p><span className="text-copper">Inherited Purse:</span> {ledger.purseText}</p>
+                  <p><span className="text-copper">Deeds Carried:</span> {ledger.deedsText}</p>
+                  <p>
+                    <span className="text-copper">Evidence Passed On (half, rounded up):</span>{" "}
+                    {ledger.evidenceTotal > 0
+                      ? `T ${ledger.evidence.T} · F ${ledger.evidence.F} · A ${ledger.evidence.A} · C ${ledger.evidence.C}`
+                      : "None in the coat"}
+                  </p>
+                  {ledger.companionName ? (
+                    <p><span className="text-copper">Surviving Companion:</span> {ledger.companionName}</p>
+                  ) : null}
+                  {ledger.heirloomName ? (
+                    <p><span className="text-copper">Heirloom Relic:</span> {ledger.heirloomName}</p>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <p className="mt-2 text-parchment-dim">Choose who picks up the coat. They will not be the same person.</p>
+            )}
+          </div>
+
+          <p className="text-sm text-parchment-dim">Select who answers the wire and inherits the case:</p>
+
+          <div className="grid gap-3">
+            {m.options.map((id) => {
+              const prof = PROF_BY_ID[id];
+              if (!prof) return null;
+              const art = callingArtFor(id);
+              const imgSrc = portraitFor(id, 1);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-heir-option={id}
+                  className="flex min-h-11 w-full items-start gap-3 border border-line bg-panel-2 p-3 text-left transition-colors hover:border-copper"
+                  onClick={() => go((g) => chooseHeir(g, id))}
+                >
+                  {imgSrc ? (
+                    <span className="lh-cabinet block h-[106px] w-20 shrink-0 overflow-hidden">
+                      <img src={imgSrc} alt={portraitAltFor(id, 1)} loading="lazy" className="h-full w-full object-cover object-top" />
+                    </span>
+                  ) : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-display text-lg text-parchment">{prof.name}</span>
+                      {prof.star ? <span className="text-xs tracking-widest text-copper">BEGINNER</span> : null}
+                    </span>
+                    <span className="block font-display text-sm text-parchment-dim">{prof.sample}</span>
+                    <span className="mt-1 block text-sm text-parchment-dim">{prof.blurb}</span>
+                    <span className="mt-1.5 block text-xs text-parchment-dim">
+                      Starts at {SITE_BY_ID[prof.start]?.name} · Inherited purse: {ledger ? ledger.purseText : "Carried estate"}
+                    </span>
+                    <span className="mt-1 block text-xs text-parchment">
+                      STR {prof.stats.STR} · CHA {prof.stats.CHA} · LOR {prof.stats.LOR} · PER {prof.stats.PER} · INT {prof.stats.INT} · WIL {prof.stats.WIL}
+                    </span>
+                    <span className="mt-1 block text-xs text-parchment-dim">
+                      <span className="text-copper">Strength:</span> {prof.strength.text}
+                    </span>
+                    {art ? (
+                      <span className="mt-0.5 block text-xs text-parchment-dim">
+                        <span className="text-copper">Art:</span> {art.name}
+                      </span>
+                    ) : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </Shell>
     );
   }
@@ -2169,7 +2324,7 @@ function Modals({
             <div key={`${it.id}-${i}`} className="flex items-center justify-between gap-2 text-sm">
               <span>{pocketLine(it.id, def?.name ?? it.id, it.uses, def?.text ?? "", p.flags.includes("salts"))}</span>
               {pocketUse(it.id, it.uses) ? (
-                <button type="button" className="min-h-11 min-w-11 shrink-0 px-2 text-copper" onClick={() => go((g) => useItem(g, i))}>
+                <button type="button" className="min-h-11 min-w-11 shrink-0 px-3 text-copper" onClick={() => go((g) => useItem(g, i))}>
                   Use
                 </button>
               ) : null}
@@ -2220,7 +2375,7 @@ function Modals({
           </div>
         ) : null}
         {lines.map((l) => (
-          <p key={l}>{l}</p>
+          <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{l}</p>
         ))}
         <Btn onClick={() => go(closePaper)}>Back to the day</Btn>
       </Shell>
@@ -2247,6 +2402,11 @@ function Modals({
         <p className="text-sm text-parchment-dim">Pass the device if this is not your hour. Personal threads stay private.</p>
         <p className="font-display text-copper">THE WORLD</p>
         <p data-world-case="">{worldLine(game)}</p>
+        {game.blocTension?.active ? (
+          <p data-bloc-tension="" className="text-sm text-parchment-dim">
+            Bloc Tension: {game.blocTension.label}
+          </p>
+        ) : null}
         {activeVeiledTruth(game) ? (
           <div data-veiled-truth={activeVeiledTruth(game)!.id} className="border border-copper p-2">
             <p className="font-display text-sm text-copper">Veiled Truth: {activeVeiledTruth(game)!.name}</p>

@@ -129,7 +129,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Boons and Banes",
-        text: "Each Core calling then offers Boons and Banes, labeled Band I or Band II. Callings 1–7 (Scholar, Inspector, Surgeon, Vicar, Occultist, Urchin, Reporter) now offer 8 Boons and 8 Banes, plus a once-per-day Signature Calling Art alongside the once-per-Act Rite. Batch 1 Callings also offer 3 mourning cabinet-card portraits, cycled with ‹ and ›, and a custom name is preserved while you cycle. Keep 1 Boon and 1 Bane. A second Boon is allowed only with a second Bane, up to 2 and 2. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test. Charm bonuses do not stack. Only the highest flat Charm bonus counts. Mastery unlocks at Skill 6. Other callings still keep one Boon and one Bane or Quirk.",
+        text: "Each Core calling then offers Boons and Banes, labeled Band I or Band II. Callings 1–14 now each carry 3 mourning cabinet-card portraits, cycled with ‹ and ›, and full 8-Boon / 8-Bane Cabinets, plus a once-per-day Signature Calling Art alongside the once-per-Act Rite. Every Calling card previews its Strength, Weakness, and Signature Calling Art before selection. A custom name is preserved while you cycle. Keep 1 Boon and 1 Bane. A second Boon is allowed only with a second Bane, up to 2 and 2. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test. Charm bonuses do not stack. Only the highest flat Charm bonus counts. Mastery unlocks at Skill 6. Other callings still keep one Boon and one Bane or Quirk.",
       },
       {
         heading: "The lock",
@@ -413,6 +413,35 @@ export const MANUAL_PAGES: ManualPage[] = [
       {
         heading: "Guided First Day (Optional)",
         text: "On Day 1, a quiet four-step compass bar highlights your first Chronicle check, move, roll, and Dusk transition without locking any button. Tap Hide guide anytime to dismiss it, or use Reset hints below to bring it back.",
+      },
+    ],
+  },
+  {
+    id: 16,
+    title: "Batch 2 Calling Arts, Heirs, Fight Stances & Bloc Tension",
+    note: "New systems added in Edition v1.405 to deepen Callings 8–14, Confrontations, and London's rival quarters.",
+    rules: [
+      "Callings 8–14 each offer a once-per-day, 0-Hour Signature Calling Art: Close Ranks (Officer), Part the Veil (Medium), Provenance Ledger (Antiquarian), Bitter Draught (Apothecary), Dead Drop (Inquiry Agent), Iron Keys & Quiet Voice (Asylum Keeper), and False Manifest (Smuggler).",
+      "The Mourning Inheritance Telegram shows the fallen investigator's full purse including vaulted shillings, half of each Evidence type rounded up, Deeds, a surviving Companion, and an heirloom Relic, then offers two rich successor cards.",
+      "A Confrontation opens with a Narrator Tell and a pre-roll stance: Press (+1 roll, +1 harm on Failure), Hold (balanced), or Give Ground (−1 roll, −1 harm on Failure, clean disengage on Complicated). Roll Anatomy odds update as you toggle.",
+      "The Morning Chronicle prints a BLOC TENSION wire for one London district rivalry. Gaining Standing in one district cools the rival by 1 Standing and never adds Infamy. Two new seasons, The Cholera Fog and The Comet of '56, join the year.",
+    ],
+    sections: [
+      {
+        heading: "Batch 2 Signature Calling Arts (Callings 8–14)",
+        text: "Callings 8–14 each offer a once-per-day, 0-Hour Signature Calling Art: Close Ranks (Officer), Part the Veil (Medium), Provenance Ledger (Antiquarian), Bitter Draught (Apothecary), Dead Drop (Inquiry Agent), Iron Keys & Quiet Voice (Asylum Keeper), and False Manifest (Smuggler).",
+      },
+      {
+        heading: "The Mourning Inheritance Telegram",
+        text: "The Mourning Inheritance Telegram shows the fallen investigator's full purse including vaulted shillings, half of each Evidence type rounded up, Deeds, a surviving Companion, and an heirloom Relic, then offers two rich successor cards.",
+      },
+      {
+        heading: "Fight Tells & Pre-Roll Stances",
+        text: "A Confrontation opens with a Narrator Tell and a pre-roll stance: Press (+1 roll, +1 harm on Failure), Hold (balanced), or Give Ground (−1 roll, −1 harm on Failure, clean disengage on Complicated). Roll Anatomy odds update as you toggle.",
+      },
+      {
+        heading: "Shifting Allegiances (Bloc Tension) & New Seasons",
+        text: "The Morning Chronicle prints a BLOC TENSION wire for one London district rivalry. Gaining Standing in one district cools the rival by 1 Standing and never adds Infamy. Two new seasons, The Cholera Fog and The Comet of '56, join the year.",
       },
     ],
   },
