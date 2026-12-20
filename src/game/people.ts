@@ -421,6 +421,27 @@ export const PORTRAIT_ALT: Record<string, string> = {
   captain: "A grave older Victorian naval captain with a grey beard, in a double-breasted coat with fringed epaulettes and a closed pocket compass on a chain.",
 };
 
+export type PortraitEntry = { readonly src: string; readonly alt: string };
+
+export const PORTRAIT_VARIANTS: Record<string, readonly PortraitEntry[]> = Object.fromEntries(
+  Object.keys(PORTRAIT).map((id) => [id, [{ src: PORTRAIT[id]!, alt: PORTRAIT_ALT[id] ?? "" }]]),
+);
+
+export function normalizePortraitVariant(professionId: string | null | undefined, v?: unknown): 1 | 2 | 3 {
+  if (!professionId) return 1;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 3) return 1;
+  if (v > (PORTRAIT_VARIANTS[professionId]?.length ?? 1)) return 1;
+  return v as 1 | 2 | 3;
+}
+
+export function portraitFor(professionId: string, v?: 1 | 2 | 3): string {
+  return PORTRAIT_VARIANTS[professionId]?.[normalizePortraitVariant(professionId, v) - 1]?.src ?? PORTRAIT[professionId] ?? "";
+}
+
+export function portraitAltFor(professionId: string, v?: 1 | 2 | 3): string {
+  return PORTRAIT_VARIANTS[professionId]?.[normalizePortraitVariant(professionId, v) - 1]?.alt ?? PORTRAIT_ALT[professionId] ?? `${PROF_BY_ID[professionId]?.name ?? "Investigator"}, mourning cabinet card`;
+}
+
 const QUICK_SKILLS = new Set<SkillId>(["investigation", "forensics", "medicine", "navigation", "ancient", "occult"]);
 
 export function isCabinet(id: string | null | undefined): boolean {

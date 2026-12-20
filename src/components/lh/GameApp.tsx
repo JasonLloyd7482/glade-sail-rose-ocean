@@ -11,6 +11,7 @@ import {
   draftBack,
   draftClearTrain,
   draftName,
+  draftPortrait,
   draftProf,
   draftStep,
   heirOffers,
@@ -35,7 +36,7 @@ import {
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SKILL_NAME, STAT_NAME } from "@/game/labels";
-import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT, PORTRAIT_ALT, bandWord, cabinetNote, cabinetReady, callingStars, focusLocked, isCabinet, pastEffect, trainOffer } from "@/game/people";
+import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT_VARIANTS, bandWord, cabinetNote, cabinetReady, callingStars, focusLocked, isCabinet, normalizePortraitVariant, pastEffect, portraitAltFor, portraitFor, trainOffer } from "@/game/people";
 import { shuffle } from "@/game/rng";
 import { SITE_BY_ID } from "@/game/world";
 import type { Draft, Game, SkillId } from "@/game/types";
@@ -47,7 +48,7 @@ import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.371";
+const VER = "1.401";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -369,7 +370,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1402,6 +1403,9 @@ const portraitSeen = new Set<string>();
 
 function usePortraitReady(src: string) {
   const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(portraitSeen.has(src));
+  }, [src]);
   const note = (img: HTMLImageElement | null) => {
     if (img?.complete && img.naturalWidth > 0) {
       portraitSeen.add(src);
@@ -1419,19 +1423,22 @@ function usePortraitReady(src: string) {
   };
 }
 
-function CallingPortrait({ id }: { id: string }) {
-  const src = PORTRAIT[id];
+function CallingPortrait({ id, variant }: { id: string; variant?: 1 | 2 | 3 }) {
+  const src = portraitFor(id, variant);
   const shot = usePortraitReady(src ?? "");
   if (!src) return null;
   return (
     <span className="lh-cabinet h-28 w-20 shrink-0 overflow-hidden" style={shot.style}>
-      <img ref={shot.ref} src={src} alt={PORTRAIT_ALT[id] ?? ""} loading="lazy" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" />
+      <img ref={shot.ref} src={src} alt={portraitAltFor(id, variant)} loading="lazy" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" />
     </span>
   );
 }
 
 function useMourningReady(src: string) {
   const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setReady(false);
+  }, [src]);
   const finish = (img: HTMLImageElement) => {
     const show = () => {
       if (img.naturalWidth > 0) setReady(true);
@@ -1449,8 +1456,10 @@ function useMourningReady(src: string) {
   };
 }
 
-function MourningCard({ id }: { id: string }) {
-  const src = PORTRAIT[id];
+function MourningCard({ id, variant, onChangeVariant }: { id: string; variant?: 1 | 2 | 3; onChangeVariant?: (v: 1 | 2 | 3) => void }) {
+  const current = normalizePortraitVariant(id, variant);
+  const total = PORTRAIT_VARIANTS[id]?.length ?? 1;
+  const src = portraitFor(id, current);
   const [open, setOpen] = useState(false);
   const thumb = useRef<HTMLButtonElement>(null);
   const restore = useRef(false);
@@ -1479,16 +1488,36 @@ function MourningCard({ id }: { id: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   if (!src) return null;
-  const alt = PORTRAIT_ALT[id] || `${PROF_BY_ID[id]?.name ?? "Investigator"}, mourning cabinet card`;
+  const alt = portraitAltFor(id, current);
+  const cycle = (dir: -1 | 1) => {
+    if (!onChangeVariant || total <= 1) return;
+    const next = ((((current - 1 + dir) % total) + total) % total) + 1;
+    onChangeVariant(next as 1 | 2 | 3);
+  };
   return (
     <>
       <button ref={thumb} type="button" className="lh-cabinet mx-auto mt-4 block h-44 w-32 overflow-hidden p-0" style={shot.style} onClick={() => setOpen(true)}>
         <img ref={shot.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" style={shot.imgStyle} />
       </button>
+      {onChangeVariant ? (
+        total > 1 ? (
+          <div className="mt-2 flex items-center justify-center gap-3">
+            <button type="button" aria-label="Previous portrait" className="min-h-11 min-w-11 border border-line px-3 font-display text-lg" onClick={() => cycle(-1)}>
+              ‹
+            </button>
+            <p className="text-center text-sm">Portrait {current} of {total}</p>
+            <button type="button" aria-label="Next portrait" className="min-h-11 min-w-11 border border-line px-3 font-display text-lg" onClick={() => cycle(1)}>
+              ›
+            </button>
+          </div>
+        ) : (
+          <p className="mt-2 text-center text-sm opacity-80">Portrait 1 of 1</p>
+        )
+      ) : null}
       {open ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={close}>
           <figure className="lh-cabinet lh-cabinet-lg w-full max-w-[18rem]" style={wide.style} onClick={(e) => e.stopPropagation()}>
-            {PORTRAIT_ALT[id] ? <figcaption className="px-3 pb-2 pt-3 text-center text-sm leading-snug text-parchment-dim">{PORTRAIT_ALT[id]}</figcaption> : null}
+            {alt ? <figcaption className="px-3 pb-2 pt-3 text-center text-sm leading-snug text-parchment-dim">{alt}</figcaption> : null}
             <img ref={wide.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={wide.onLoad} style={wide.imgStyle} onClick={close} />
             <figcaption className="px-3 pb-4 pt-2 text-center" style={{ lineHeight: 1.4 }}>
               <button type="button" className="min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={close}>
@@ -1569,7 +1598,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
   const boon = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind === "boon");
   const shade = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind !== "boon");
   const cabinet = isCabinet(d.professionId);
-  const pictured = !!d.professionId && !!PORTRAIT[d.professionId];
+  const pictured = !!d.professionId && !!portraitFor(d.professionId, d.portraitVariant);
   const temperOk = cabinet ? cabinetReady(d.professionId, d.traitIds) : d.traitIds.length === 2 && boon && shade;
   const successor = game.flags.includes("heir");
   const fallen = successor ? game.players[game.createIndex] : undefined;
@@ -1582,11 +1611,13 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
   }, [d.step, d.hint]);
   useEffect(() => {
     for (const id of warm.split("|")) {
-      const src = PORTRAIT[id];
-      if (!src || portraitSeen.has(src)) continue;
-      const img = new Image();
-      img.decoding = "sync";
-      img.src = src;
+      for (const entry of PORTRAIT_VARIANTS[id] ?? []) {
+        const src = entry.src;
+        if (!src || portraitSeen.has(src)) continue;
+        const img = new Image();
+        img.decoding = "sync";
+        img.src = src;
+      }
     }
   }, [warm]);
 
@@ -1646,7 +1677,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 const on = d.professionId === p.id;
                 return (
                   <button key={p.id} type="button" disabled={!offers && !!d.professionId && d.professionId !== p.id} onClick={() => go((g) => draftProf(g, p.id))} className={`flex gap-3 border p-3 text-left disabled:opacity-40 ${on ? "border-copper bg-panel-2" : "border-line"}`}>
-                    <CallingPortrait id={p.id} />
+                    <CallingPortrait id={p.id} variant={on ? d.portraitVariant : 1} />
                     <span className="min-w-0">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-display text-xl text-parchment">{p.name}</span>
@@ -1709,7 +1740,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 The past
               </button>
             </div>
-            {cabinet && d.professionId ? <MourningCard id={d.professionId} /> : null}
+            {d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} onChangeVariant={(v) => go((g) => draftPortrait(g, v))} /> : null}
           </section>
         ) : null}
 
@@ -1733,7 +1764,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <button type="button" disabled={!d.backId} className="mt-4 min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "temper"))}>
               Traits
             </button>
-            {pictured && d.professionId ? <MourningCard id={d.professionId} /> : null}
+            {pictured && d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} /> : null}
           </section>
         ) : null}
 
@@ -1771,7 +1802,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 );
               })}
             </div>
-            {pictured && d.professionId ? <MourningCard id={d.professionId} /> : null}
+            {pictured && d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} /> : null}
             <button
               type="button"
               disabled={!temperOk}
@@ -1821,6 +1852,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 Review
               </button>
             </div>
+            {pictured && d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} /> : null}
           </section>
         ) : null}
 
@@ -1829,7 +1861,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <p className="font-display text-xs tracking-[0.22em]">{successor ? "THE COAT, TAKEN UP" : "BEFORE THE FIRST DAWN"}</p>
             <h1 className="font-display text-3xl">{d.name}</h1>
             <p className="italic">{prof.name}</p>
-            {pictured && d.professionId ? <MourningCard id={d.professionId} /> : null}
+            {pictured && d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} onChangeVariant={(v) => go((g) => draftPortrait(g, v))} /> : null}
             <p className="mt-2">
               {(() => {
                 const back = BACKSTORIES.find((b) => b.id === d.backId);

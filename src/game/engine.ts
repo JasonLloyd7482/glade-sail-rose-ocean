@@ -1,6 +1,6 @@
 import { AREA_NAME, isLondon, SKILL_NAME, STATE_LABEL, STAT_NAME, STATS } from "./labels";
 import { CARD_BY_ID, COMMISSION_BY_ID, COMMISSIONS, ENCOUNTERS, IMP_BY_ID, IMPERATIVES, PRESSURES } from "./cards";
-import { BACKSTORIES, COMP_BY_ID, COMPANIONS, PROF_BY_ID, PROFESSIONS, TRAITS, cabinetReady, canTakeTrait, isCabinet, pastEffect, trainOffer, traitHint } from "./people";
+import { BACKSTORIES, COMP_BY_ID, COMPANIONS, PROF_BY_ID, PROFESSIONS, TRAITS, cabinetReady, canTakeTrait, isCabinet, normalizePortraitVariant, pastEffect, trainOffer, traitHint } from "./people";
 import { die, d12, int, pick, shuffle } from "./rng";
 import type {
   Approach,
@@ -657,7 +657,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.371",
+    displayVersion: "1.401",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -760,6 +760,7 @@ function blankDraft(g: Game): Draft {
     step: "name",
     name: "",
     professionId: null,
+    portraitVariant: 1,
     backOptions: [backs.arr[0]!, backs.arr[1]!],
     backId: null,
     traitOptions: dealt,
@@ -858,13 +859,16 @@ export function draftProf(g0: Game, id: string): Game {
       if (!d.name.trim() || d.name.trim() === sample) d.name = "";
     }
     d.professionId = null;
+    d.portraitVariant = 1;
     d.backId = null;
     d.hint = undefined;
     return g;
   }
   if (g.players.some((p) => p.professionId === id)) return g;
   const prevSample = d.professionId ? PROF_BY_ID[d.professionId]?.sample ?? "" : "";
+  const switching = d.professionId !== id;
   d.professionId = id;
+  d.portraitVariant = switching ? 1 : normalizePortraitVariant(id, d.portraitVariant);
   d.hint = undefined;
   const prof = PROF_BY_ID[id]!;
   applyCallingSheet(d, id);
@@ -881,6 +885,12 @@ export function draftProf(g0: Game, id: string): Game {
   d.xp = professionXp(prof);
   d.xpSpent = Math.min(spent, d.xp);
   if (d.xpSpent > d.xp) d.added = {};
+  return g;
+}
+export function draftPortrait(g0: Game, variant: 1 | 2 | 3): Game {
+  const g = clone(g0);
+  if (!g.draft) return g;
+  g.draft.portraitVariant = normalizePortraitVariant(g.draft.professionId, variant);
   return g;
 }
 export function draftBack(g0: Game, id: string): Game {
@@ -1041,6 +1051,7 @@ function makePlayer(g: Game, d: Draft, index: number): Player {
     id: `p${index + 1}`,
     name: d.name.trim() || prof.sample,
     professionId: prof.id,
+    portraitVariant: normalizePortraitVariant(d.professionId, d.portraitVariant),
     site: prof.start,
     stats,
     skills,
@@ -6037,6 +6048,7 @@ function sameIds(a: string[] | undefined, b: string[]) {
 /** A successor draft saved before its calling's own Pasts and traits were applied. Picked traits that are no longer offered are dropped. */
 export function repairSuccessorDraft(g: Game): Game {
   const d = g.draft;
+  if (d) d.portraitVariant = normalizePortraitVariant(d.professionId, d.portraitVariant);
   const id = d?.professionId;
   if (!d || !id || !g.flags.includes("heir")) return g;
   const pasts = [...(CALLING_PASTS[id] ?? ["widowed", "veteran"])];
@@ -6054,6 +6066,7 @@ export function repairSuccessorDraft(g: Game): Game {
 export function repairLoaded(g0: Game): Game {
   const g = clone(g0);
   repairSuccessorDraft(g);
+  if (g.draft) g.draft.portraitVariant = normalizePortraitVariant(g.draft.professionId, g.draft.portraitVariant);
   for (const pl of g.players) {
     if (pl.loan > 0 && !((pl.loanDue ?? 0) > 0)) pl.loanDue = 4;
   }

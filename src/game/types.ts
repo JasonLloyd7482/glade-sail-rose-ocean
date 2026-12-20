@@ -371,6 +371,8 @@ export interface Player {
   id: string;
   name: string;
   professionId: string;
+  /** 1..3; older saves omit it and default to 1 */
+  portraitVariant?: 1 | 2 | 3;
   site: string;
   stats: Record<Stat, number>;
   skills: Partial<Record<SkillId, number>>;
@@ -635,6 +637,8 @@ export interface Draft {
   step: "name" | "calling" | "past" | "temper" | "train" | "confirm";
   name: string;
   professionId: string | null;
+  /** 1..3; older saves omit it and default to 1 */
+  portraitVariant?: 1 | 2 | 3;
   backOptions: string[];
   backId: string | null;
   traitOptions: string[];
