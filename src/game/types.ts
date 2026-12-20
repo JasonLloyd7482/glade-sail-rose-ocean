@@ -111,6 +111,8 @@ export interface Approach {
   stakeText?: { full: string; complicated: string; failure: string };
   /** Shown on a greyed approach. The approach stays visible. */
   blocked?: string;
+  /** Player line under the approach label. */
+  detail?: string;
 }
 
 export interface CardDef {
@@ -524,7 +526,7 @@ export type Modal =
   | { kind: "roll"; title: string; flavor: string; category?: Category; approaches: Approach[]; ctx: RollCtx; picked?: string; view?: RollView; companion?: boolean; cardId?: string; toll?: Toll; tollPaid?: boolean; loanOffer?: { gain: number; owed: number; due: number } }
   | { kind: "choice"; title: string; text: string; sites: string[]; marks?: Record<string, string> }
   | { kind: "arrive" }
-  | { kind: "fork"; title: string; text: string; options: { id: string; label: string; detail: string; blocked?: string }[] }
+  | { kind: "fork"; title: string; text: string; options: { id: string; label: string; detail: string; blocked?: string; pills?: string[] }[] }
   | { kind: "heir"; options: [string, string] };
 
 export type NightCmd =

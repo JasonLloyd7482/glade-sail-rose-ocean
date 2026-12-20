@@ -39,16 +39,25 @@ export function ap(
 const R = (p: Omit<Extract<Eff, { op: "res" }>, "op">): Eff => ({ op: "res", ...p });
 
 export const SITES: SiteDef[] = [
-  site("L-WC1", "The Rookery", "whitechapel", "London", "rookery", "tense", { populous: true, market: true, holding: true, actionName: "Doss-House & Whispers", actionHours: 1, actionText: "A penny bed and a dozen secrets. Gain 1 Testimony. Lodging here is free.", approaches: [ap("A", "Take the bed and listen", null, undefined, 0, [R({ T: 1 }), { op: "journal", text: "The doss-house gave me a name for the price of nothing." }], [], [])] }),
+  site("L-WC1", "The Rookery", "whitechapel", "London", "rookery", "tense", { populous: true, market: true, holding: true, actionName: "Doss-House & Whispers", actionHours: 1, actionText: "A penny bed and a dozen secrets. Gain 1 Testimony. Lodging here is free.", approaches: [
+    (() => { const a = ap("A", "Bolt the penny bed", null, undefined, 0, [R({ T: 1 }), { op: "journal", text: "The doss-house gave me a name for the price of nothing." }], [], []); a.detail = "Keep your purse shut and take a roof out of the rain."; return a; })(),
+    (() => { const a = ap("B", "Buy a round for whispers", "INT", "streetwise", 0, [R({ T: 1, s: 2 })], [R({ s: 1 })], [R({ health: -1 })]); a.detail = "Trade a quiet hour in the taproom for a name on the street."; return a; })(),
+  ] }),
   site("L-WC2", "The London Hospital", "whitechapel", "London", "institution", "normal", { populous: true, slots: 2, actionName: "Wards & Dead-House", actionHours: 2, actionText: "Pay 1s to heal 3 Health, or read a body for Forensic evidence.", approaches: [
     ap("A", "Pay the ward (1s) and be mended", null, undefined, 0, [R({ health: 3 })], [], [], { s: 1 }),
     ap("B", "Examine the dead-house", "INT", "forensics", 0, [R({ F: 2, xp: 1 })], [R({ F: 1 })], [R({ sanity: -1 })]),
   ] }),
-  site("L-WC3", "Christ Church, Spitalfields", "whitechapel", "London", "sacred", "normal", { populous: true, actionName: "Sanctuary", actionHours: 2, actionText: "Recover 2 Sanity. Rituals here ask one fewer Reagent.", approaches: [ap("A", "Sit until the bells steady you", null, undefined, 0, [R({ sanity: 2 }), { op: "flag", id: "sacred_rite" }], [], [])] }),
+  site("L-WC3", "Christ Church, Spitalfields", "whitechapel", "London", "sacred", "normal", { populous: true, actionName: "Sanctuary", actionHours: 2, actionText: "Recover 2 Sanity. Rituals here ask one fewer Reagent.", approaches: [
+    (() => { const a = ap("A", "Rest in the pews", null, undefined, 0, [R({ sanity: 2 }), { op: "flag", id: "sacred_rite" }], [], []); a.detail = "Sit until the bells steady your nerve."; return a; })(),
+    (() => { const a = ap("B", "Bless your chalk", null, undefined, 0, [], [], []); a.detail = "Prepare your stock at the vestry rail so your next rite asks less."; return a; })(),
+  ] }),
   site("L-WCH", "The Ossuary Beneath", "whitechapel", "London", "necropolis", "blighted", { hidden: true, actionName: "Bone-Reading", actionHours: 2, actionText: "A stained-glass door that was not there yesterday. Lore and rite, for Arcane evidence.", approaches: [ap("A", "Read the bones", "LOR", "occult", 2, [R({ A: 2, xp: 1 })], [R({ A: 1, sanity: -1 })], [R({ sanity: -2 })])] }),
 
   site("L-MB1", "The Belgravia Salon", "mayfair", "London", "society", "normal", { populous: true, market: true, water: true, actionName: "Drawing-Room Intrigue", actionHours: 2, actionText: "Charm and Etiquette. Success opens a commission and Testimony.", approaches: [ap("A", "Take a chair and a secret", "CHA", "etiquette", 0, [R({ T: 1, vp: 1 }), { op: "standing", n: 1 }, { op: "commission" }], [R({ T: 1 }), { op: "commission" }], [R({ sanity: -1 })])] }),
-  site("L-MB2", "The Carlton Club", "mayfair", "London", "society", "normal", { populous: true, telegraph: true, holding: true, actionName: "Members Only", actionHours: 2, actionText: "Pay 2s for club gossip and Admiralty charts.", approaches: [ap("A", "Pay the subscription (2s)", null, undefined, 0, [R({ T: 1, C: 1 })], [], [], { s: 2 })] }),
+  site("L-MB2", "The Carlton Club", "mayfair", "London", "society", "normal", { populous: true, telegraph: true, holding: true, actionName: "Members Only", actionHours: 2, actionText: "Pay 2s for club gossip and Admiralty charts.", approaches: [
+    (() => { const a = ap("A", "Hear the club gossip", null, undefined, 0, [R({ T: 1, C: 1 })], [], [], { s: 2 }); a.detail = "Pay the steward and listen to who is losing their nerve in Mayfair."; return a; })(),
+    (() => { const a = ap("B", "Copy the Admiralty charts", "CHA", "etiquette", 0, [R({ T: 1 }), { op: "standing", n: 1 }], [R({ T: 1 })], [{ op: "infamy", n: 1 }]); a.detail = "Slip into the map room while the members dine."; return a; })(),
+  ] }),
   site("L-MB3", "Harley Street", "mayfair", "London", "institution", "normal", { populous: true, actionName: "The Surgeon's Price", actionHours: 2, actionText: "Pay 3s to restore Health, or accept a favour and a stain.", approaches: [
     ap("A", "Pay the fee (3s)", null, undefined, 0, [{ op: "healMax", which: "health" }], [], [], { s: 3 }),
     ap("B", "Let him ask a favour", null, undefined, 0, [R({ health: 4, taint: 1 }), { op: "journal", text: "He did not write the favour down. He will not need to." }], [], []),
@@ -79,7 +88,10 @@ export const SITES: SiteDef[] = [
     ap("B", "Assay the gold", "INT", "forensics", 2, [R({ F: 2 })], [R({ F: 1 })], [R({ sanity: -1 })]),
   ] }),
 
-  site("L-SB1", "London Bridge Terminus", "southwark", "London", "port", "normal", { populous: true, emptiesAfterDark: true, market: true, telegraph: true, holding: true, gateway: true, slots: 2, actionName: "The Boat-Train", actionHours: 1, actionText: "A timetable worth a chart. Your next rail or packet fare is 1s cheaper.", approaches: [ap("A", "Note the timetable", null, undefined, 0, [R({ C: 1 }), { op: "flag", id: "cheap_ticket" }], [], [])] }),
+  site("L-SB1", "London Bridge Terminus", "southwark", "London", "port", "normal", { populous: true, emptiesAfterDark: true, market: true, telegraph: true, holding: true, gateway: true, slots: 2, actionName: "The Boat-Train", actionHours: 1, actionText: "A timetable worth a chart. Your next rail or packet fare is 1s cheaper.", approaches: [
+    (() => { const a = ap("A", "Copy the packet timetable", null, undefined, 0, [R({ C: 1 }), { op: "flag", id: "cheap_ticket" }], [], []); a.detail = "Mark the fastest crossings and secure a cheaper fare."; return a; })(),
+    (() => { const a = ap("B", "Question the night porters", "PER", "streetwise", 0, [R({ F: 1, s: 1 })], [R({ s: 1 })], [R({ hours: -1 })]); a.detail = "Ask which trunks arrived without a passenger."; return a; })(),
+  ] }),
   site("L-SB2", "Borough Music Hall", "southwark", "London", "society", "normal", { populous: true, market: true, actionName: "Limelight", actionHours: 2, actionText: "Seduction or deception. The hall pays in coin and confession.", approaches: [ap("A", "Take the stage", "CHA", "seduction", 0, [R({ s: 3, T: 1 })], [R({ T: 1 })], [R({ sanity: -1 })])] }),
   site("L-SB3", "Cross Bones Graveyard", "southwark", "London", "necropolis", "tense", { actionName: "The Outcast Dead", actionHours: 2, actionText: "Mesmerism or forensics. The forgotten still want a hearing.", approaches: [ap("A", "Let them speak", "WIL", "mesmerism", 0, [R({ T: 1, F: 1 })], [R({ T: 1, sanity: -1 })], [R({ sanity: -2 })])] }),
   site("L-SB4", "Bethlem Royal Hospital", "southwark", "London", "institution", "tense", { populous: true, slots: 2, actionName: "Bedlam's Ward", actionHours: 2, actionText: "Pay 2s to recover 4 Sanity, or interview a patient and pay in kind.", approaches: [

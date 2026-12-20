@@ -109,10 +109,11 @@ export function LondonMap({
               <button
                 type="button"
                 data-return-encounter=""
-                className="min-h-11 border border-copper px-3 py-2 text-left font-display text-sm text-copper"
+                className="min-h-11 border border-copper bg-panel-2 px-3 py-2 text-left font-display text-sm text-copper"
                 onClick={() => go(resumeEncounter)}
               >
                 Return to encounter
+                <span className="mt-0.5 block text-sm leading-snug">The card is still waiting.</span>
               </button>
             </>
           ) : (

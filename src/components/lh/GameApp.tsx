@@ -31,6 +31,7 @@ import {
   rollScenarios,
   withDamagedSaveNote,
   seasonStamp,
+  chronLines,
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SKILL_NAME, STAT_NAME } from "@/game/labels";
@@ -46,7 +47,7 @@ import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.370";
+const VER = "1.371";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -368,7 +369,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1205,6 +1206,14 @@ export function GameApp() {
             })}
             <p className="mt-2 text-base text-parchment">Day {game.day}. Terror {game.terror}.</p>
           </aside>
+          {chronLines(game).length ? (
+            <aside data-chronicle="" className="mt-6 break-words border border-copper/50 p-4 text-base leading-snug">
+              <p className="font-display text-base tracking-[0.22em] text-copper">CHRONICLE</p>
+              {chronLines(game).map((line) => (
+                <p key={line} className="mt-2 text-base text-parchment">{line}</p>
+              ))}
+            </aside>
+          ) : null}
           <div className="mt-6 flex flex-wrap gap-3">
             {res.defeat ? (
               <button type="button" className="min-h-11 bg-copper px-4 font-display text-ink" onClick={startNew}>

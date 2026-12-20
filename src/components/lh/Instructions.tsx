@@ -163,6 +163,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "Each game draws one Season: a London event for this run that changes how the map starts and adds one rule. Its name is on the This Run stamp, and its month is on the Morning Chronicle.",
       "Travel spends Hours, and sometimes a fare. You stop only where you end up. You can't act at sites you pass through. Walking to a neighbouring district costs 2 Hours. Moving to another site in the same district costs 1 Hour. A River crossing costs 1 Hour and 1 shilling. A hansom cab makes a Walk 1 Hour and 1 shilling, and ignores the extra Hour that rain, fog, or a Delicate Constitution would add. The travel button names the Hours before you go. Each site's card names one Site Action, the work you can do there.",
       "Ward costs 1 Reagent. Cleanse costs 2. Great Cleansing costs 3, plus 1 Arcane. The Occultist's Chalk Enough cuts Cleanse to 1 Reagent instead of 2. A Reagent is bought at Market. Arcane is the rarer stock.",
+      "Christ Church, the Rookery, the Carlton Club and London Bridge Terminus each offer a choice of Site Actions for the same Hours.",
     ],
     rows: [
       { pin: 1, label: "British Museum", detail: "Calm", swatch: "gold" },
@@ -196,6 +197,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "You are Isolated when you are alone (no companion, no other investigator here) at a site that isn't marked **Crowded**, or at any site that is Abandoned, Infested, or Corrupted. A crowd won't save you there. Isolated After Dark (2 Hours or fewer left): +1 Peril on every roll. In Clear & Cold: that +1 Peril lasts all day. Not alone? Then nothing is against you for Isolation, and Show the roll may correctly say *Nothing is against you*.",
       "A Crowded mark with a moon empties After Dark. Once a day, a Full Success on a Site Action or Search while Isolated After Dark earns +1 Evidence of that site's kind.",
       "Stealth 4 or higher may Slip away from one encounter a day, never from a Manifestation.",
+      "Some rewards offer a fork: Play it safe keeps the usual reward; Press your luck adds a bonus for the cost shown on the button.",
     ],
     rows: [
       { pin: 1, label: "Clean success 8 in 12, costly 2 in 12, fail 2 in 12" },
@@ -223,6 +225,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "When a foe worsens a site, the Night Telegram names the foe and the site under Antagonists and under Site Changes.",
       "Harbour Dues. Pay 2s, or lose 1 Standing in Docks & Limehouse. Pay 3s when Terror is 10 or more.",
       "The Night choice shows each option's odds as exact counts: Quiet, site worsens, and Terror, out of 20 (out of 400 under Paranoia).",
+      "From Terror 5, or when your district has two or more worsened sites, the night may also touch your district: one effect only, named in the Night Telegram.",
     ],
     rows: [
       { pin: 1, label: "Pass the day" },
@@ -282,6 +285,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "Need Arcane? At the British Museum, choose Read under the lamps in the Reading Room. 2 Hours, no roll: +1 Arcane for 1 Sanity.",
       "Sure Arcane: Read under the lamps at the Reading Room, or Walk the gallery at St Paul's. One of the two per Day, 2 Hours each, 1 Sanity each; the gallery also restores 2 Sanity.",
       "Answer a crisis before its nights run out. Ward the roof you mean to sleep under. Do not test the same stat or skill twice in a row.",
+      "When you deliver a Commission, choose one reward: Take the deeds (+4 VP in London, +6 VP overseas), Take their favour (+2 Standing, +2s), or Claim the relic (1 Relic, +1 VP).",
       "The long lookup tables live in Help, at the table. The lamp is lit. The day can begin.",
     ],
   },

@@ -191,6 +191,51 @@ const LINES: Record<string, Record<Outcome, string>> = {
     complicated: "You break it. The street is worse where you tore it.",
     failure: "The third time the lamp is almost out. A clock approves.",
   },
+  dl4: {
+    full: "The shot goes into the air, and the hook lets go; a folded chart falls as they take the stairs, and heads have turned along the quay, and the river police will have heard, but the dock has seen that you stood.",
+    complicated: "They give ground, and a torn chart is left in the wet, but one of them is quick, and the hook takes a piece of you as they go; the shot has been heard.",
+    failure: "The shot is late, or too close. The hook does its work, and you are left on the stones with every face on the quay turned your way.",
+  },
+  dl5: {
+    full: "You sit with him until the breathing eases, and he gives you a name, and you see on his wrist what the river left, which is not a fever the Board of Health would know.",
+    complicated: "He lives, and he talks enough, but the sound in his chest stays with you after you leave the stairs.",
+    failure: "You cannot clear what is in him. He looks past you at the river, as if it had called his name first.",
+  },
+  dl6: {
+    full: "She almost smiles. When she has said enough she points once at the stain, and her own name is not in it.",
+    complicated: "She will not give the name, but enough of the stain stays with you to start, and a quiet you did not have when you came.",
+    failure: "She looks at you as if you had asked her to open a door she had already shut for good reason. The stain is gone when you look down.",
+  },
+  dls1: {
+    full: "You set the crate back, and the men on the next quay have seen you do it.",
+    complicated: "You get it clear, and there is a chart chalked on the inner face, but the corner of the crate takes you on the way up.",
+    failure: "The crate wins. You are left with a bruised shoulder and the hatch still open.",
+  },
+  dls2: {
+    full: "You watch until the light shows what it was set there to show: a slip of paper on the black water, naming a berth the harbour office does not have.",
+    complicated: "You watch, and the lamp goes out as a lamp does. The water is only water. Nothing gained.",
+    failure: "You look too late, or too long, and there is no lamp, and never was. Nothing gained.",
+  },
+  dls3: {
+    full: "You put the two papers together at the lamp, and the difference is a course, written as a weight, to a reach that is not on the ordinary charts.",
+    complicated: "You catch the mismatch, or what would be a fraud if anyone had gained by it. The clerk is already gone, and you have only one of the lists.",
+    failure: "The figures crawl while you add them, and you lose the thread. Nothing gained.",
+  },
+  dls4: {
+    full: "You catch the verse they did not mean a stranger to have, and someone flips you a shilling as if you had always been in the crew.",
+    complicated: "The song gives you what you need, but no one offers you a shilling for it.",
+    failure: "You leave with a line of it anyway, and it will not sit quietly in the mind.",
+  },
+  dls5: {
+    full: "The shot goes up, not at them, and they take to their heels. Heads turn along the quay, and the river police will have the sound of it, but the dock has seen whose side you were not on.",
+    complicated: "They run, and a chart spills from the cart, but a stone comes back at you as they go; the shot has been heard.",
+    failure: "The shot is too close, or too late, and one of them is faster than a customs man ought to be. You are left on the stones, and every face on the quay has turned.",
+  },
+  dls6: {
+    full: "You turn him over and take what the water left on his clothes. It is evidence. The pier is no worse than it was.",
+    complicated: "You get the print, and the smell of the water stays with you, and the boards under the pier feel less sure than when you came.",
+    failure: "You kneel, and the wet reaches your cuff as if it had been waiting. When you stand, the pier is not as you left it. Nothing else is gained.",
+  },
 };
 
 const B: Record<string, Record<Outcome, string>> = {
@@ -383,6 +428,51 @@ const B: Record<string, Record<Outcome, string>> = {
     full: "You mark the walls. One chart. The lamp does not get a third pass.",
     complicated: "You mark the walls. The loop frays, and a little sanity goes with the chalk.",
     failure: "You mark the walls. The third pass still happens. A clock approves, and two measures of sanity leave.",
+  },
+  dl4: {
+    full: "You put two shillings in the nearest hand, and the hook is gone as if it had never been. Nothing gained, and no Infamy.",
+    complicated: "You put two shillings in the nearest hand, and the hook is gone as if it had never been. Nothing gained, and no Infamy.",
+    failure: "You put two shillings in the nearest hand, and the hook is gone as if it had never been. Nothing gained, and no Infamy.",
+  },
+  dl5: {
+    full: "You pay a porter a shilling, and the lighterman is carried off the stairs. Nothing gained.",
+    complicated: "You pay a porter a shilling, and the lighterman is carried off the stairs. Nothing gained.",
+    failure: "You pay a porter a shilling, and the lighterman is carried off the stairs. Nothing gained.",
+  },
+  dl6: {
+    full: "You take the stain before the tide can lift it. The print is not quite a hand, and it names someone who is still walking.",
+    complicated: "You catch enough of the print to start, and not enough to sleep on.",
+    failure: "Your sleeve takes the last of the stain. What remains looks back, for a moment, as if it had eyes. Nothing else is gained.",
+  },
+  dls1: {
+    full: "You walk on, and the crate stays where it fell. Nothing gained.",
+    complicated: "You walk on, and the crate stays where it fell. Nothing gained.",
+    failure: "You walk on, and the crate stays where it fell. Nothing gained.",
+  },
+  dls2: {
+    full: "You look away, and the water is only water. Nothing gained.",
+    complicated: "You look away, and the water is only water. Nothing gained.",
+    failure: "You look away, and the water is only water. Nothing gained.",
+  },
+  dls3: {
+    full: "You walk on, and both lists stay in the clerk's hand. Nothing gained.",
+    complicated: "You walk on, and both lists stay in the clerk's hand. Nothing gained.",
+    failure: "You walk on, and both lists stay in the clerk's hand. Nothing gained.",
+  },
+  dls4: {
+    full: "You hold still and take the verse in. When it is done, a shilling lands at your feet, and you have the words besides.",
+    complicated: "You have the words, and no cap comes down to the quay.",
+    failure: "The line stays with you whether you wanted it or not, and it will not sit quietly in the mind.",
+  },
+  dls5: {
+    full: "You put two shillings into the open hand, and the cart and the men go on as if you had not been there. Nothing gained, and no Infamy.",
+    complicated: "You put two shillings into the open hand, and the cart and the men go on as if you had not been there. Nothing gained, and no Infamy.",
+    failure: "You put two shillings into the open hand, and the cart and the men go on as if you had not been there. Nothing gained, and no Infamy.",
+  },
+  dls6: {
+    full: "You walk on, and you leave the tide its due. Nothing gained.",
+    complicated: "You walk on, and you leave the tide its due. Nothing gained.",
+    failure: "You walk on, and you leave the tide its due. Nothing gained.",
   },
 };
 

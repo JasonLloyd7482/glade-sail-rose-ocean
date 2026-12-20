@@ -65,6 +65,55 @@ export const ENCOUNTERS: CardDef[] = [
   card("st2", "Hands Out of the Fog", "hostile", "street", "They want your purse, or your name. They have not decided.", ap("A", "Stand them off", "STR", "intimidation", 0, [res({ xp: 1 }), { op: "standing", n: 1 }], [res({ health: -1, T: 1 })], [res({ health: -2 }), { op: "infamy", n: 1 }]), ap("B", "Vanish", "PER", "stealth", 0, [res({ xp: 1 })], [res({ s: -1 })], [res({ health: -1, s: -2 })])),
   card("st3", "A Map Drawn on a Cuff", "favorable", "street", "The cuff is not yours. The street it shows is.", ap("A", "Copy it", "INT", "investigation", 0, [res({ C: 1, T: 1 })], [res({ C: 1 })], []), ap("B", "Ask who wore it", "LOR", undefined, 0, [res({ A: 1 })], [res({ T: 1 })], [res({ sanity: -1 })])),
   card("st4", "The Street Repeats", "unfavorable", "street", "You have passed this lamp twice. It is burning lower each time.", ap("A", "Break the loop by will", "WIL", undefined, 0, [res({ xp: 1 })], [res({ sanity: -1 }), { op: "site", steps: 1 }], [res({ sanity: -2 }), { op: "site", steps: 1 }]), ap("B", "Mark the walls", "INT", "investigation", 0, [res({ C: 1 })], [res({ sanity: -1 })], [res({ sanity: -2 }), { op: "clock", n: 1 }])),
+
+  (() => {
+    const a = ap("A", "A warning shot", "STR", "firearms", 0, [res({ C: 1 }), { op: "standing", n: 1 }, { op: "infamy", n: 1 }], [res({ C: 1, health: -1 }), { op: "infamy", n: 1 }], [res({ health: -2 }), { op: "infamy", n: 1 }]);
+    a.detail = "The shot will be heard, and costs 1 Infamy here, whether it serves you or not.";
+    const b = ap("B", "Buy them off", null, undefined, 0, [], [], [], { s: 2 });
+    b.stakeText = { full: "You put two shillings in the nearest hand, and the hook is gone as if it had never been. Nothing gained, and no Infamy.", complicated: "You put two shillings in the nearest hand, and the hook is gone as if it had never been. Nothing gained, and no Infamy.", failure: "You put two shillings in the nearest hand, and the hook is gone as if it had never been. Nothing gained, and no Infamy." };
+    return card("dl4", "A Hook on the North Quay", "hostile", "docks", "On the north quay a hook catches your coat, and three men have already decided you will do. They are not the dock watch, and they are not the river police. One of them has a boat at the stairs, and it is waiting.", a, b);
+  })(),
+  (() => {
+    const b = ap("B", "Pay a porter", null, undefined, 0, [], [], [], { s: 1 });
+    b.stakeText = { full: "You pay a porter a shilling, and the lighterman is carried off the stairs. Nothing gained.", complicated: "You pay a porter a shilling, and the lighterman is carried off the stairs. Nothing gained.", failure: "You pay a porter a shilling, and the lighterman is carried off the stairs. Nothing gained." };
+    return card("dl5", "The Lighterman on the Stones", "friendly", "docks", "A lighterman has gone down on the river stairs, and the men who stepped around him will not give their names. His skin is dry. His breathing sounds as if he had come off the water with the tide still in him.", ap("A", "Treat him", "INT", "medicine", 0, [res({ F: 1, T: 1 })], [res({ T: 1, sanity: -1 })], [res({ sanity: -2 })]), b);
+  })(),
+  card("dl6", "The Name She Will Not Say", "favorable", "docks", "At low tide a woman stands on the jetty and will not give a name. The name is in a stain at her feet, left by the water, and it is already fading. The rooms behind her are dark, and she is not going back in.", ap("A", "Speak kindly, and wait", "CHA", "seduction", 0, [res({ T: 1, F: 1 })], [res({ F: 1, sanity: -1 })], [res({ sanity: -1 })]), ap("B", "Read what the tide left", "INT", "forensics", 0, [res({ T: 1, F: 1 })], [res({ F: 1, sanity: -1 })], [res({ sanity: -1 })])),
+  (() => {
+    const b = ap("B", "Walk on", null, undefined, 0, [], [], []);
+    b.stakeText = { full: "You walk on, and the crate stays where it fell. Nothing gained.", complicated: "You walk on, and the crate stays where it fell. Nothing gained.", failure: "You walk on, and the crate stays where it fell. Nothing gained." };
+    return card("dls1", "A Crate Across the Hatch", "hostile", "docks", "A crate has gone over on the nearer barge, and the hatch it blocked is open. The river is quiet. Nothing on the deck has moved to set the crate back.", ap("A", "Haul it clear", "STR", "survival", 0, [{ op: "standing", n: 1 }], [res({ C: 1, health: -1 })], [res({ health: -2 })]), b);
+  })(),
+  (() => {
+    const b = ap("B", "Look away", null, undefined, 0, [], [], []);
+    b.stakeText = { full: "You look away, and the water is only water. Nothing gained.", complicated: "You look away, and the water is only water. Nothing gained.", failure: "You look away, and the water is only water. Nothing gained." };
+    return card("dls2", "A Lamp on the Water", "favorable", "docks", "A lamp is burning on the water, as if a boat had set it down and gone. There is no boat. The flame does not move in the wind off the river.", ap("A", "Watch the lamp", "PER", undefined, 0, [res({ C: 1 })], [], []), b);
+  })(),
+  (() => {
+    const b = ap("B", "Walk on", null, undefined, 0, [], [], []);
+    b.stakeText = { full: "You walk on, and both lists stay in the clerk's hand. Nothing gained.", complicated: "You walk on, and both lists stay in the clerk's hand. Nothing gained.", failure: "You walk on, and both lists stay in the clerk's hand. Nothing gained." };
+    return card("dls3", "A Bill in Two Hands", "favorable", "docks", "A clerk at the quay holds two cargo lists for the same hold. The goods agree. The weights do not, and the heavier list is the one that names nothing at all.", ap("A", "Read the bill", "INT", "investigation", 0, [res({ C: 2 })], [res({ C: 1 })], []), b);
+  })(),
+  card("dls4", "A Song from the Fo'c'sle", "friendly", "docks", "From a fo'c'sle on the nearer ship a song comes over the water, and a man at the rail nods you in. The words are ordinary until they are not. You may join, or you may stand on the quay and only listen.", ap("A", "Join the song", "CHA", "seduction", 0, [res({ T: 1, s: 1 })], [res({ T: 1 })], [res({ T: 1, sanity: -1 })]), ap("B", "Stand and listen", "WIL", undefined, 0, [res({ T: 1, s: 1 })], [res({ T: 1 })], [res({ T: 1, sanity: -1 })])),
+  (() => {
+    const a = ap("A", "A shot in the air", "STR", "firearms", 0, [{ op: "standing", n: 1 }, { op: "infamy", n: 1 }], [res({ C: 1, health: -1 }), { op: "infamy", n: 1 }], [res({ health: -2 }), { op: "infamy", n: 1 }]);
+    a.detail = "The shot will be heard, and costs 1 Infamy here, whether it serves you or not.";
+    const b = ap("B", "Pay the fine", null, undefined, 0, [], [], [], { s: 2 });
+    b.stakeText = { full: "You put two shillings into the open hand, and the cart and the men go on as if you had not been there. Nothing gained, and no Infamy.", complicated: "You put two shillings into the open hand, and the cart and the men go on as if you had not been there. Nothing gained, and no Infamy.", failure: "You put two shillings into the open hand, and the cart and the men go on as if you had not been there. Nothing gained, and no Infamy." };
+    return card("dls5", "Customs Men on the Quay", "hostile", "docks", "Two customs men have stopped a cart on the quay and are looking, now, at you. One has already put his hand out for a fine. The other has not decided whether he is a customs man at all.", a, b);
+  })(),
+  (() => {
+    const b = ap("B", "Walk on", null, undefined, 0, [], [], []);
+    b.stakeText = { full: "You walk on, and you leave the tide its due. Nothing gained.", complicated: "You walk on, and you leave the tide its due. Nothing gained.", failure: "You walk on, and you leave the tide its due. Nothing gained." };
+    return card("dls6", "Under the Pier", "unfavorable", "docks", "Under the pier, out of the sun, a man is lying as if the tide had set him there and changed its mind. His face is turned to the river. The river is not looking back.", ap("A", "Turn him over", "INT", "forensics", 0, [res({ F: 1 })], [res({ F: 1, sanity: -1 }), { op: "site", steps: 1 }], [res({ sanity: -2 }), { op: "site", steps: 1 }]), b);
+  })(),
+
+  card("xn1", "The Iron-Bound Trunk", "favorable", "docks", "A sea-chest lies wedged beneath a coal-barge, salt-swollen and humming faintly against its iron hoops.", ap("A", "Force the lid", "STR", "survival", 0, [res({ C: 1, s: 1 })], [res({ C: 1 })], [res({ health: -1 })]), ap("B", "Inspect the wax seal and salt-crust", "INT", "forensics", 0, [res({ F: 1, C: 1 })], [res({ F: 1 })], [res({ sanity: -1 })])),
+  card("xn2", "The Watchman's Pistol", "hostile", "whitechapel", "Something with too many elbows tests a chandler's shutters while the watchman's hands shake too hard to cock his piece.", ap("A", "Take the pistol and fire", "STR", "firearms", 0, [{ op: "standing", n: 1 }, { op: "infamy", n: 1 }], [res({ health: -1 }), { op: "infamy", n: 1 }], [res({ health: -2 }), { op: "infamy", n: 1 }]), ap("B", "Bar the shutters with your shoulder", "STR", "intimidation", 0, [res({ T: 1 }), { op: "standing", n: 1 }], [res({ T: 1 })], [res({ health: -1 })])),
+  card("xn3", "The Fever-Cart at Dawn", "friendly", "whitechapel", "A parish fever-cart sits abandoned in the lane; one passenger still breathes, though her skin is cold as river-slate.", ap("A", "Tend the fever and bind her", "INT", "medicine", 0, [res({ T: 1, F: 1 })], [res({ T: 1, sanity: -1 })], [res({ sanity: -2 })]), ap("B", "Read the marks beneath her nails", "INT", "forensics", 0, [res({ F: 1, xp: 1 })], [res({ F: 1 })], [res({ sanity: -1 })])),
+  card("xn4", "The Velvet Box at the Music Hall", "unfavorable", "southwark", "A gentleman in evening dress watches the stage with a vial of pale laudanum cupped in his glove.", ap("A", "Draw him into a private word", "CHA", "seduction", 0, [res({ T: 1 }), { op: "standing", n: 1 }], [res({ T: 1, sanity: -1 })], [res({ sanity: -1 })]), ap("B", "Identify the tincture by scent", "INT", "medicine", 0, [res({ F: 1, A: 1 })], [res({ F: 1 })], [res({ sanity: -1 })])),
+  card("xn5", "The Red Chalk on the Doorpost", "unfavorable", "whitechapel", "Three doors along the alley bear fresh red chalk in a hand that is not human, and footsteps still echo round the bend.", ap("A", "Trace the powder and the print", "INT", "forensics", 0, [res({ F: 1, T: 1 })], [res({ F: 1 })], [res({ sanity: -1 })]), ap("B", "Draw and hold the corner", "STR", "firearms", 0, [res({ F: 1 }), { op: "standing", n: 1 }, { op: "infamy", n: 1 }], [res({ health: -1 }), { op: "infamy", n: 1 }], [res({ health: -2 }), { op: "infamy", n: 1 }])),
+  card("xn6", "The Countess's Late Carriage", "friendly", "mayfair", "A black brougham idles in the fog with its blinds drawn; a gloved hand taps the glass and beckons.", ap("A", "Flatter the passenger inside", "CHA", "seduction", 0, [res({ T: 1, s: 2 })], [res({ T: 1 })], [res({ sanity: -1 })]), ap("B", "Wrench the door open before it bolts", "STR", "intimidation", 0, [res({ C: 1, s: 1 })], [res({ s: 1 })], [res({ health: -1 }), { op: "infamy", n: 1 }])),
   ...PLACE_CARDS,
 ];
 
@@ -260,6 +309,11 @@ export const PRESSURES: PressureDef[] = [
   { id: "P8", name: "A Strange Phenomenon", text: "Investigate here. A full success and 1 Arcane evidence will do.", deadline: 3, reward: "3 VP and a Seal on a doom you choose in the log.", ignored: "Two sites in the area worsen." },
   { id: "P12", name: "The Fog Hunts Tonight", text: "A Fog-Wraith has been set on this site. Banish it.", deadline: 2, reward: "4 VP and a pouch of Chalk & Salt.", ignored: "+1 Terror, and the wraith remains." },
   { id: "P2", name: "Someone You Care About", text: "Your companion is somewhere they should not be. Strength or stealth, challenging.", deadline: 2, reward: "3 VP. Bond rises if they are yours.", ignored: "The companion is lost. Bond 2+ feeds the Terror." },
+  { id: "P13", name: "The Run on Threadneedle", text: "Rumours of empty vaults rattle the City; answer before panic feeds the Terror.", deadline: 3, reward: "3 VP.", ignored: "+1 Terror." },
+  { id: "P14", name: "The Black-Water Fever", text: "Dockers are coughing river-silt in Limehouse; contain it before the ward falls ill.", deadline: 3, reward: "3 VP.", ignored: "The site worsens one step." },
+  { id: "P15", name: "The Missing Curate", text: "St Paul's vestry is locked from within; find him before the congregation scatters.", deadline: 2, reward: "3 VP.", ignored: "The site worsens one step." },
+  { id: "P16", name: "The Gas-Main Leak", text: "Whitechapel's street-lamps burn green after dusk; shut the line before the dark takes the lane.", deadline: 2, reward: "Terror −1 (never below 0).", ignored: "The site worsens one step." },
+  { id: "P17", name: "The Silent Barges", text: "Three coal-barges drifted in without crews; search them before the river-police seal the quay.", deadline: 2, reward: "2 VP.", ignored: "+1 Terror." },
 ];
 
 export const COMMISSIONS: CommissionDef[] = [
@@ -271,6 +325,11 @@ export const COMMISSIONS: CommissionDef[] = [
   { id: "C8", name: "Voices of the Dead", patron: "The Lantern Society", text: "Gain Testimony at two different Necropolis sites.", deliver: ["L-SB2"], vp: 6, perk: "Necropolis visits yield +1 Testimony when you investigate." },
   { id: "C9", name: "Charts of the Unknown", patron: "The Admiralty", text: "Spend 3 Chart gathered from at least two regions.", deliver: ["L-MB2"], vp: 7, perk: "+1 Navigation." },
   { id: "C12", name: "Whispers of Two Cities", patron: "A salon that does not give its name", text: "Gain Testimony at Society sites in two different cities.", deliver: ["L-MB1"], vp: 6, perk: "+1 Standing in Mayfair, and +1 on Society tests." },
+  { id: "C13", name: "The Greenwich Meridian Slip", patron: "Royal Observatory, Greenwich", text: "Bring Chart Evidence from two seas to prove the Observatory clocks have not lied.", deliver: ["L-DL4"], vp: 4, perk: "" },
+  { id: "C14", name: "The Surgeon's Ledger", patron: "The London Hospital", text: "Deliver Forensic Evidence from a Blighted or worse site before the hospital closes the ward.", deliver: ["L-WC2"], vp: 4, perk: "" },
+  { id: "C15", name: "The Private Auction", patron: "The Belgravia Salon", text: "Bring an Arcane find to Belgravia before a rival collector claims the lot.", deliver: ["L-MB1"], vp: 4, perk: "" },
+  { id: "C16", name: "Clear the Mudflats", patron: "West India Docks", text: "Banish a horror along Docks & Limehouse and report back to the quay.", deliver: ["L-DL1"], vp: 4, perk: "" },
+  { id: "C17", name: "The Borough Playbill", patron: "Borough Music Hall", text: "Gather Testimony at two Society sites before the morning edition goes to press.", deliver: ["L-SB2"], vp: 4, perk: "" },
 ];
 
 export const IMP_BY_ID = Object.fromEntries(IMPERATIVES.map((i) => [i.id, i]));
@@ -311,6 +370,21 @@ const PLACED: Record<string, { site: string; elsewhere: string }> = {
   oc2: { site: "O3", elsewhere: "The basalt crowns at Nan Madol have shifted. You are not among them." },
   po1: { site: "P1", elsewhere: "A cairn on King William Island has a margin that disagrees. You are not there." },
   po2: { site: "P2", elsewhere: "The Ross Ice Barrier breathed. You are not on the ice." },
+  dl4: { site: "L-DL1", elsewhere: "A hook on the north quay is spoken of. You are not on those stairs." },
+  dl5: { site: "L-DL3", elsewhere: "A lighterman has gone down on the river stairs. You are not there." },
+  dl6: { site: "L-DL3", elsewhere: "A woman on the jetty will not give a name. You are not on the foreshore." },
+  dls1: { site: "L-DL1", elsewhere: "A crate has gone over on a barge at West India Docks. You are not on that deck." },
+  dls2: { site: "L-DL4", elsewhere: "A lamp is burning on the water off Greenwich. You are not at the Observatory." },
+  dls3: { site: "L-DL1", elsewhere: "A clerk at West India Docks holds two cargo lists. You are not at that quay." },
+  dls4: { site: "L-DL2", elsewhere: "A song comes over the water from a fo'c'sle in Limehouse. You are not on that quay." },
+  dls5: { site: "L-DL1", elsewhere: "Customs men have stopped a cart on the quay. You are not the one they are looking at." },
+  dls6: { site: "L-DL3", elsewhere: "Under the pier a man is lying as if the tide had set him there. You are not on the foreshore." },
+  xn1: { site: "L-DL1", elsewhere: "A sea-chest lies wedged beneath a coal-barge. You are not at West India Docks." },
+  xn2: { site: "L-WC1", elsewhere: "Something with too many elbows tests a chandler's shutters in the Rookery. You are not there." },
+  xn3: { site: "L-WC2", elsewhere: "A parish fever-cart sits abandoned by the London Hospital. You are not in that lane." },
+  xn4: { site: "L-SB2", elsewhere: "A gentleman at the Borough Music Hall cups a vial in his glove. You are not in that hall." },
+  xn5: { site: "L-WC1", elsewhere: "Three doors in the Rookery bear fresh red chalk. You are not in that alley." },
+  xn6: { site: "L-MB1", elsewhere: "A black brougham idles outside the Belgravia Salon. You are not at that carriage." },
 };
 
 for (const card of ENCOUNTERS) {

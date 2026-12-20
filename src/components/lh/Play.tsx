@@ -1076,6 +1076,7 @@ function Modals({
                     ) : (
                       <span className="font-display">{a.label}</span>
                     )}
+                    {a.detail ? <span className="mt-0.5 block text-sm leading-snug text-parchment-dim">{a.detail}</span> : null}
                     {approachHint(game, a) ? <span className="mt-0.5 block text-sm leading-snug text-copper">{approachHint(game, a)}</span> : null}
                     {a.blocked ? <span className="mt-1 block text-sm text-parchment-dim">{a.blocked}</span> : null}
                     <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen ? phen.odds : preview.odds}</span>
@@ -1443,13 +1444,21 @@ function Modals({
     const lodging = m.title === "Safe lodging" || m.options.some((o) => o.id === "lodge-health" || o.id === "lodge-sanity");
     const nightChoice = m.title === "Night";
     const harbour = m.options.some((o) => o.id.startsWith("harbour-"));
+    const lockedFork = m.options.some((o) => o.id === "c5-safe" || o.id === "reward-deeds" || o.id.startsWith("press:"));
     return (
-      <Shell title={m.title} onClose={lodging || nightChoice || harbour ? undefined : () => go(dismissChooser)}>
+      <Shell title={m.title} onClose={lodging || nightChoice || harbour || lockedFork ? undefined : () => go(dismissChooser)}>
         <p>{readLedger(m.text)}</p>
         {m.options.map((o) => (
           <button key={o.id} type="button" autoFocus={o.id.startsWith("harbour-pay:")} data-night-choice={nightChoice ? o.id : undefined} data-harbour={harbour ? o.id : undefined} disabled={!!o.blocked} className="min-h-11 w-full border border-line px-3 py-2 text-left disabled:pointer-events-none disabled:opacity-40" onClick={() => go((g) => fork(repairEmptyNight(g), o.id))}>
             <span className="font-display">{readLedger(o.label)}</span>
-            <span className="mt-0.5 block text-sm text-parchment-dim">{readLedger(o.blocked || o.detail)}</span>
+            {o.pills?.length ? (
+              <span className="mt-1 flex flex-wrap gap-1">
+                {o.pills.map((pill) => (
+                  <span key={pill} className="border border-copper px-1.5 py-0.5 font-display text-xs tracking-[0.12em] text-copper">{pill}</span>
+                ))}
+              </span>
+            ) : null}
+            {o.blocked || (!o.pills?.length && o.detail) ? <span className="mt-0.5 block text-sm text-parchment-dim">{readLedger(o.blocked || o.detail)}</span> : null}
             {o.id === "case" && p.professionId === "inspector" ? <span className="mt-0.5 block text-sm text-copper">Extra Evidence on Full</span> : null}
           </button>
         ))}
