@@ -82,6 +82,10 @@ import {
   extendedRisk,
   dreadBand,
   duskFrame,
+  callingArtState,
+  useCallingArt,
+  answerOverseasOmenInPerson,
+  dispatchOverseasCounterCable,
 } from "@/game/engine";
 import { AREA_NAME, isLondon, LONDON, REGIONS, SKILL_NAME, STATE_LABEL, STAT_NAME, TYPE_LABEL } from "@/game/labels";
 import { SeatDebug } from "@/components/lh/SeatDebug";
@@ -98,6 +102,7 @@ import type { GlossaryTermId } from "@/game/glossary";
 import { FACE_BY_ID, faceChronicleRumour, faceGreeting, faceTell } from "@/game/faces";
 import { activeVeiledTruth, veiledTruthById } from "@/game/veiled";
 import { BACKSTORIES, COMP_BY_ID, PROFESSIONS, PROF_BY_ID, TRAITS, pastEffect, portraitAltFor, portraitFor, trainOffer } from "@/game/people";
+import { COUNTER_CABLE_SITES } from "@/game/overseas-omens";
 import type { Approach, Cost, Game, Player, SiteStateName } from "@/game/types";
 
 const BORDER: Record<SiteStateName, string> = {
@@ -263,6 +268,7 @@ function paperLines(game: Game) {
     if (!lines.includes(twist.headline)) lines.push(twist.headline);
     if (!lines.includes(twist.vignette)) lines.push(twist.vignette);
   }
+  if (game.overseasOmen && !lines.includes(game.overseasOmen.headline)) lines.push(game.overseasOmen.headline);
   return lines;
 }
 
@@ -301,6 +307,31 @@ function testLine(a: Approach) {
   const skill = a.test.skill ? ` + ${SKILL_NAME[a.test.skill]}` : "";
   const pay = a.cost ? ` · pay ${costText(a.cost)}` : "";
   return `${STAT_NAME[a.test.stat]}${skill}${diff}${pay}`;
+}
+
+function guidedFirstDayStep(g: Game, p: Player, paperOpened: boolean): { step: number; title: string; cue: string } | null {
+  if (g.day !== 1) return null;
+  const chronicleSeen = paperOpened || g.modal?.kind === "paper";
+  const commissionSeen = p.commissions.length > 0 || g.flags.includes("day1-goal-done");
+  const moved = p.hours < 6 || p.visited.length > 1;
+  const rolled = g.log.some((l) => /Full Success|Complicated Success|Failure/.test(l.text));
+  if (!chronicleSeen && !commissionSeen) {
+    return { step: 1, title: "Read the Chronicle & Opening Commission", cue: "Open the Morning Chronicle, then take the first Commission if one is waiting." };
+  }
+  if (!moved) {
+    return { step: 2, title: "Travel or Take a Site Action", cue: "Travel to a site or spend an Hour on the place where you stand." };
+  }
+  if (!rolled && p.hours > 2 && g.phase !== "night") {
+    return { step: 3, title: "Face Your First Test or Encounter", cue: "Take a site action, investigate, or answer what the street puts in front of you." };
+  }
+  return { step: 4, title: "Spend Remaining Hours or Pass to Dusk", cue: "Spend what Hours remain, or pass the day when you are ready for night." };
+}
+
+function outcomeBeatClass(view: { formula?: string; outcome: "full" | "complicated" | "failure" }) {
+  if (view.formula?.startsWith("No roll")) return "is-none";
+  if (view.outcome === "full") return "is-full";
+  if (view.outcome === "complicated") return "is-complicated";
+  return "is-failure";
 }
 
 function outcomeWord(o: "full" | "complicated" | "failure") {
@@ -585,6 +616,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   const [boardChips, setBoardChips] = useState<string[]>([]);
   const [mapPulse, setMapPulse] = useState<{ siteId: string; kind: "ward" | "breach" } | null>(null);
   const [portrait, setPortrait] = useState(false);
+  const [paperOpened, setPaperOpened] = useState(false);
   const portraitBtn = useRef<HTMLButtonElement>(null);
   const restorePortrait = useRef(false);
   const closePortrait = () => {
@@ -603,6 +635,9 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   const prevModal = useRef<string | undefined>(undefined);
   const nightRollSeen = useRef(false);
   useSyncExternalStore(subscribeHints, hintsSnapshot, () => "");
+  useEffect(() => {
+    if (game.modal?.kind === "paper") setPaperOpened(true);
+  }, [game.modal]);
   const veiledSeen = useRef(false);
   const wardSeen = useRef<string>("");
   const stateSeen = useRef<string>("");
@@ -799,7 +834,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={closePortrait}>
           <figure className="lh-cabinet lh-cabinet-lg w-full max-w-[18rem]" onClick={(e) => e.stopPropagation()}>
             {portraitAltFor(p.professionId, p.portraitVariant) ? <figcaption className="px-3 pb-2 pt-3 text-center text-sm leading-snug text-parchment-dim">{portraitAltFor(p.professionId, p.portraitVariant)}</figcaption> : null}
-            <img src={portraitFor(p.professionId, p.portraitVariant)} alt={portraitAltFor(p.professionId, p.portraitVariant) || prof?.name || "Mourning cabinet card"} onClick={closePortrait} />
+            <img src={portraitFor(p.professionId, p.portraitVariant)} alt={portraitAltFor(p.professionId, p.portraitVariant) || prof?.name || "Mourning cabinet card"} className="aspect-[3/4] w-full object-cover object-top" onClick={closePortrait} />
             <figcaption className="px-3 pb-4 pt-2 text-center font-display text-sm tracking-wide text-parchment-dim" style={{ lineHeight: 1.4 }}>
               <p>{p.name} · {prof?.name}</p>
               <button type="button" className="mt-2 min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={closePortrait} aria-label="Close the mourning cabinet card">Close</button>
@@ -814,6 +849,26 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             <button type="button" className="mt-2 min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => go(dismissNotice)}>
               Noted
             </button>
+          </div>
+        </div>
+      ) : null}
+      {game.day === 1 && !hintDismissed("hint-guided-day") && guidedFirstDayStep(game, p, paperOpened) ? (
+        <div data-guided-day="" className="relative z-10 mx-auto max-w-6xl px-3 pt-3">
+          <div className="plate border border-copper p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-display text-xs tracking-[0.22em] text-copper">Guided First Day · Step {guidedFirstDayStep(game, p, paperOpened)!.step} of 4 — {guidedFirstDayStep(game, p, paperOpened)!.title}</p>
+                <p className="mt-1 text-sm leading-snug text-parchment">{guidedFirstDayStep(game, p, paperOpened)!.cue}</p>
+                <div className="mt-2 flex gap-1" aria-hidden="true">
+                  {[1, 2, 3, 4].map((n) => (
+                    <span key={n} className={`h-1.5 w-6 ${n <= guidedFirstDayStep(game, p, paperOpened)!.step ? "bg-copper" : "bg-line"}`} />
+                  ))}
+                </div>
+              </div>
+              <button type="button" data-guided-dismiss="" className="min-h-11 shrink-0 border border-line px-3 font-display text-sm text-parchment" onClick={() => dismissHint("hint-guided-day")}>
+                Hide guide
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
@@ -926,7 +981,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             <div className="flex items-start gap-2">
               {portraitFor(p.professionId, p.portraitVariant) ? (
                 <button ref={portraitBtn} type="button" className="lh-cabinet h-14 w-11 shrink-0 overflow-hidden p-0" onClick={() => setPortrait(true)} aria-label="Open the mourning cabinet card">
-                  <img src={portraitFor(p.professionId, p.portraitVariant)} alt={portraitAltFor(p.professionId, p.portraitVariant)} className="h-full w-full object-cover" />
+                  <img src={portraitFor(p.professionId, p.portraitVariant)} alt={portraitAltFor(p.professionId, p.portraitVariant)} className="h-full w-full object-cover object-top" />
                 </button>
               ) : null}
               <div className="min-w-0">
@@ -1040,6 +1095,24 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 <p className="text-sm leading-snug text-parchment">Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
               </div>
             ) : null}
+            {game.overseasOmen ? (
+              <div data-overseas-omen={game.overseasOmen.id} className="border border-copper p-2">
+                <p className="font-display text-xs tracking-[0.22em] text-copper">OVERSEAS OMEN · {SITE_BY_ID[game.overseasOmen.siteId]?.name ?? game.overseasOmen.siteId} · Due Night {game.overseasOmen.deadlineDay}</p>
+                <p className="mt-1 font-display text-sm text-parchment">{game.overseasOmen.title}</p>
+                <p className="text-sm leading-snug text-parchment-dim">{game.overseasOmen.reason}</p>
+                {game.phase === "day" && !game.modal && p.site === game.overseasOmen.siteId ? (
+                  <button type="button" className="mt-2 min-h-11 w-full border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40" disabled={p.hours < 1} onClick={() => { playSfx("confirm"); go(answerOverseasOmenInPerson); }}>
+                    Answer Overseas Omen (1h · +2 VP, +1 Chart)
+                  </button>
+                ) : game.phase === "day" && !game.modal && COUNTER_CABLE_SITES.has(p.site) ? (
+                  <button type="button" className="mt-2 min-h-11 w-full border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40" disabled={p.hours < 1 || p.evidence.C < 1 || p.shillings < (p.traits.includes("rp-wire") ? 0 : 1)} onClick={() => { playSfx("confirm"); go(dispatchOverseasCounterCable); }}>
+                    Dispatch Counter-Cable (1h, 1 Chart, {p.traits.includes("rp-wire") ? 0 : 1}s · +1 VP)
+                  </button>
+                ) : (
+                  <p className="mt-2 text-sm leading-snug text-parchment-dim">Travel to {SITE_BY_ID[game.overseasOmen.siteId]?.name ?? game.overseasOmen.siteId}, or dispatch a Counter-Cable from West India Docks, Bank of England, or British Museum.</p>
+                )}
+              </div>
+            ) : null}
             {game.phase === "day" && !game.modal && todayLead(game) ? (
               <div className="border border-line p-2">
                 <p className="font-display text-xs tracking-[0.22em] text-copper">{todayLead(game)!.heading}</p>
@@ -1048,6 +1121,24 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             ) : null}
             {game.phase === "day" && !game.modal ? (
               <div className="grid gap-2">
+                {callingArtState(game, p) ? (
+                  <button
+                    type="button"
+                    data-calling-art={callingArtState(game, p)!.def.id}
+                    disabled={!callingArtState(game, p)!.ready}
+                    onClick={() => {
+                      playSfx("confirm");
+                      go(useCallingArt);
+                    }}
+                    className="min-h-11 w-full border border-copper bg-panel-2 px-3 py-2 text-left disabled:opacity-35"
+                  >
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="font-display text-parchment">{callingArtState(game, p)!.def.name}</span>
+                      <span className="text-xs text-copper">0h</span>
+                    </span>
+                    <span className="mt-0.5 block text-sm leading-snug text-parchment-dim">{callingArtState(game, p)!.reason}</span>
+                  </button>
+                ) : null}
                 {actions(game).map((a) => {
                   const primary = a.id === "market" && a.enabled;
                   return (
@@ -1506,8 +1597,23 @@ function Modals({
                 ))}
               </div>
             ) : null}
-            <p className="font-display text-3xl leading-none text-parchment">{view.formula?.startsWith("No roll") ? "No test" : outcomeWord(view.outcome)}</p>
-            <p className="break-words text-sm leading-snug text-parchment-dim">{view.formula}</p>
+            <div
+              data-outcome-beat={view.formula?.startsWith("No roll") ? "none" : view.outcome}
+              className={`lh-outcome-beat ${outcomeBeatClass(view)}`}
+            >
+              <div className="flex items-center gap-2">
+                <span className="lh-beat-seal" aria-hidden="true">
+                  {view.formula?.startsWith("No roll") ? "·" : view.outcome === "full" ? "✦" : view.outcome === "complicated" ? "◈" : "✕"}
+                </span>
+                <p className="font-display text-3xl leading-none text-parchment">
+                  {view.formula?.startsWith("No roll") ? "No test" : outcomeWord(view.outcome)}
+                </p>
+              </div>
+              {view.outcome === "complicated" && !view.formula?.startsWith("No roll") ? (
+                <p className="mt-1 text-xs italic text-copper">A price paid in the margins.</p>
+              ) : null}
+              <p className="mt-1 break-words text-sm leading-snug text-parchment-dim">{view.formula}</p>
+            </div>
             {view.formula?.startsWith("No roll") ? null : view.dice.length > 1 ? (
               <p className="text-sm text-parchment-dim">
                 {view.kept === "higher" ? "Disadvantage" : "Advantage"}. Faces {view.dice.join(" and ")}. The {view.kept === "higher" ? "higher" : "lower"} face counted: {view.die}.
@@ -1561,7 +1667,22 @@ function Modals({
             {view.formula === "No roll. Costs 1 Sanity. No reward." ? (
               <p className="break-words text-sm leading-snug text-parchment">{view.formula}</p>
             ) : null}
-            <p className="font-display text-xs tracking-[0.16em] uppercase text-copper">{view.formula?.startsWith("No roll") ? "No test" : outcomeWord(view.outcome)}</p>
+            <div
+              data-outcome-beat={view.formula?.startsWith("No roll") ? "none" : view.outcome}
+              className={`lh-outcome-beat ${outcomeBeatClass(view)}`}
+            >
+              <div className="flex items-center gap-2">
+                <span className="lh-beat-seal" aria-hidden="true">
+                  {view.formula?.startsWith("No roll") ? "·" : view.outcome === "full" ? "✦" : view.outcome === "complicated" ? "◈" : "✕"}
+                </span>
+                <p className="font-display text-xs tracking-[0.16em] uppercase text-copper">
+                  {view.formula?.startsWith("No roll") ? "No test" : outcomeWord(view.outcome)}
+                </p>
+              </div>
+              {view.outcome === "complicated" && !view.formula?.startsWith("No roll") ? (
+                <p className="mt-1 text-xs italic text-copper">A price paid in the margins.</p>
+              ) : null}
+            </div>
             <button type="button" className="mt-3 min-h-12 w-full bg-copper px-3 py-2 font-display text-ink" onClick={() => go(carryOn)}>The city keeps it</button>
           </>
         )}
@@ -2008,6 +2129,12 @@ function Modals({
           <span className="text-copper">{prof?.rite.name}.</span> {prof?.rite.text}
           {p.used.rite ? " · Spent until next Act" : " · Ready"}
         </p>
+        {callingArtState(game, p) ? (
+          <p className="text-sm">
+            <span className="text-copper">{callingArtState(game, p)!.def.name}.</span> {callingArtState(game, p)!.def.summary}
+            {callingArtState(game, p)!.spent ? " · Spent" : " · Ready"}
+          </p>
+        ) : null}
         <p className="font-display text-sm text-copper">Traits</p>
         {p.traits.map((id) => {
           const t = TRAITS.find((x) => x.id === id);

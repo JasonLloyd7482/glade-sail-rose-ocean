@@ -3,14 +3,14 @@ import type { Game } from "@/game/types";
 
 export interface VeiledTruthDef {
   id: string;
-  scenarioId: "H1" | "H2" | "H3" | "G1" | "G2" | "G3";
+  scenarioId: "H1" | "H2" | "H3" | "H4" | "G1" | "G2" | "G3" | "G4";
   name: string;
   vignette: string;
   headline: string;
   rule: string;
 }
 
-export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "G1" | "G2" | "G3", readonly VeiledTruthDef[]> = {
+export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "H4" | "G1" | "G2" | "G3" | "G4", readonly VeiledTruthDef[]> = {
   H1: [
     {
       id: "H1-tide",
@@ -167,15 +167,69 @@ export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "G1" | "G2" | "G3", read
       rule: "Rest actions restore +1 extra Sanity, and Night rolls of 1–5 that raise Terror also grant +1 XP to each living investigator.",
     },
   ],
+  H4: [
+    {
+      id: "H4-dome",
+      scenarioId: "H4",
+      name: "The Iron Whisper",
+      vignette: "Every conversation beneath an iron roof in Bloomsbury carries two seconds too late.",
+      headline: "BUILDERS QUIT BRITISH MUSEUM DOME OVER 'ECHOES IN LATIN'.",
+      rule: "Tests at Institution sites take +1 Peril, but Full Success at an Institution awards +1 bonus Arcane.",
+    },
+    {
+      id: "H4-catalogue",
+      scenarioId: "H4",
+      name: "The Phantom Reader",
+      vignette: "Seat G-14 is warm even at dawn, and the call-slips carry names of the living.",
+      headline: "MUSEUM LEDGER LISTS LIVING CITIZENS UNDER 'DECEASED DONORS'.",
+      rule: "Placing a Ward at the British Museum or St Paul's grants +1 VP and +1 Sanity; failing an INT or LOR test at Terror 6+ inflicts −1 Sanity.",
+    },
+    {
+      id: "H4-ticket",
+      scenarioId: "H4",
+      name: "The Reader's Pass",
+      vignette: "The Trustees have quietly begun issuing brass tickets to men who do not cast shadows.",
+      headline: "TRUSTEES RESTRICT EVENING ADMISSION TO GREAT RUSSELL STREET.",
+      rule: "Full Success at Society sites or in The City awards +2s, while Market purchases in The City cost +1s.",
+    },
+  ],
+  G4: [
+    {
+      id: "G4-crate",
+      scenarioId: "G4",
+      name: "The Second Manifest",
+      vignette: "The forty-second tablet was never meant for Bloomsbury; a private barge met the steamer off Gravesend.",
+      headline: "CUSTOMS FINDS EMPTY ASSYRIAN CRATE ADRIFT OFF GREENWICH.",
+      rule: "Tests at Port sites take +1 Peril, but Full Success at any Port awards +1 bonus Chart.",
+    },
+    {
+      id: "G4-cuneiform",
+      scenarioId: "G4",
+      name: "Clay That Remembers",
+      vignette: "The wedged script is appearing in the wet mortar of London's new sewers.",
+      headline: "BRICKLAYERS REPORT STRANGE WEDGE-MARKS IN THAMES EMBANKMENT CLAY.",
+      rule: "Full Success on Ancient Languages or Forensics awards +1 Testimony; Complicated Success at Terror 6+ inflicts −1 Sanity.",
+    },
+    {
+      id: "G4-customs",
+      scenarioId: "G4",
+      name: "Quarantine Bribes",
+      vignette: "Harbour officials are taking gold sovereigns to look away from Levant cargoes.",
+      headline: "LEVANT STEAMERS CLEARED WITHOUT QUARANTINE AT WEST INDIA DOCKS.",
+      rule: "Answering an Overseas Omen awards +2s and +1 bonus VP, while Travel to overseas ports costs +1s.",
+    },
+  ],
 };
 
 export const ALL_VEILED_TRUTHS: readonly VeiledTruthDef[] = [
   ...VEILED_TRUTHS.H1,
   ...VEILED_TRUTHS.H2,
   ...VEILED_TRUTHS.H3,
+  ...VEILED_TRUTHS.H4,
   ...VEILED_TRUTHS.G1,
   ...VEILED_TRUTHS.G2,
   ...VEILED_TRUTHS.G3,
+  ...VEILED_TRUTHS.G4,
 ];
 
 export function rollVeiledTruth(scenarioId: string, seed: number): { id: string; seed: number } {

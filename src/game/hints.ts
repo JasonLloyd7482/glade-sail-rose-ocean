@@ -21,6 +21,7 @@ export const HINTS = [
     id: "hint-ward",
     text: "Wounds and frayed nerves end an investigator at 0. A Ward (1 Reagent, 1 hour) can hold a site against the night's Omen.",
   },
+  { id: "hint-guided-day", text: "Guided First Day compass banner." },
 ] as const;
 
 export type HintId = (typeof HINTS)[number]["id"];

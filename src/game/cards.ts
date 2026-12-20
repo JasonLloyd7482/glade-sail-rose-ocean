@@ -282,6 +282,147 @@ export const IMPERATIVES: ImpDef[] = [
       stage("The Reckoning", "End it in the ward, at Bethlem or the London Hospital, before the cure becomes the disease.", ["L-SB4", "L-WC2"], 3, 6, ap("A", "Burn the right charts", "INT", "medicine", 3, [res({ xp: 2 })], [res({ sanity: -2 })], [res({ sanity: -3, health: -1 })]), ap("B", "Speak the patients out of it", "WIL", "mesmerism", 3, [res({ xp: 1, T: 1 })], [res({ sanity: -2 })], [res({ sanity: -3 })]), { F: 2 }),
     ],
   },
+  {
+    id: "H4",
+    kind: "heart",
+    name: "The Round Room",
+    epithet: "Panizzi's great iron dome is not yet finished, yet someone is already signing out books that have never been printed.",
+    antagonist: "gentleman",
+    calamity: "Every catalogue slip in Bloomsbury turns to wet ash. Terror rises, and an Institution worsens.",
+    stages: [
+      stage(
+        "The Spark",
+        "The Reading Room clerk swears seat G-14 has been occupied every dusk for a week. The iron dome is still under scaffolding, and the slip is signed in your handwriting.",
+        ["L-TC4"],
+        2,
+        2,
+        ap("A", "Check the readers' ledger", "INT", "investigation", 0, [res({ T: 1, A: 1 })], [res({ T: 1 })], [res({ sanity: -1 })]),
+        ap("B", "Climb the scaffolding under the dome", "PER", "stealth", 0, [res({ F: 1, A: 1 })], [res({ F: 1, health: -1 })], [res({ health: -1, sanity: -1 })]),
+      ),
+      {
+        title: "The Deepening",
+        prose: "Two shelves answer the dome: the sealed folio cabinet in Mayfair, and the whispering gallery beneath St Paul's.",
+        sites: [],
+        hours: 2,
+        vp: 3,
+        approaches: [],
+        parts: [
+          {
+            id: "folio",
+            label: "The Sealed Folio",
+            prose: "A private collector lent three unbound leaves to the Museum and forgot how to speak English the next morning.",
+            sites: ["L-MBH", "L-MB2"],
+            hours: 2,
+            approaches: [
+              ap("A", "Collate the unbound leaves", "LOR", "ancient", 0, [res({ A: 2 })], [res({ A: 1, sanity: -1 })], [res({ sanity: -2 })]),
+              ap("B", "Question the club's librarian", "CHA", "etiquette", 0, [res({ T: 1, A: 1 })], [res({ s: -1, T: 1 })], [res({ sanity: -1 })]),
+            ],
+          },
+          {
+            id: "gallery",
+            label: "The Whispering Gallery",
+            prose: "Stand on the north stone of St Paul's and you can hear pages turning two miles away in Bloomsbury.",
+            sites: ["L-TC2"],
+            hours: 2,
+            spend: { R: 1 },
+            approaches: [
+              ap("A", "Listen against the stone", "WIL", "occult", 0, [res({ A: 1, C: 1 })], [res({ C: 1, sanity: -1 })], [res({ sanity: -2 })]),
+              ap("B", "Trace the acoustic echo", "INT", "investigation", 0, [res({ C: 2 })], [res({ C: 1 })], [res({ sanity: -1 })]),
+            ],
+          },
+        ],
+      },
+      stage(
+        "The Turning",
+        "Burn the master index before the dome closes over it, or copy the one chapter that names your own future.",
+        ["L-TC4", "L-TCH"],
+        2,
+        4,
+        ap("A", "Burn the false catalogue", "WIL", "occult", 2, [res({ sanity: 2, A: 1 })], [res({ sanity: -1 })], [res({ sanity: -2 })]),
+        ap("B", "Copy the forbidden leaf", "LOR", "ancient", 2, [{ op: "relic" }, res({ taint: 1 })], [res({ A: 1, taint: 1 })], [res({ sanity: -2, taint: 1 })]),
+      ),
+      stage(
+        "The Reckoning",
+        "At midnight the iron ribs of the Round Room ring like a bell. Close the book before the city becomes its index.",
+        ["L-TC4"],
+        3,
+        6,
+        ap("A", "Seal the catalogue in chalk and iron", "WIL", "occult", 3, [res({ xp: 2 })], [res({ sanity: -2, xp: 1 })], [res({ sanity: -3 })]),
+        ap("B", "Refute the ledger line by line", "INT", "investigation", 3, [res({ xp: 2, T: 1 })], [res({ sanity: -2 })], [res({ sanity: -3 })]),
+        { A: 2, T: 1 },
+      ),
+    ],
+  },
+  {
+    id: "G4",
+    kind: "global",
+    name: "The Acquisition",
+    epithet: "Forty-one clay tablets from Nineveh reached Bloomsbury. The forty-second was never entered in the manifest, yet it has arrived.",
+    antagonist: "hierophant",
+    calamity: "Every customs warehouse on the Thames smells of baked river-mud. Terror rises, and a Port worsens.",
+    stages: [
+      stage(
+        "The Spark",
+        "A cedar crate marked 'Assyrian Reliefs — Fragile' was unloaded at West India Docks without a bill of lading. Two stevedores have not slept since lifting it.",
+        ["L-DL1", "L-TC4"],
+        2,
+        2,
+        ap("A", "Inspect the crate and packing straw", "PER", "forensics", 0, [res({ F: 1, C: 1 })], [res({ F: 1 })], [res({ health: -1 })]),
+        ap("B", "Interview the sleepless stevedores", "CHA", "streetwise", 0, [res({ T: 2 })], [res({ T: 1, s: -1 })], [res({ sanity: -1 })]),
+      ),
+      {
+        title: "The Deepening",
+        prose: "The crate's route runs backward through two ports of silence: the dig trenches at Nineveh and the Pera customs quay in Constantinople.",
+        sites: [],
+        hours: 2,
+        vp: 3,
+        approaches: [],
+        parts: [
+          {
+            id: "nineveh",
+            label: "Nineveh",
+            prose: "The trench where the forty-second tablet lay is still warm after sunset, though the Tigris wind is cold.",
+            sites: ["A1"],
+            hours: 2,
+            approaches: [
+              ap("A", "Take a rubbing of the empty niche", "LOR", "ancient", 0, [res({ A: 2 })], [res({ A: 1, sanity: -1 })], [res({ sanity: -2 })]),
+              ap("B", "Pay the foreman for the omitted log", "CHA", "etiquette", 0, [res({ T: 1, C: 1 })], [res({ C: 1, s: -2 })], [res({ health: -1 })]),
+            ],
+          },
+          {
+            id: "pera",
+            label: "Constantinople",
+            prose: "At Pera Docks a quarantine clerk stamped the manifest twice—once in red ink, and once in wax that will not harden.",
+            sites: ["E10"],
+            hours: 2,
+            approaches: [
+              ap("A", "Trace the tramp steamer's berth", "INT", "navigation", 0, [res({ C: 2 })], [res({ C: 1 })], [res({ sanity: -1 })]),
+              ap("B", "Bribe the harbour watch", "CHA", "deception", 0, [res({ T: 1, F: 1 })], [res({ T: 1, s: -1 })], [res({ sanity: -1 })]),
+            ],
+          },
+        ],
+      },
+      stage(
+        "The Turning",
+        "Return the forty-second tablet to the dark beneath Giza, or lock it in the Museum's basement where the Crown can read it.",
+        ["F1", "L-TC4"],
+        2,
+        4,
+        ap("A", "Surrender it to the desert vaults", "WIL", "occult", 2, [{ op: "standing", n: 1 }, res({ sanity: 2 })], [res({ sanity: -1 })], [res({ sanity: -2 })]),
+        ap("B", "Keep the translation for London", "LOR", "ancient", 2, [{ op: "relic" }, res({ taint: 1, A: 1 })], [res({ taint: 1 })], [res({ sanity: -2, taint: 1 })]),
+      ),
+      stage(
+        "The Reckoning",
+        "The clay is beginning to speak in two languages at once. Break its cadence before every shipping lane remembers Nineveh.",
+        ["L-TC4", "A1"],
+        3,
+        6,
+        ap("A", "Shatter the counter-seal", "WIL", "occult", 3, [res({ xp: 2, A: 1 })], [res({ sanity: -2, xp: 1 })], [res({ sanity: -3 })]),
+        ap("B", "Drown the inscription in counter-charts", "INT", "navigation", 3, [res({ xp: 2, C: 1 })], [res({ sanity: -2 })], [res({ sanity: -3 })]),
+        { A: 2, C: 1 },
+      ),
+    ],
+  },
 ];
 
 function graft(impId: string, stageIndex: number, id: string, label: string, stat: "STR" | "PER" | "CHA" | "INT" | "WIL" | "LOR", skill: "survival" | "ancient" | "investigation", partId?: string) {
@@ -301,6 +442,8 @@ graft("G1", 1, "C", "Old star tables", "LOR", "ancient", "cape");
 graft("G2", 1, "C", "Dig out of the ice", "STR", "survival", "edin");
 graft("G2", 1, "C", "Dig out of the ice", "STR", "survival", "whitby");
 graft("G3", 0, "C", "Read the bones", "PER", "investigation");
+graft("H4", 0, "C", "Translate the marginalia", "LOR", "ancient");
+graft("G4", 0, "C", "Read the shipping marks", "INT", "investigation");
 
 export const PRESSURES: PressureDef[] = [
   { id: "P1", name: "Riot at the Brink", text: "The district is one hour from tearing. Spend that hour there and the Terror steps back.", deadline: 3, reward: "3 VP. The mood lifts. Terror steps back.", ignored: "The mood collapses. +1 Terror." },

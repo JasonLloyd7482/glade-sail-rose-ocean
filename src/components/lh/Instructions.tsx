@@ -129,7 +129,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Boons and Banes",
-        text: "Each Core calling then offers 5 Boons and 5 Banes, labeled Band I or Band II. Keep 1 Boon and 1 Bane. A second Boon is allowed only with a second Bane, up to 2 and 2. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test. Charm bonuses do not stack. Only the highest flat Charm bonus counts. Mastery unlocks at Skill 6. Other callings still keep one Boon and one Bane or Quirk.",
+        text: "Each Core calling then offers Boons and Banes, labeled Band I or Band II. Callings 1–7 (Scholar, Inspector, Surgeon, Vicar, Occultist, Urchin, Reporter) now offer 8 Boons and 8 Banes, plus a once-per-day Signature Calling Art alongside the once-per-Act Rite. Batch 1 Callings also offer 3 mourning cabinet-card portraits, cycled with ‹ and ›, and a custom name is preserved while you cycle. Keep 1 Boon and 1 Bane. A second Boon is allowed only with a second Bane, up to 2 and 2. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test. Charm bonuses do not stack. Only the highest flat Charm bonus counts. Mastery unlocks at Skill 6. Other callings still keep one Boon and one Bane or Quirk.",
       },
       {
         heading: "The lock",
@@ -387,6 +387,35 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
     ],
   }),
+  {
+    id: 15,
+    title: "Portraits, Calling Arts, Overseas Omens & Guided Day",
+    note: "New tools added in Edition v1.404 to deepen each Calling and widen London's horizon.",
+    rules: [
+      "Callings 1–7 (Scholar, Inspector, Surgeon, Vicar, Occultist, Urchin, Reporter) now carry three mourning cabinet-card portraits. Cycle them with ‹ and › during creation or successor setup without losing your custom name. Your chosen portrait persists on the sheet, enlarged modal, save slot, and epilogue.",
+      "Callings 1–7 each offer 8 Boons and 8 Banes under the balanced Cabinet rules, plus a once-per-day, 0-Hour Signature Calling Art (tracked as Ready or Spent on your sheet and reset each Dawn) alongside your once-per-Act Rite.",
+      "Beginning Day 2, urgent OVERSEAS WIRE dispatches may arrive in the Morning Chronicle with a two-day deadline. Travel to the named overseas site to answer in person (+2 VP, +1 Chart), or dispatch a Counter-Cable from West India Docks, the Bank of England, or the British Museum (1 Hour, 1 Chart, 1s; +1 VP) before the site worsens and Terror rises.",
+      "On Day 1, a quiet four-step compass bar highlights your first Chronicle check, move, roll, and Dusk transition without locking any button. Tap Hide guide anytime to dismiss it, or use Reset hints below to bring it back.",
+    ],
+    sections: [
+      {
+        heading: "Choosing a Portrait (3 per Batch 1 Calling)",
+        text: "Callings 1–7 (Scholar, Inspector, Surgeon, Vicar, Occultist, Urchin, Reporter) now carry three mourning cabinet-card portraits. Cycle them with ‹ and › during creation or successor setup without losing your custom name. Your chosen portrait persists on the sheet, enlarged modal, save slot, and epilogue.",
+      },
+      {
+        heading: "Expanded Boons, Banes & Signature Calling Arts",
+        text: "Callings 1–7 each offer 8 Boons and 8 Banes under the balanced Cabinet rules, plus a once-per-day, 0-Hour Signature Calling Art (tracked as Ready or Spent on your sheet and reset each Dawn) alongside your once-per-Act Rite.",
+      },
+      {
+        heading: "Overseas Omens & Counter-Cables",
+        text: "Beginning Day 2, urgent OVERSEAS WIRE dispatches may arrive in the Morning Chronicle with a two-day deadline. Travel to the named overseas site to answer in person (+2 VP, +1 Chart), or dispatch a Counter-Cable from West India Docks, the Bank of England, or the British Museum (1 Hour, 1 Chart, 1s; +1 VP) before the site worsens and Terror rises.",
+      },
+      {
+        heading: "Guided First Day (Optional)",
+        text: "On Day 1, a quiet four-step compass bar highlights your first Chronicle check, move, roll, and Dusk transition without locking any button. Tap Hide guide anytime to dismiss it, or use Reset hints below to bring it back.",
+      },
+    ],
+  },
 ];
 
 const LOOP = [

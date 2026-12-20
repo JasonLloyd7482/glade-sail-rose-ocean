@@ -665,6 +665,21 @@ export interface Game {
   siteScars?: Record<string, ("warded" | "breached" | "scarred")[]>;
   /** Hidden back-half twist. Older saves omit this. */
   veiledTruth?: VeiledTruthState;
+  /** Overseas Omen dispatch. Older saves omit this. */
+  overseasOmen?: OverseasOmenState | null;
+  /** Overseas Omen ids already issued this run. Older saves omit this. */
+  overseasOmenHistory?: string[];
+}
+
+export interface OverseasOmenState {
+  id: string;
+  siteId: string;
+  title: string;
+  reason: string;
+  headline: string;
+  issuedDay: number;
+  deadlineDay: number;
+  answered?: boolean;
 }
 
 export interface Draft {

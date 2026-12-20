@@ -18,7 +18,8 @@ export type Sfx =
   | "ward"
   | "breach"
   | "veiled"
-  | "face";
+  | "face"
+  | "confirm";
 
 export interface AmbienceContext {
   weatherId: string;
@@ -183,6 +184,11 @@ function playTone(audio: AudioContext, start: number, dur: number, freq: number,
 
 function synth(name: Sfx, audio: AudioContext) {
   const t = audio.currentTime + 0.01;
+  if (name === "confirm") {
+    playTone(audio, t, 0.12, 392, 0.1, "triangle");
+    playTone(audio, t + 0.08, 0.16, 523.25, 0.09, "triangle");
+    return;
+  }
   if (name === "dice") {
     const gaps = [0, 0.07, 0.13, 0.18, 0.22];
     const n = 3 + Math.floor(Math.random() * 3);

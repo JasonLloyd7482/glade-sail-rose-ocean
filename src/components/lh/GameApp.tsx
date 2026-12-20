@@ -36,7 +36,7 @@ import {
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SKILL_NAME, STAT_NAME } from "@/game/labels";
-import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT_VARIANTS, bandWord, cabinetNote, cabinetReady, callingStars, focusLocked, isCabinet, normalizePortraitVariant, pastEffect, portraitAltFor, portraitFor, trainOffer } from "@/game/people";
+import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT_VARIANTS, bandWord, cabinetNote, cabinetReady, callingArtFor, callingStars, focusLocked, isCabinet, normalizePortraitVariant, pastEffect, portraitAltFor, portraitFor, trainOffer } from "@/game/people";
 import { shuffle } from "@/game/rng";
 import { SITE_BY_ID } from "@/game/world";
 import type { Draft, Game, SkillId } from "@/game/types";
@@ -50,7 +50,7 @@ import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.403";
+const VER = "1.404";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -372,7 +372,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1175,6 +1175,9 @@ export function GameApp() {
                 const pl = game.players.find((p) => p.id === s.playerId);
                 return (
                   <article key={s.playerId} className="parchment break-words p-4 text-base leading-snug text-ink">
+                    {pl && portraitFor(pl.professionId, pl.portraitVariant) ? (
+                      <img src={portraitFor(pl.professionId, pl.portraitVariant)} alt={portraitAltFor(pl.professionId, pl.portraitVariant)} className="mb-3 aspect-[3/4] h-28 w-20 object-cover object-top" />
+                    ) : null}
                     <h2 className="font-display text-2xl">{pl?.name}</h2>
                     <p className="mt-3 font-display text-base tracking-[0.16em]">VICTORY POINTS</p>
                     <ul className="mt-1 text-base leading-snug" data-vp-breakdown="">
@@ -1319,7 +1322,12 @@ function SlotBoard({
           const draftOnly = !rec && !!draft;
           return (
             <article key={i} className="border border-line p-3">
-              <p className="font-display text-lg text-parchment">{rec ? filledSlotLine(i + 1, slotLine(rec)) : draftOnly ? draftSlotLine(i + 1, PROF_BY_ID[draft?.game.draft?.professionId ?? ""]?.name) : `Slot ${i + 1} · empty`}</p>
+              <div className="flex items-start gap-3">
+                {rec?.game.players[0] && portraitFor(rec.game.players[0].professionId, rec.game.players[0].portraitVariant) ? (
+                  <img src={portraitFor(rec.game.players[0].professionId, rec.game.players[0].portraitVariant)} alt={portraitAltFor(rec.game.players[0].professionId, rec.game.players[0].portraitVariant)} className="aspect-[3/4] h-16 w-12 shrink-0 object-cover object-top" />
+                ) : null}
+                <p className="font-display text-lg text-parchment">{rec ? filledSlotLine(i + 1, slotLine(rec)) : draftOnly ? draftSlotLine(i + 1, PROF_BY_ID[draft?.game.draft?.professionId ?? ""]?.name) : `Slot ${i + 1} · empty`}</p>
+              </div>
               {rec && draft ? <p data-draft-waiting="" className="mt-1 text-sm italic text-parchment-dim">Draft waiting</p> : null}
               {dropped[i] ? <p data-smuggler-draft="" className="mt-2 text-parchment">{dropped[i]}</p> : null}
               {notes[i] ? <p data-unreadable="" className="mt-2 text-parchment">{notes[i]}</p> : null}
@@ -1438,8 +1446,8 @@ function CallingPortrait({ id, variant }: { id: string; variant?: 1 | 2 | 3 }) {
   const shot = usePortraitReady(src ?? "");
   if (!src) return null;
   return (
-    <span className="lh-cabinet h-28 w-20 shrink-0 overflow-hidden" style={shot.style}>
-      <img ref={shot.ref} src={src} alt={portraitAltFor(id, variant)} loading="lazy" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" />
+    <span className="lh-cabinet aspect-[3/4] h-28 w-20 shrink-0 overflow-hidden" style={shot.style}>
+      <img ref={shot.ref} src={src} alt={portraitAltFor(id, variant)} loading="lazy" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover object-top" />
     </span>
   );
 }
@@ -1502,27 +1510,24 @@ function MourningCard({ id, variant, onChangeVariant }: { id: string; variant?: 
   const cycle = (dir: -1 | 1) => {
     if (!onChangeVariant || total <= 1) return;
     const next = ((((current - 1 + dir) % total) + total) % total) + 1;
+    playSfx("page");
     onChangeVariant(next as 1 | 2 | 3);
   };
   return (
     <>
-      <button ref={thumb} type="button" className="lh-cabinet mx-auto mt-4 block h-44 w-32 overflow-hidden p-0" style={shot.style} onClick={() => setOpen(true)}>
-        <img ref={shot.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover" style={shot.imgStyle} />
+      <button ref={thumb} type="button" className="lh-cabinet mx-auto mt-4 block aspect-[3/4] h-44 w-32 overflow-hidden p-0" style={shot.style} onClick={() => setOpen(true)}>
+        <img ref={shot.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover object-top" style={shot.imgStyle} />
       </button>
       {onChangeVariant ? (
-        total > 1 ? (
-          <div className="mt-2 flex items-center justify-center gap-3">
-            <button type="button" aria-label="Previous portrait" className="min-h-11 min-w-11 border border-line px-3 font-display text-lg" onClick={() => cycle(-1)}>
-              ‹
-            </button>
-            <p className="text-center text-sm">Portrait {current} of {total}</p>
-            <button type="button" aria-label="Next portrait" className="min-h-11 min-w-11 border border-line px-3 font-display text-lg" onClick={() => cycle(1)}>
-              ›
-            </button>
-          </div>
-        ) : (
-          <p className="mt-2 text-center text-sm opacity-80">Portrait 1 of 1</p>
-        )
+        <div className="mt-2 flex items-center justify-center gap-3">
+          <button type="button" aria-label="Previous portrait" disabled={total <= 1} className="min-h-11 min-w-11 border border-line px-3 font-display text-lg disabled:opacity-40" onClick={() => cycle(-1)}>
+            ‹
+          </button>
+          <p className="text-center text-sm">Portrait {current} of {total}</p>
+          <button type="button" aria-label="Next portrait" disabled={total <= 1} className="min-h-11 min-w-11 border border-line px-3 font-display text-lg disabled:opacity-40" onClick={() => cycle(1)}>
+            ›
+          </button>
+        </div>
       ) : null}
       {open ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={close}>
@@ -1740,6 +1745,11 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                       <p>
                         <span className="text-copper">{p.rite.name}.</span> {p.rite.text}
                       </p>
+                      {callingArtFor(p.id) ? (
+                        <p>
+                          <span className="text-copper">{callingArtFor(p.id)!.name}.</span> {callingArtFor(p.id)!.summary}
+                        </p>
+                      ) : null}
                       {on ? <LetterLines prof={p} /> : null}
                       <CallingStarts id={p.id} />
                       {on ? <p className="italic text-parchment-dim">A sealed letter waits under the board. You do not read it yet.</p> : null}

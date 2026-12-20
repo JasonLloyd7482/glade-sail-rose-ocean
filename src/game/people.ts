@@ -329,6 +329,88 @@ export const TRAITS: TraitDef[] = [
   { id: "ap-batch", name: "A Bad Batch", kind: "bane", band: 2, calling: "apothecary", text: "Each time you spend Reagents on a Ritual, roll a d6, and on 1–2 lose 1 Sanity. When Terror is 10 or more, on 1–3." },
   { id: "ap-debt", name: "In Debt: Docks & Limehouse", kind: "bane", band: 1, calling: "apothecary", text: "Market prices are +1s in Docks & Limehouse. This debt is not Infamy." },
   { id: "ap-marked", name: "Marked by the Fog", kind: "bane", band: 2, calling: "apothecary", text: "If you lodge Exposed, a d6 of 1–2 raises a Fog-Wraith at your site." },
+  { id: "sc-folio", name: "Annotated Folio", kind: "boon", band: 1, calling: "scholar", names: [{ skill: "occult" }], text: "+1 Occult Rituals at an Institution or Ruin." },
+  { id: "sc-don", name: "Senior Common Room", kind: "boon", band: 1, calling: "scholar", names: [{ skill: "etiquette" }], text: "+1 Etiquette at Society and Institution sites." },
+  { id: "sc-lamp", name: "Midnight Oil", kind: "boon", band: 1, calling: "scholar", names: [{ stat: "PER" }], text: "+1 Perception after dark (2 Hours or fewer)." },
+  { id: "sc-ironwill", name: "Stoic Latinist", kind: "boon", band: 2, calling: "scholar", names: [{ stat: "WIL" }], text: "Once a day, reroll a failed Willpower test." },
+  { id: "sc-quick", name: "Quick Study", kind: "boon", band: 2, calling: "scholar", names: [{ skill: "investigation" }, { skill: "forensics" }, { skill: "navigation" }], text: QUICK_STUDY_TEXT },
+  { id: "sc-index", name: "Cross-Referenced Index", kind: "boon", band: 1, calling: "scholar", text: "Once a day, gaining Testimony at an Institution also yields +1s." },
+  { id: "sc-corresp", name: "Continental Correspondent", kind: "boon", band: 1, calling: "scholar", names: [{ skill: "navigation" }], text: "+1 Navigation on overseas or chart tests." },
+  { id: "sc-salts", name: "Shelf of Curiosities", kind: "boon", band: 2, calling: "scholar", text: "Carry up to 5 Items, and Reagents cost 1s less at Institutions." },
+  { id: "sc-fragile", name: "Library-Pale", kind: "bane", band: 1, calling: "scholar", names: [{ stat: "STR" }], text: "−1 Strength on physical confrontations and brawls." },
+  { id: "sc-absent", name: "Absent-Minded", kind: "bane", band: 1, calling: "scholar", names: [{ stat: "PER" }], text: "−1 Perception at Rookery and Port sites." },
+  { id: "sc-dust", name: "Asthmatic Cough", kind: "bane", band: 1, calling: "scholar", names: [{ skill: "stealth" }], text: "−1 Stealth at damp or underground sites (Foreshore, Ruin, Necropolis)." },
+  { id: "sc-pedantic", name: "Pedantic Manner", kind: "bane", band: 1, calling: "scholar", names: [{ stat: "CHA" }], text: "−1 Charm at Rookery and Port sites." },
+  { id: "sc-debt", name: "Bookseller's Tab", kind: "bane", band: 1, calling: "scholar", text: "Market prices are +1s in The City." },
+  { id: "sc-margins", name: "The Margins Answer Back", kind: "bane", band: 2, calling: "scholar", text: "At Terror 8+, your first Arcane gain each day costs 1 Sanity." },
+  { id: "sc-censure", name: "Censured by the Dean", kind: "bane", band: 2, calling: "scholar", text: "Start with 1 Infamy in The City." },
+  { id: "sc-sleepless", name: "Nocturnal Footnotes", kind: "bane", band: 2, calling: "scholar", text: "On a Night Roll of 1–5, lose 1 Sanity." },
+  { id: "in-beat", name: "Old Beat Copper", kind: "boon", band: 1, calling: "inspector", names: [{ skill: "streetwise" }], text: "+1 Streetwise in Whitechapel and Southwark." },
+  { id: "in-whistle", name: "Peeler's Whistle", kind: "boon", band: 1, calling: "inspector", names: [{ skill: "intimidation" }], text: "+1 Intimidation against human foes and street threats." },
+  { id: "in-casefile", name: "Cold-Case Memory", kind: "boon", band: 2, calling: "inspector", names: [{ stat: "INT" }], text: "Once a day, reroll a failed Forensics or Intelligence test." },
+  { id: "in-bottle", name: "Desk-Drawer Gin", kind: "bane", band: 1, calling: "inspector", names: [{ stat: "WIL" }], text: "−1 Willpower on horror checks at Terror 8+." },
+  { id: "in-press", name: "Hounded by Fleet Street", kind: "bane", band: 1, calling: "inspector", names: [{ stat: "CHA" }], text: "−1 Charm at Society sites." },
+  { id: "in-grudge", name: "Suspended Without Pay", kind: "bane", band: 2, calling: "inspector", text: "Dawn income is 1s lower (minimum 1s)." },
+  { id: "hs-ether", name: "Ether & Sponge", kind: "boon", band: 1, calling: "surgeon", names: [{ skill: "forensics" }], text: "+1 Forensics at Institutions and Necropolises." },
+  { id: "hs-bedside", name: "Bedside Composure", kind: "boon", band: 1, calling: "surgeon", names: [{ stat: "CHA" }], text: "+1 Charm at Institutions and with distressed witnesses." },
+  { id: "hs-scalpel", name: "Anatomical Precision", kind: "boon", band: 2, calling: "surgeon", names: [{ stat: "PER" }], text: "Once a day, reroll a failed Perception or Forensics test." },
+  { id: "hs-tremor", name: "Post-Mortem Tremor", kind: "bane", band: 1, calling: "surgeon", names: [{ stat: "STR" }], text: "−1 Strength in physical confrontations." },
+  { id: "hs-laud", name: "Self-Prescribed Tincture", kind: "bane", band: 2, calling: "surgeon", text: "−1 Willpower on any day you have not restored Health or taken Laudanum." },
+  { id: "hs-gossip", name: "Struck from the Register", kind: "bane", band: 2, calling: "surgeon", text: "Start with 1 Infamy in Mayfair & Belgravia." },
+  { id: "vc-parish", name: "Parish Shepherd", kind: "boon", band: 1, calling: "vicar", names: [{ skill: "etiquette" }], text: "+1 Etiquette at Sacred sites and in Whitechapel." },
+  { id: "vc-latin", name: "Seminary Greek & Latin", kind: "boon", band: 1, calling: "vicar", names: [{ skill: "ancient" }], text: "+1 Ancient Languages on inscriptions and scripture." },
+  { id: "vc-alms", name: "Alms-Box Keeper", kind: "boon", band: 1, calling: "vicar", text: "Friendly full successes at Sacred sites also restore 1 Sanity." },
+  { id: "vc-pulpit", name: "Voice from the Pulpit", kind: "boon", band: 2, calling: "vicar", names: [{ stat: "CHA" }], text: "Once a day, reroll a failed Charm or Etiquette test." },
+  { id: "vc-quick", name: "Quick Study", kind: "boon", band: 2, calling: "vicar", names: [{ skill: "ancient" }, { skill: "investigation" }, { skill: "medicine" }], text: QUICK_STUDY_TEXT },
+  { id: "vc-censer", name: "Consecrated Censer", kind: "boon", band: 1, calling: "vicar", text: "Once per Act, warding a site also awards +1 VP." },
+  { id: "vc-vigil", name: "Night-Watch Prayer", kind: "boon", band: 1, calling: "vicar", names: [{ stat: "PER" }], text: "+1 Perception after dark (2 Hours or fewer)." },
+  { id: "vc-confess", name: "Sealed Confessional", kind: "boon", band: 2, calling: "vicar", names: [{ skill: "investigation" }], text: "Once a day, a full success on Investigation or Etiquette yields +1 Testimony." },
+  { id: "vc-guilt", name: "Unforgiven Sermon", kind: "bane", band: 1, calling: "vicar", names: [{ stat: "CHA" }], text: "−1 Charm at Society sites." },
+  { id: "vc-vow", name: "Vow of Thrift", kind: "bane", band: 1, calling: "vicar", text: "Dawn income is 1s lower (minimum 1s)." },
+  { id: "vc-frail", name: "Fasting-Thin", kind: "bane", band: 1, calling: "vicar", names: [{ stat: "STR" }], text: "−1 Strength on physical tests." },
+  { id: "vc-rookery", name: "Marked Collar", kind: "bane", band: 1, calling: "vicar", names: [{ skill: "stealth" }], text: "−1 Stealth in Rookeries and Ports." },
+  { id: "vc-bishop", name: "The Bishop's Displeasure", kind: "bane", band: 1, calling: "vicar", text: "Market prices are +1s in Mayfair & Belgravia." },
+  { id: "vc-doubt", name: "Crisis of Faith", kind: "bane", band: 2, calling: "vicar", text: "At Terror 10+, your first failed roll each day costs 1 extra Sanity." },
+  { id: "vc-nightmare", name: "Ashen Vestments", kind: "bane", band: 2, calling: "vicar", text: "On a Night Roll of 1–5, lose 1 Sanity." },
+  { id: "vc-scandal", name: "Whispered Scandal", kind: "bane", band: 2, calling: "vicar", text: "Start with 1 Infamy in Whitechapel." },
+  { id: "oc-herbs", name: "Hedgerow Apothecary", kind: "boon", band: 1, calling: "occultist", text: "Buy Reagents for 1s less (minimum 1s)." },
+  { id: "oc-sigil", name: "Chalk-Smudged Fingers", kind: "boon", band: 1, calling: "occultist", names: [{ skill: "ancient" }], text: "+1 Ancient Languages at Ruins and Necropolises." },
+  { id: "oc-omen", name: "Crows on the Sill", kind: "boon", band: 1, calling: "occultist", names: [{ stat: "PER" }], text: "+1 Perception at Blighted or Infested sites." },
+  { id: "oc-shadow", name: "Back-Door Conjurer", kind: "boon", band: 1, calling: "occultist", names: [{ skill: "stealth" }], text: "+1 Stealth when evading or slipping past threats." },
+  { id: "oc-quick", name: "Quick Study", kind: "boon", band: 2, calling: "occultist", names: [{ skill: "ancient" }, { skill: "medicine" }, { skill: "investigation" }], text: QUICK_STUDY_TEXT },
+  { id: "oc-hag", name: "Warm Hag-Stone", kind: "boon", band: 2, calling: "occultist", names: [{ stat: "PER" }], text: "Once a day, reroll a failed Perception or Stealth test." },
+  { id: "oc-barter", name: "Cunning-Folk Barter", kind: "boon", band: 1, calling: "occultist", names: [{ skill: "streetwise" }], text: "+1 Streetwise in Southwark and Docks & Limehouse." },
+  { id: "oc-satchel", name: "Talisman Satchel", kind: "boon", band: 2, calling: "occultist", text: "Carry up to 5 Items, and start with 1 extra Reagent." },
+  { id: "oc-parlour", name: "Smells of Brimstone", kind: "bane", band: 1, calling: "occultist", names: [{ stat: "CHA" }], text: "−1 Charm at Society and Sacred sites." },
+  { id: "oc-gaunt", name: "Hollow-Ribbed", kind: "bane", band: 1, calling: "occultist", names: [{ stat: "STR" }], text: "−1 Strength on physical confrontations." },
+  { id: "oc-church", name: "Uneasy Under Steeples", kind: "bane", band: 1, calling: "occultist", names: [{ skill: "etiquette" }], text: "−1 Etiquette at Sacred sites." },
+  { id: "oc-debt", name: "Owes the Bone-Man", kind: "bane", band: 1, calling: "occultist", text: "Market prices are +1s in Southwark." },
+  { id: "oc-fog", name: "Marked by the Fog", kind: "bane", band: 1, calling: "occultist", text: "On a Night Roll of 1–4 in London, lose 1 Sanity." },
+  { id: "oc-taint", name: "Open Circle", kind: "bane", band: 2, calling: "occultist", text: "Start the game with 1 Taint." },
+  { id: "oc-watch", name: "Known to the Vestry", kind: "bane", band: 2, calling: "occultist", text: "Start with 1 Infamy in Southwark." },
+  { id: "oc-frail", name: "Thin Blood", kind: "bane", band: 2, calling: "occultist", text: "Maximum Health is 1 lower." },
+  { id: "ur-gutter", name: "Gutter-Swift", kind: "boon", band: 1, calling: "urchin", names: [{ skill: "stealth" }], text: "+1 Stealth in London after dark (2 Hours or fewer)." },
+  { id: "ur-blarney", name: "Cheeky Blarney", kind: "boon", band: 1, calling: "urchin", names: [{ skill: "deception" }], text: "+1 Deception at Society, Institution, and Rookery sites." },
+  { id: "ur-pockets", name: "Deep Coat-Linings", kind: "boon", band: 2, calling: "urchin", text: "Carry up to 5 Items, and once a day gain +1s on a full Stealth or Streetwise success." },
+  { id: "ur-letters", name: "Rough Letters", kind: "bane", band: 1, calling: "urchin", names: [{ skill: "ancient" }], text: "−1 Ancient Languages." },
+  { id: "ur-hungry", name: "Empty Belly", kind: "bane", band: 1, calling: "urchin", names: [{ stat: "STR" }], text: "−1 Strength when Health is 3 or lower." },
+  { id: "ur-beadle", name: "Wanted by the Beadle", kind: "bane", band: 2, calling: "urchin", text: "Start with 1 Infamy in Docks & Limehouse." },
+  { id: "rp-shorthand", name: "Pitman Shorthand", kind: "boon", band: 1, calling: "reporter", names: [{ skill: "investigation" }], text: "+1 Investigation at Society and Institution sites." },
+  { id: "rp-presspass", name: "Press Gallery Pass", kind: "boon", band: 1, calling: "reporter", names: [{ skill: "etiquette" }], text: "+1 Etiquette at Institutions and Ports." },
+  { id: "rp-wire", name: "Telegraph Desk Friend", kind: "boon", band: 1, calling: "reporter", text: "Dispatching a Counter-Cable for an Overseas Omen costs 0s (still costs 1 Chart)." },
+  { id: "rp-bluff", name: "Front-Page Bluff", kind: "boon", band: 2, calling: "reporter", names: [{ skill: "deception" }], text: "Once a day, reroll a failed Deception or Streetwise test." },
+  { id: "rp-quick", name: "Quick Study", kind: "boon", band: 2, calling: "reporter", names: [{ skill: "investigation" }, { skill: "forensics" }, { skill: "ancient" }], text: QUICK_STUDY_TEXT },
+  { id: "rp-nose", name: "Nose for Trouble", kind: "boon", band: 1, calling: "reporter", names: [{ stat: "PER" }], text: "+1 Perception on landing Encounters." },
+  { id: "rp-cab", name: "Expense Account", kind: "boon", band: 1, calling: "reporter", text: "Once a day, a London travel leg costs 0s." },
+  { id: "rp-scoop", name: "Exclusive Byline", kind: "boon", band: 2, calling: "reporter", names: [{ stat: "INT" }], text: "Once per Act, turning in a Commission awards +1 extra VP." },
+  { id: "rp-deadline", name: "Inky Fingers, Soft Hands", kind: "bane", band: 1, calling: "reporter", names: [{ stat: "STR" }], text: "−1 Strength in physical confrontations." },
+  { id: "rp-libel", name: "Libel Writ Pending", kind: "bane", band: 1, calling: "reporter", text: "Market prices are +1s in Mayfair & Belgravia." },
+  { id: "rp-cynic", name: "Fleet Street Cynic", kind: "bane", band: 1, calling: "reporter", names: [{ skill: "occult" }], text: "−1 Occult Rituals." },
+  { id: "rp-loud", name: "Never Drops the Notebook", kind: "bane", band: 1, calling: "reporter", names: [{ skill: "stealth" }], text: "−1 Stealth at Society and Institution sites." },
+  { id: "rp-nerves", name: "Coffee & Proof-Sheets", kind: "bane", band: 1, calling: "reporter", names: [{ stat: "WIL" }], text: "−1 Willpower on horror checks at Terror 8+." },
+  { id: "rp-persona", name: "Barred from the Club", kind: "bane", band: 2, calling: "reporter", text: "Start with 1 Infamy in Mayfair & Belgravia." },
+  { id: "rp-docked", name: "Docked by the Editor", kind: "bane", band: 2, calling: "reporter", text: "Dawn income is 1s lower (minimum 1s)." },
+  { id: "rp-haunted", name: "The Story Follows You Home", kind: "bane", band: 2, calling: "reporter", text: "On a Night Roll of 1–5, lose 1 Sanity." },
 ];
 
 export const BACKSTORIES: BackstoryDef[] = [
@@ -410,9 +492,9 @@ export const PORTRAIT_ALT: Record<string, string> = {
   aristocrat: "A haughty Victorian lady in her fifties in faded silk and jet mourning jewellery, with the ghostly likeness of a powdered-wig ancestor looming behind her.",
   occultist: "A gaunt, wild-eyed Victorian hedge occultist with straggly hair and beard, in a patched rustic coat with scorched lapels, a faintly glowing hag-stone and a sprig of dried herbs at his chest.",
   novelist: "A grave, haunted Victorian widow in her forties in a high-necked black dress and small widow's cap, with a raven-feather quill and a blot of dripping ink on her bodice.",
-  inspector: "A gaunt, hollow-cheeked Victorian detective inspector with unkempt dark hair, wrapped in a heavy overcoat with a tall turned-up collar amid dark smoke.",
+  inspector: "A gaunt, hollow-cheeked Victorian detective inspector with unkempt dark hair, wrapped in a heavy wool overcoat with a tall upturned collar in muted sepia cabinet tones.",
   surgeon: "A composed middle-aged Victorian surgeon in a dark frock coat and waistcoat, a black mourning band on his sleeve, holding a pair of pale gloves.",
-  urchin: "A wary young Victorian street boy in a battered flat cap and ragged scarf, his face smudged with soot, glancing sideways.",
+  urchin: "A sharp-eyed Victorian East End street urchin glancing sideways in a worn flat cap and ragged scarf with coal-soot smudges, rendered in soft sepia cabinet tones.",
   officer: "A stern older Victorian army officer with a full grey beard, in a dark braided uniform with epaulettes and a round medal on his chest.",
   agent: "A watchful young Victorian private inquiry agent in a bowler hat and wire-rimmed spectacles, a small notebook tucked in his breast pocket.",
   keeper: "A heavyset older Victorian asylum keeper in a dark frock coat, two large old iron keys hanging from a leather strap on his chest.",
@@ -423,8 +505,87 @@ export const PORTRAIT_ALT: Record<string, string> = {
 
 export type PortraitEntry = { readonly src: string; readonly alt: string };
 
+const EXTRA_PORTRAITS: Record<string, readonly PortraitEntry[]> = {
+  scholar: [
+    {
+      src: "/portraits/scholar-2.jpg",
+      alt: "An elderly balding Victorian university don with white side-whiskers and half-moon spectacles, in a velvet-collared frock coat, dark cravat, and brass spectacle cord amid faint wisps of smoke.",
+    },
+    {
+      src: "/portraits/scholar-3.jpg",
+      alt: "A young clean-shaven South Asian Victorian fellow with dark wavy hair, high white collar, dark tie, buttoned waistcoat, and a plain rolled parchment scroll tucked in his tweed breast pocket.",
+    },
+  ],
+  inspector: [
+    {
+      src: "/portraits/inspector-2.jpg",
+      alt: "A stocky older Victorian detective inspector with a thick grey walrus moustache and peaked dark police cap with badge, in a velvet-collared wool greatcoat with two dull-brass buttons.",
+    },
+    {
+      src: "/portraits/inspector-3.jpg",
+      alt: "A lean young Victorian detective sergeant with neatly combed hair and tidy sideburns, in a herringbone tweed coat, buttoned waistcoat with brass watch chain, and dark wool cravat.",
+    },
+  ],
+  surgeon: [
+    {
+      src: "/portraits/surgeon-2.jpg",
+      alt: "A distinguished elderly Victorian senior physician with silver-white hair and a full trimmed beard, in a formal dark coat, high wing collar, and dark silk ascot fastened with a small dull-silver pin.",
+    },
+    {
+      src: "/portraits/surgeon-3.jpg",
+      alt: "A resolute Victorian woman pioneer physician in her mid-thirties with hair parted cleanly into a tight chignon, high-buttoned dark serge bodice, starched white standing collar, and plain clinical apron.",
+    },
+  ],
+  vicar: [
+    {
+      src: "/portraits/vicar-2.jpg",
+      alt: "A frail elderly Anglican rector with thin silvery hair and a deeply lined clean-shaven face, in a buttoned black cassock, white clerical collar, and dark preaching scarf draped over both shoulders.",
+    },
+    {
+      src: "/portraits/vicar-3.jpg",
+      alt: "An earnest young Anglican curate in small round wire spectacles with neatly parted dark hair, crisp white Roman collar, black clerical waistcoat, dark wool greatcoat, and a small plain brass cross at the collar.",
+    },
+  ],
+  occultist: [
+    {
+      src: "/portraits/occultist-2.jpg",
+      alt: "A weathered older English cunning-woman with silver-streaked hair under a dark wool headscarf, patched shawl fastened with a plain dark-iron oval brooch, and a twine-tied bundle of dried herbs at her chest.",
+    },
+    {
+      src: "/portraits/occultist-3.jpg",
+      alt: "A quiet, intense young man with tousled dark curls and dark-circled eyes, in a worn dark corduroy jacket and knotted neckerchief, wearing a plain leather herb pouch on a hemp cord and a sprig of dried yarrow on his lapel.",
+    },
+  ],
+  urchin: [
+    {
+      src: "/portraits/urchin-2.jpg",
+      alt: "A fierce young Victorian East End street girl with messy dark braids under a worn dark wool head-shawl, soot smudge on her cheek, and a high-buttoned patched pinafore over a coarse linen collar.",
+    },
+    {
+      src: "/portraits/urchin-3.jpg",
+      alt: "A wiry bareheaded Victorian crossing-sweeper boy with tousled hair, freckles, and coal-soot smudges on his cheeks, in a patched coat, buttoned waistcoat, and thick knitted muffler wrapped high around his neck.",
+    },
+  ],
+  reporter: [
+    {
+      src: "/portraits/reporter-2.jpg",
+      alt: "A seasoned Fleet Street reporter in a tilted dark bowler hat with salt-and-pepper side-whiskers and moustache, dark tweed coat, knotted cravat, and a folded blank press sheet in his breast pocket.",
+    },
+    {
+      src: "/portraits/reporter-3.jpg",
+      alt: "An eager young bareheaded cub-reporter in wire spectacles with wavy hair, crisp high white collar, dark bow tie, herringbone wool coat, and a plain dark wooden pencil tucked in his breast pocket.",
+    },
+  ],
+};
+
 export const PORTRAIT_VARIANTS: Record<string, readonly PortraitEntry[]> = Object.fromEntries(
-  Object.keys(PORTRAIT).map((id) => [id, [{ src: PORTRAIT[id]!, alt: PORTRAIT_ALT[id] ?? "" }]]),
+  Object.keys(PORTRAIT).map((id) => [
+    id,
+    [
+      { src: PORTRAIT[id]!, alt: PORTRAIT_ALT[id] ?? "" },
+      ...(EXTRA_PORTRAITS[id] ?? []),
+    ],
+  ]),
 );
 
 export function normalizePortraitVariant(professionId: string | null | undefined, v?: unknown): 1 | 2 | 3 {
@@ -445,7 +606,12 @@ export function portraitAltFor(professionId: string, v?: 1 | 2 | 3): string {
 const QUICK_SKILLS = new Set<SkillId>(["investigation", "forensics", "medicine", "navigation", "ancient", "occult"]);
 
 export function isCabinet(id: string | null | undefined): boolean {
-  return id === "strongman" || id === "darling" || id === "inspector" || id === "urchin" || id === "officer" || id === "agent" || id === "keeper" || id === "surgeon" || id === "captain" || id === "smuggler" || id === "apothecary";
+  return (
+    id === "strongman" || id === "darling" || id === "inspector" || id === "urchin" ||
+    id === "officer" || id === "agent" || id === "keeper" || id === "surgeon" ||
+    id === "captain" || id === "smuggler" || id === "apothecary" ||
+    id === "scholar" || id === "vicar" || id === "occultist" || id === "reporter"
+  );
 }
 
 export function pastEffect(b: BackstoryDef): string {
@@ -523,7 +689,7 @@ export function cabinetReady(professionId: string | null | undefined, ids: strin
   return matchBands(boons, banes);
 }
 
-const CORE_LOCK = new Set(["inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain", "smuggler", "apothecary"]);
+const CORE_LOCK = new Set(["inspector", "urchin", "officer", "agent", "keeper", "surgeon", "captain", "smuggler", "apothecary", "scholar", "vicar", "occultist", "reporter"]);
 
 function lockedKeys(professionId: string): Set<string> {
   const prof = PROF_BY_ID[professionId];
@@ -583,7 +749,7 @@ export function quickStudy(skill: SkillId): boolean {
 }
 
 export function hasQuickStudy(traits: string[]): boolean {
-  return traits.some((id) => id === "dl-quick" || id === "in-quick" || id === "of-quick" || id === "kp-quick" || id === "hs-quick" || id === "cp-quick" || id === "sg-quick" || id === "ap-quick");
+  return traits.some((id) => id === "dl-quick" || id === "in-quick" || id === "of-quick" || id === "kp-quick" || id === "hs-quick" || id === "cp-quick" || id === "sg-quick" || id === "ap-quick" || id === "sc-quick" || id === "vc-quick" || id === "oc-quick" || id === "rp-quick");
 }
 
 export function trainOffer(professionId: string | null | undefined, traits: string[], skill: SkillId, current: number, siteId?: string): { cost: number; barred: boolean; named: boolean; bethlem: boolean } {
@@ -646,6 +812,62 @@ const CALLING_STARS: Record<string, 1 | 2 | 3> = {
 
 export function callingStars(id: string): 1 | 2 | 3 {
   return CALLING_STARS[id] ?? 2;
+}
+
+export interface CallingArtDef {
+  callingId: string;
+  id: string;
+  name: string;
+  summary: string;
+}
+
+export const CALLING_ARTS: Record<string, CallingArtDef> = {
+  scholar: {
+    callingId: "scholar",
+    id: "art-scholar",
+    name: "Marginalia Cross-Reference",
+    summary: "Once/day, 0h at an Institution or Ruin: spend 1 Chart or Testimony for +1 Arcane and +1 to your next Lore or Ancient test today.",
+  },
+  inspector: {
+    callingId: "inspector",
+    id: "art-inspector",
+    name: "Warrant of Entry",
+    summary: "Once/day, 0h in London at an Institution, Society, or Rookery: −1 Peril and waive up to 2s entry cost on your next test today.",
+  },
+  surgeon: {
+    callingId: "surgeon",
+    id: "art-surgeon",
+    name: "Field Triage",
+    summary: "Once/day, 0h anywhere when hurt: restore 2 Health without Sanity loss (+1 Sanity if Health was 2 or lower).",
+  },
+  vicar: {
+    callingId: "vicar",
+    id: "art-vicar",
+    name: "Vesper Benediction",
+    summary: "Once/day, 0h at a Sacred site or at Dusk (≤2h): restore 1 Sanity and gain +2 to tonight's Night Roll d20.",
+  },
+  occultist: {
+    callingId: "occultist",
+    id: "art-occultist",
+    name: "Chalk Reckoning",
+    summary: "Once/day, 0h anywhere: spend 1 Reagent (or take 1 Taint) for Advantage on your next Occult, Ancient, Ward, or Banish test today.",
+  },
+  urchin: {
+    callingId: "urchin",
+    id: "art-urchin",
+    name: "Alleyway Shortcut",
+    summary: "Once/day, 0h in London: your next London travel leg costs 0 Hours and 0s.",
+  },
+  reporter: {
+    callingId: "reporter",
+    id: "art-reporter",
+    name: "Stop the Press",
+    summary: "Once/day, 0h with ≥1 Testimony: spend 1 Testimony for +2s and −1 local Infamy (or +1 VP once per Act if Infamy is 0).",
+  },
+};
+
+export function callingArtFor(professionId: string | null | undefined): CallingArtDef | null {
+  return professionId ? CALLING_ARTS[professionId] ?? null : null;
 }
 
 export const COMPANIONS: CompanionDef[] = [
