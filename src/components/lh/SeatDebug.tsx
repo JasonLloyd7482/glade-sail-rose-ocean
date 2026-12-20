@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugScore, debugSeason, debugSite, debugSpawnHorror, debugStanding, debugTriggerNight, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
+import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugCycleVeiled, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugJumpFace, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugResetFaceCooldown, debugScore, debugSeason, debugSite, debugSpawnHorror, debugStanding, debugTriggerNight, debugTriggerVeiled, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
+import { FACE_IDS } from "@/game/faces";
 import { ENCOUNTERS, IMP_BY_ID } from "@/game/cards";
 import { COMPANIONS, TRAITS } from "@/game/people";
 import { ANTAGONISTS, ITEMS, MANIFESTS, SITES } from "@/game/world";
@@ -657,7 +658,33 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <option value="">None</option>
               <option value="cordon">The Fever Cordon</option>
               <option value="banks">A Run on the Banks</option>
+              <option value="frost">The Great Frost</option>
+              <option value="gas">The Gasworks Strike</option>
             </select>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Familiar Faces</p>
+            <div className="grid grid-cols-2 gap-2">
+              {FACE_IDS.map((id) => (
+                <button key={id} type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugJumpFace(g, id))}>
+                  {id === "crouch" ? "Crouch" : id === "finch" ? "Finch" : id === "holt" ? "Holt" : "Brass"}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-parchment-dim">
+              {game ? FACE_IDS.map((id) => `${id[0]!.toUpperCase()}${id.slice(1)}: ${game.faces?.byId[id]?.stance ?? "hidden"}`).join(" · ") : "No game"}
+            </p>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugResetFaceCooldown)}>
+              Reset Face cooldown
+            </button>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Veiled Truth</p>
+            <p className="text-xs text-parchment-dim">
+              Veiled Truth: {game?.veiledTruth?.id ?? "none"} ({game?.veiledTruth?.revealed ? "Revealed" : "Hidden"})
+            </p>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugTriggerVeiled)}>
+              Trigger Veiled Truth
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugCycleVeiled)}>
+              Cycle Twist (1/2/3)
+            </button>
           </div>
           <div className="space-y-2" data-save-tests="">
             <p className="font-display text-xs tracking-[0.16em] text-copper">Save tests</p>

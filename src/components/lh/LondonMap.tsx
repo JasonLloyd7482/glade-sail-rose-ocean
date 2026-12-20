@@ -1,4 +1,6 @@
-import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, moonMark, plans, resumeEncounter, streetFrame, travelLabel } from "@/game/engine";
+import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, lampSites, moonMark, plans, resumeEncounter, streetFrame, travelLabel } from "@/game/engine";
+import { faceAtSite } from "@/game/faces";
+import { TermPill } from "@/components/lh/GlossarySheet";
 import { AREA_NAME, LONDON, STATE_LABEL, TYPE_LABEL } from "@/game/labels";
 import { lampOf, moodName, stateEffect, STREET } from "@/game/map-lamps";
 import { ANTAGONISTS, MANIFESTS, SITES } from "@/game/world";
@@ -26,12 +28,16 @@ export function LondonMap({
   focus,
   onFocus,
   go,
+  mapPulse,
+  travelOpen,
 }: {
   game: Game;
   dusk: boolean;
   focus: MapFocus | null;
   onFocus: (next: MapFocus) => void;
   go: (fn: (g: Game) => Game) => void;
+  mapPulse?: { siteId: string; kind: "ward" | "breach" } | null;
+  travelOpen?: boolean;
 }) {
   const player = game.players[game.active];
   const hours = player?.hours ?? 7;
@@ -52,6 +58,9 @@ export function LondonMap({
   const plan = dayPlans.find((pl) => pl.site === siteFocus.id);
   const siteAction = hereId === siteFocus.id ? actions(game).find((a) => a.id === "site") : undefined;
   const canRoutes = !!player && game.phase === "day" && !game.modal && player.hours >= 1 && !player.passed;
+  const lamps = new Set(lampSites(game));
+  const faceHere = faceAtSite(siteFocus.id);
+  const omenHere = game.omenSite === siteFocus.id || game.omenSite === hereId;
 
   return (
     <CrowdStrips>
@@ -63,7 +72,7 @@ export function LondonMap({
         </p>
         <div className="grid items-start gap-3 sm:grid-cols-3">
           {NORTH.map((id) => (
-            <District key={id} area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} />
+            <District key={id} area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} lamps={lamps} travelOpen={!!travelOpen} mapPulse={mapPulse ?? null} />
           ))}
         </div>
         <svg className="lh-thames" data-thames="" viewBox="0 0 600 72" preserveAspectRatio="none" aria-hidden="true">
@@ -75,7 +84,7 @@ export function LondonMap({
         <div className="grid items-start gap-3 sm:grid-cols-5">
           {SOUTH.map((id) => (
             <div key={id} className={id === "southwark" ? "sm:col-span-3" : "sm:col-span-2"}>
-              <District area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} />
+              <District area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} lamps={lamps} travelOpen={!!travelOpen} mapPulse={mapPulse ?? null} />
             </div>
           ))}
         </div>
@@ -100,6 +109,12 @@ export function LondonMap({
           {street}
         </p>
         {siteFocus && rt?.ward ? <p>Warded. The salt is still on the step.</p> : null}
+        {faceHere ? <p><TermPill id="familiar_face">Familiar Face</TermPill>: {faceHere.name}</p> : null}
+        {omenHere ? (
+          <p className="mt-2 border border-copper p-2 text-sm">
+            <TermPill id="omen">Omen</TermPill> watches this site — tonight's Omen is drawn here. Place a <TermPill id="ward">Ward</TermPill> before nightfall to turn it aside.
+          </p>
+        ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
           {game.pending?.kind === "roll" && (game.pending.ctx.type === "encounter" || game.pending.ctx.type === "discovery" || game.pending.ctx.type === "confront" || game.pending.ctx.type === "horror") ? (
             <>
@@ -166,6 +181,9 @@ function District({
   focusId,
   hereId,
   onFocus,
+  lamps,
+  travelOpen,
+  mapPulse,
 }: {
   area: string;
   game: Game;
@@ -173,6 +191,9 @@ function District({
   focusId: string;
   hereId: string;
   onFocus: (next: MapFocus) => void;
+  lamps: Set<string>;
+  travelOpen: boolean;
+  mapPulse: { siteId: string; kind: "ward" | "breach" } | null;
 }) {
   const sites = sitesIn(game, area);
   const picked = sites.some((s) => s.id === focusId);
@@ -210,6 +231,10 @@ function District({
           const crowdedHere = crowdNow(s, rt?.state, hours);
           const moonHere = moonMark(s, rt?.state);
           const crowdNote = s.emptiesAfterDark ? EMPTIES_NOTE : undefined;
+          const scars = game.siteScars?.[s.id] ?? [];
+          const face = faceAtSite(s.id);
+          const lamped = lamps.has(s.id);
+          const pulsed = mapPulse?.siteId === s.id ? mapPulse.kind : "";
           return (
             <button
               key={s.id}
@@ -217,11 +242,20 @@ function District({
               data-site={s.id}
               data-lamp={lamp}
               data-state={rt?.state ?? "normal"}
+              data-map-lamp={lamped ? "1" : undefined}
+              data-omen-site={game.omenSite === s.id ? s.id : undefined}
+              data-site-scars={scars.length ? scars.join(",") : undefined}
+              data-face-site={face?.id}
               aria-pressed={on}
-              className={`lh-site ${on ? "is-on" : ""} ${here ? "is-here" : ""}`}
+              className={`lh-site ${on ? "is-on" : ""} ${here ? "is-here" : ""} ${lamped ? "lh-map-lamp" : ""} ${travelOpen && lamped ? "is-travel" : ""} ${pulsed === "ward" ? "lh-pulse-ward" : ""} ${pulsed === "breach" ? "lh-pulse-breach" : ""}`}
               onClick={() => onFocus({ kind: "site", id: s.id })}
             >
               <i className="lh-lamp" data-lamp={lamp} aria-hidden="true" />
+              {game.omenSite === s.id ? <i className="lh-omen-seal" aria-label="Omen watches this site" /> : null}
+              {face ? <i className="lh-face-dot" aria-hidden="true" /> : null}
+              {scars.includes("warded") ? <i className="lh-scar-ward" aria-hidden="true" /> : null}
+              {scars.includes("breached") ? <i className="lh-scar-breach" aria-hidden="true" /> : null}
+              {scars.includes("scarred") ? <i className="lh-scar-loss" aria-hidden="true" /> : null}
               <span className="min-w-0 flex-1 text-left">
                 <span className="block font-display text-sm leading-tight text-parchment">{s.name}</span>
                 <span className="lh-subline block text-xs text-parchment-dim">

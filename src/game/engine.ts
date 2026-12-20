@@ -22,9 +22,13 @@ import type {
   SkillId,
   Stat,
   Toll,
+  FaceId,
+  FaceStance,
 } from "./types";
 import { encounterLine } from "./outcomes";
 import { ANTAGONISTS, EDGES, HOLDINGS, ITEMS, MANIFESTS, RELICS, res, SITES, SITE_BY_ID, WEATHER } from "./world";
+import { FACE_BY_ID, FACE_IDS, faceAtSite, faceChronicleRumour, initFaces } from "./faces";
+import { activeVeiledTruth, rollVeiledTruth, veiledTruthById, VEILED_TRUTHS } from "./veiled";
 
 const SAVE_NOTE = "lh";
 void SAVE_NOTE;
@@ -133,9 +137,146 @@ function hoursMax(g: Game, p: Player) {
 
 const NEW_COMMS = new Set(["C18", "C19", "C20", "C21", "C22"]);
 
+function weatherPaperLine(g: Game) {
+  return `Weather: ${weatherName(g.weather.id)} (${g.weather.daysLeft} day${g.weather.daysLeft === 1 ? "" : "s"} left) — ${weatherRule(g.weather.id)}`;
+}
+
+export function pressureRumourLine(g: Game): string | null {
+  const pr = g.pressures.find((x) => x.deadline > 0) ?? g.pressures[0];
+  if (!pr) return null;
+  const def = PRESSURES.find((x) => x.id === pr.id);
+  const name = def?.name ?? "A crisis";
+  const reward = (def?.reward || "the parish is begging for help").replace(/\.$/, "");
+  return `Street Rumour (${AREA_NAME[pr.area] ?? pr.area}): "${name}" still festers — ${reward}.`;
+}
+
+function paperExtras(g: Game): string[] {
+  const extra: string[] = [weatherPaperLine(g)];
+  const rumour = pressureRumourLine(g);
+  if (rumour) extra.push(rumour);
+  const face = faceChronicleRumour(g);
+  if (face) extra.push(face);
+  const twist = g.veiledTruth?.revealed ? veiledTruthById(g.veiledTruth.id) : null;
+  if (twist) extra.push(twist.headline, twist.vignette);
+  return extra;
+}
+
 function stampDawn(g: Game, lines: string[]) {
+  for (const line of paperExtras(g)) {
+    if (!lines.includes(line)) lines.push(line);
+  }
   g.modal = { kind: "dawn", lines };
   g.dawnPaper = { day: g.day, lines: [...lines] };
+}
+
+export function markSiteScar(g: Game, siteId: string, scar: "warded" | "breached" | "scarred") {
+  if (!siteId) return;
+  const box = g.siteScars ?? {};
+  g.siteScars = box;
+  const list = box[siteId] ?? [];
+  if (!list.includes(scar)) list.push(scar);
+  box[siteId] = list;
+}
+
+export function ensureFaces(g: Game) {
+  if (!g.faces) g.faces = initFaces(g.seed);
+  return g.faces;
+}
+
+function vtId(g: Game) {
+  return activeVeiledTruth(g)?.id ?? "";
+}
+
+function veiledScenario(g: Game) {
+  const pool = [g.heartId, g.globalId].filter((id) => id === "H1" || id === "H2" || id === "H3" || id === "G1" || id === "G2" || id === "G3");
+  if (!pool.length) return "H1";
+  const rolled = pick(g.seed, pool);
+  g.seed = rolled.seed;
+  return rolled.item;
+}
+
+function hasLamp(p: Player) {
+  return p.items.some((i) => /lantern|lamp/i.test(i.id));
+}
+
+function noteWardPlaced(g: Game, p: Player) {
+  markSiteScar(g, p.site, "warded");
+  const id = vtId(g);
+  if (id === "H1-choir" && areaOf(p.site) === "docks") {
+    addDeeds(g, p, 1, "The Bargemen's Choir");
+    heal(p, 0, 1);
+  }
+  if (id === "H2-mirror" && g.omenSite === p.site && !g.flags.includes("vt-mirror-ward")) {
+    g.flags.push("vt-mirror-ward");
+    addTerror(g, -1, "The Looking-Glass Alibi.");
+  }
+  if (id === "H3-oil" && !p.flags.includes("vt-oil-rite")) {
+    p.flags.push("vt-oil-rite");
+    gainEv(g, p, "A", 1);
+  }
+  if (id === "G3-ward") heal(p, 1, 0);
+}
+
+export function maybeRevealVeiledTruth(g: Game) {
+  if (!g.veiledTruth || g.veiledTruth.revealed) return;
+  if (!(g.act >= 2 || g.terror >= 6)) return;
+  const twist = veiledTruthById(g.veiledTruth.id);
+  if (!twist) return;
+  g.veiledTruth.revealed = true;
+  g.veiledTruth.revealedDay = g.day;
+  const line = `THE VEILED TRUTH — ${twist.name}: ${twist.vignette} (${twist.rule})`;
+  log(g, line);
+  for (const p of g.players) {
+    if (!p.alive) continue;
+    page(p, g.day, line);
+  }
+  g.notice = `The Veiled Truth: ${twist.name} — ${twist.rule}`;
+  if (g.dawnPaper && g.dawnPaper.day === g.day) {
+    const lines = [...g.dawnPaper.lines];
+    if (!lines.includes(twist.headline)) lines.push(twist.headline);
+    if (!lines.includes(twist.vignette)) lines.push(twist.vignette);
+    g.dawnPaper = { day: g.day, lines };
+    if (g.modal?.kind === "dawn") g.modal = { kind: "dawn", lines };
+  }
+}
+
+function veiledAfterTest(g: Game, p: Player, approach: Approach, outcome: "full" | "complicated" | "failure", notes: string[]) {
+  const id = vtId(g);
+  if (!id || !approach.test) return;
+  const site = siteOf(p.site);
+  if (id === "H1-tide" && outcome === "full" && site.water) {
+    gainEv(g, p, "C", 1);
+    notes.push("+1 Chart");
+  }
+  if (id === "H2-guest" && outcome === "full" && site.area === "mayfair") {
+    gainEv(g, p, "T", 1);
+    notes.push("+1 Testimony");
+  }
+  if (id === "H2-names" && outcome === "failure" && (approach.test.stat === "LOR" || approach.test.skill === "investigation")) {
+    hurt(g, p, 0, 1);
+    notes.push("−1 Sanity");
+  }
+  if (id === "H3-steps" && outcome === "failure" && (site.type === "ruin" || site.type === "necropolis")) {
+    hurt(g, p, 1, 0);
+    notes.push("−1 Health");
+  }
+  if (id === "G1-glass" && outcome === "complicated" && g.terror >= 6) {
+    hurt(g, p, 0, 1);
+    notes.push("−1 Sanity");
+  }
+  if (id === "G3-cert" && outcome === "full" && approach.test.skill === "forensics" && site.type === "institution") {
+    gainEv(g, p, "F", 1);
+    notes.push("+1 Forensic");
+  }
+  if (id === "G3-ward" && outcome === "failure" && (approach.test.skill === "stealth" || approach.test.skill === "survival")) {
+    hurt(g, p, 1, 0);
+    notes.push("−1 Health");
+  }
+  if (id === "H1-crown" && outcome !== "failure" && g.modal?.kind === "roll" && g.modal.ctx.type === "confront") {
+    p.shillings += 2;
+    notes.push("+2s");
+    notes.push(addStanding(g, p, areaOf(p.site), 1, true));
+  }
 }
 
 function markWardFlag(p: Player) {
@@ -324,9 +465,13 @@ export function moonMark(site: { populous?: boolean; emptiesAfterDark?: boolean 
   return !!site.emptiesAfterDark && crowdByDay(site.populous, state);
 }
 export const EMPTY_STREET = "The crowd has gone home. The street is empty now.";
+function duskAt(g: Game) {
+  return g.season === "gas" ? 3 : 2;
+}
 function noteLamp(g: Game, p: Player, before: number) {
   if (g.phase !== "day" || g.flags.includes("lamplit")) return;
-  if (before > 2 && p.hours <= 2) {
+  const at = duskAt(g);
+  if (before > at && p.hours <= at) {
     g.flags.push("lamplit");
     log(g, "The lamplighters pass along the cobbles — London is After Dark.");
   }
@@ -411,6 +556,7 @@ function blessChalk(g: Game, p: Player): string[] {
   if (strong(p, "s_reagent_heal")) heal(p, 1, 0);
   rt.ward = true;
   markWardFlag(p);
+  noteWardPlaced(g, p);
   if (has(p, "ward_sanity")) heal(p, 0, 1);
   const pr = g.pressures.find((x) => x.id === "P6" && x.site === p.site);
   if (pr) resolvePressure(g, p, pr.uid, true);
@@ -688,7 +834,7 @@ export function worldLine(g: Game): string {
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.402",
+    displayVersion: "1.403",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -1165,14 +1311,20 @@ export function confirmInvestigator(g0: Game): Game {
 
 const CORDON_DAWN = "The Fever Cordon. By order of the Board of Health, the river police have closed Docks & Limehouse until the fever passes. No one is to cross the cordon on foot without good cause.";
 const BANKS_DAWN = "A Run on the Banks. Since Mr Sadleir was found dead on Hampstead Heath, the queues outside the City banks have not shortened. Every clerk is asked the same question: is my money still there?";
+const FROST_DAWN = "The Great Frost holds the river: walking across the Thames between Southwark and the north bank costs 1 extra Hour (a hansom cab gets through). Clear & Cold lingers 1 extra day, and your first Mudlarking success at the Thames Foreshore yields 1 extra Reagent.";
+const GAS_DAWN = "The Gasworks Strike dims London early: the Lamplighter's Call sounds at 3 Hours left (first to pass takes 2s), and after Dusk Stealth and Perception tests in Whitechapel or Southwark take +1 Peril unless you carry a lamp.";
 const SPRING_LINE = "Spring, 1856. The fog is already practicing.";
 const CORDON_LINE = "April, 1856. The Fever Cordon is in force. The river police have closed Docks & Limehouse until the fever passes.";
 const BANKS_LINE = "March, 1856. A Run on the Banks. Since Mr Sadleir was found dead on Hampstead Heath, the queues outside the City banks have not shortened.";
-const OPENING_LINES = [SPRING_LINE, CORDON_LINE, BANKS_LINE];
+const FROST_LINE = "February, 1856. The Great Frost of Candlemas. Ice-floes grind against London Bridge, and the river-mist freezes on every coat-collar.";
+const GAS_LINE = "November, 1856. The Gasworks Strike. Stokers along the Lea and Bankside have banked the retorts; half the street-lamps burn no brighter than a match.";
+const OPENING_LINES = [SPRING_LINE, CORDON_LINE, BANKS_LINE, FROST_LINE, GAS_LINE];
 
 function openingLine(g: Game) {
   if (g.season === "cordon") return CORDON_LINE;
   if (g.season === "banks") return BANKS_LINE;
+  if (g.season === "frost") return FROST_LINE;
+  if (g.season === "gas") return GAS_LINE;
   return SPRING_LINE;
 }
 function syncOpeningLine(g: Game) {
@@ -1203,6 +1355,28 @@ export function seasonCard(season: Game["season"]) {
       stamp: "A Run on the Banks",
       state: "Fearful",
       stateRule: "Fearful: +2 Peril on Charm tests. Investigate draws 2, keeps 1.",
+    };
+  }
+  if (season === "frost") {
+    return {
+      name: "Season: The Great Frost of Candlemas",
+      month: "February 1856",
+      rule: "Walking across the Thames (Southwark ↔ north bank) costs 1 extra Hour; a hansom cab passes normally. Clear & Cold lasts 1 extra day. First Mudlarking success at The Thames Foreshore grants +1 Reagent.",
+      dawn: FROST_DAWN,
+      stamp: "The Great Frost",
+      state: "Frozen",
+      stateRule: "Frozen Thames: +1 Hour on foot across the river. Hansom cabs unaffected.",
+    };
+  }
+  if (season === "gas") {
+    return {
+      name: "Season: The Gasworks Strike",
+      month: "November 1856",
+      rule: "Lamplighter's Call arrives at 3 Hours left, and the first to pass takes 2s instead of 1s. After Dusk, Stealth and Perception tests in Whitechapel or Southwark take +1 Peril unless you carry a lantern/lamp.",
+      dawn: GAS_DAWN,
+      stamp: "The Gasworks Strike",
+      state: "Dimmed",
+      stateRule: "Dimmed streets: Dusk begins at 3 Hours left; first to pass takes 2s.",
     };
   }
   return null;
@@ -1249,7 +1423,7 @@ function undoBanks(g: Game) {
   g.flags = g.flags.filter((f) => f !== "season-setup:banks");
 }
 
-function assignSeason(g: Game, season?: "cordon" | "banks") {
+function assignSeason(g: Game, season?: "cordon" | "banks" | "frost" | "gas") {
   if (g.season === "cordon") undoCordon(g);
   else if (g.season === "banks") undoBanks(g);
   if (season === "cordon") {
@@ -1258,12 +1432,17 @@ function assignSeason(g: Game, season?: "cordon" | "banks") {
   } else if (season === "banks") {
     g.season = "banks";
     applyBanks(g);
+  } else if (season === "frost" || season === "gas") {
+    g.season = season;
   } else delete g.season;
   syncOpeningLine(g);
 }
 
 function drawSeason(g: Game) {
-  assignSeason(g, ((g.seed >>> 0) & 1) === 0 ? "cordon" : "banks");
+  const seasons = ["cordon", "banks", "frost", "gas"] as const;
+  const rolled = pick(g.seed, seasons);
+  g.seed = rolled.seed;
+  assignSeason(g, rolled.item);
 }
 
 function freshLoanTerms(g: Game) {
@@ -1313,6 +1492,9 @@ function boot(g: Game): Game {
   const w = pick(g.seed, WEATHER);
   g.seed = w.seed;
   g.weather = { id: w.item.id, daysLeft: w.item.days };
+  const rolledTruth = rollVeiledTruth(veiledScenario(g), g.seed);
+  g.seed = rolledTruth.seed;
+  g.veiledTruth = { id: rolledTruth.id, revealed: false };
   const areas = ["whitechapel", "mayfair", "city", "docks", "southwark", "europe", "asia", "africa", "north_america", "south_america", "oceania", "polar", "street"];
   const buckets: Record<string, string[]> = {};
   for (const a of areas) buckets[a] = [];
@@ -1367,6 +1549,7 @@ function boot(g: Game): Game {
   log(g, SPRING_LINE);
   for (const pl of g.players) knownToPeelers(g, pl);
   drawSeason(g);
+  if (g.season === "frost" && g.weather.id === "clear") g.weather.daysLeft += 1;
   return g;
 }
 
@@ -1693,6 +1876,7 @@ function addTerror(g: Game, n: number, why: string): string {
   }
   if (delta === 0) return "";
   g.terror = clamp(prev + delta, 0, 15);
+  maybeRevealVeiledTruth(g);
   const actual = g.terror - prev;
   if (actual === 0) {
     if (g.phase === "night" && n > 0 && prev < 15) return sayHold(g, why);
@@ -1843,6 +2027,7 @@ function queueBreach(g: Game, from?: string, why?: string) {
   } else {
     if (g.breached.includes(origin)) return;
     g.breached.push(origin);
+    markSiteScar(g, origin, "breached");
     const { sites, marks } = breachSites(g, origin);
     if (sites.length < 2) cmd = { t: "choice", prompt: BREACH_PROMPT, sites: [], from: origin, why: cause, closed: "nowhere" };
     else cmd = { t: "choice", prompt: BREACH_PROMPT, sites, from: origin, why: cause, marks };
@@ -2193,9 +2378,11 @@ function legCost(g: Game, p: Player, type: RouteType, cab: boolean, from = "", t
     h = cab ? 1 : 2;
     fare = cab ? 1 : 0;
     if (!cab && (p.traits.includes("dl-delicate") || p.traits.includes("cp-delicate"))) h += 1;
-    const weatherHour = !cab && (w === "rain" || w === "fog") && !has(p, "weather_hours");
+    const insideWhitechapel = !!from && !!to && areaOf(from) === "whitechapel" && areaOf(to) === "whitechapel";
+    const weatherHour = !cab && (w === "rain" || w === "fog") && !has(p, "weather_hours") && !(vtId(g) === "H3-steps" && insideWhitechapel);
     const cordonHour = payCordon && !cab && g.season === "cordon" && !!from && !!to && areaOf(from) !== "docks" && areaOf(to) === "docks";
-    if (weatherHour || cordonHour) h += 1;
+    const frostHour = !cab && g.season === "frost" && !!from && !!to && ((areaOf(from) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(to))) || (areaOf(to) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(from))));
+    if (weatherHour || cordonHour || frostHour) h += 1;
     if (!cab && p.flags.includes("dist-walk") && from && to && areaOf(from) === "southwark" && areaOf(to) !== "southwark") h += 1;
     h = Math.min(4, h);
     if (cab && p.items.some((i) => i.id === "pass" && i.uses > 0)) fare = 0;
@@ -2245,10 +2432,12 @@ export function travelLabel(hours: number, legs: { type: string; from?: string; 
   const dest = legs.length ? legs[legs.length - 1]?.to : "";
   const fromOutside = legs.some((l) => !!l.from && areaOf(l.from) !== "docks");
   const cordon = walking && season === "cordon" && !!dest && areaOf(dest) === "docks" && fromOutside;
+  const frost = walking && season === "frost" && legs.some((l) => !!l.from && !!l.to && ((areaOf(l.from) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(l.to))) || (areaOf(l.to) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(l.from)))));
   const weather = walking && (weatherId === "rain" || weatherId === "fog") && !traits.includes("weather_hours");
   const tags: string[] = [];
   if (cordon && weather) tags.push("+1 Hr: weather or cordon (only 1)");
   else if (cordon) tags.push("+1 Hr: the cordon");
+  else if (frost) tags.push("+1 Hr: the frost");
   else if (walking && weatherId === "rain" && !traits.includes("weather_hours")) tags.push("+1 HR RAIN");
   else if (walking && weatherId === "fog" && !traits.includes("weather_hours")) tags.push("+1 HR FOG");
   if (walking && (traits.includes("dl-delicate") || traits.includes("cp-delicate"))) tags.push("DELICATE");
@@ -2348,7 +2537,13 @@ function confirmTravelNow(g0: Game, siteId: string, cab: boolean, stopShort: boo
     };
   }
   const onFoot = cab ? plans(g, false).find((pl) => pl.site === use.site && !!pl.overnight === !!use.overnight) : undefined;
-  spendHours(g, p, use.hours);
+  let hoursSpent = use.hours;
+  if (p.flags.includes("crouch-ride") && use.legs.length) {
+    const cut = Math.min(hoursSpent, use.legs[0]!.hours || 1);
+    hoursSpent = Math.max(0, hoursSpent - cut);
+    p.flags = p.flags.filter((f) => f !== "crouch-ride");
+  }
+  spendHours(g, p, hoursSpent);
   loseMoney(p, use.fare);
   if (!cab && p.flags.includes("dist-walk") && use.legs.some((l) => l.type === "walk") && areaOf(p.site) === "southwark" && areaOf(use.site) !== "southwark") {
     p.flags = p.flags.filter((f) => f !== "dist-walk");
@@ -3618,6 +3813,7 @@ function acceptNow(g0: Game): Game {
     return g;
   }
   const beforePurse = p.shillings;
+  const chartsBefore = p.evidence.C;
   const produced = applyOutcome(g, p, approach, outcome, modal.ctx, modal.cardId);
   if (modal.category === "friendly" && modal.ctx.type === "encounter" && outcome === "full" && p.traits.includes("ap-tick") && !p.flags.includes("tick-used")) {
     p.flags.push("tick-used");
@@ -3625,6 +3821,17 @@ function acceptNow(g0: Game): Game {
     log(g, "Sells on Tick −1s");
   }
   notes.push(...produced.notes);
+  veiledAfterTest(g, p, approach, outcome, notes);
+  if (vtId(g) === "G1-chart" && p.evidence.C > chartsBefore) {
+    p.xp += 1;
+    notes.push("+1 XP");
+  }
+  if (g.season === "frost" && p.site === "L-DL3" && outcome === "full" && !g.flags.includes("frost-foreshore")) {
+    g.flags.push("frost-foreshore");
+    p.reagents += 1;
+    notes.push("The Great Frost: +1 Reagent freed from the shore-ice.");
+  }
+  if (modal.ctx.type === "face") settleFaceFail(g, p, modal.ctx.faceId, outcome, notes);
   if (modal.ctx.type === "site" && isSureArcane(p.site, approach.id)) p.used.sureArcane = true;
   if (modal.ctx.type === "ritual" && modal.ctx.ritual === "cleanse" && outcome !== "failure" && !g.flags.includes(`cleansed:${p.site}:${g.day}`)) {
     g.flags.push(`cleansed:${p.site}:${g.day}`);
@@ -3776,6 +3983,7 @@ function follow(g: Game, ctx: RollCtx, outcome: "full" | "complicated" | "failur
     if (success) {
       g.hidden[ctx.hiddenId] = true;
       addDeeds(g, p, 2, `${siteOf(ctx.hiddenId).name} is found.`);
+      if (vtId(g) === "H3-steps") addDeeds(g, p, 2, "The Seventh Landing");
       const s = siteOf(ctx.hiddenId);
       gainEv(g, p, evOf(s.type), 1);
       if (outcome === "complicated") hurt(g, p, 0, 1);
@@ -3818,6 +4026,9 @@ function follow(g: Game, ctx: RollCtx, outcome: "full" | "complicated" | "failur
     }
     g.modal = null;
     return endAction(g);
+  }
+  if (ctx.type === "face") {
+    return settleFaceRead(g, ctx.faceId, outcome);
   }
   if (ctx.type === "calm") {
     p.flags.push("calm-used");
@@ -3979,6 +4190,10 @@ function resolvePressure(g: Game, p: Player, uid: string, ok: boolean, skipDraw 
     const vp = pr.id === "P12" ? 4 : pr.id === "P3" ? 2 : 3;
     addDeeds(g, p, vp, `${pname} is answered.`);
     addStanding(g, p, pr.area, 1);
+    if (vtId(g) === "G2-orders") {
+      addStanding(g, p, pr.area, 1);
+      addDeeds(g, p, 1, "The Countermanded Signal");
+    }
     if (pr.id === "P1") g.moods[pr.area] = g.moods[pr.area] === "desperate" || g.moods[pr.area] === "grieving" ? "resilient" : "hopeful";
     if (pr.id === "P3" && !skipDraw) drawRelic(g, p);
     if (pr.id === "P12") {
@@ -4310,12 +4525,14 @@ function worsen(g: Game, id: string, omen: boolean, seeding: boolean, source: "o
     return { text: "", spread: [id] };
   }
   let steps = 1;
+  if (vtId(g) === "G2-orders" && omen && source === "omen" && !seeding && rt.state === "tense") steps = 2;
   for (let i = 0; i < steps; i++) {
     if (rt.state === "corrupted") break;
     const idx = Math.max(0, ORDER.indexOf(rt.state));
     rt.state = ORDER[Math.min(ORDER.length - 1, idx + 1)]!;
     if (rt.state === "infested") spawn(g, id);
   }
+  if (rt.state === "infested" || rt.state === "corrupted") markSiteScar(g, id, "breached");
   if (omen && def.area === "southwark") {
     if (g.moods.southwark === "hopeful") g.moods.southwark = "fearful";
   }
@@ -4347,6 +4564,7 @@ function strikeBreach(g: Game, id: string): string {
   }
   rt.state = after;
   if (after === "infested") spawn(g, id);
+  if (after === "infested" || after === "corrupted") markSiteScar(g, id, "breached");
   refreshMood(g, def.area);
   return `The breach worsens ${def.name} by one step: ${STATE_LABEL[before]} → ${STATE_LABEL[after]}.`;
 }
@@ -4737,6 +4955,23 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
     score -= 1;
     lines.push("Rain: −1");
   }
+  const twist = vtId(g);
+  if (twist === "G1-glass" && skill === "occult" && p.sanity >= 4) {
+    score += 1;
+    lines.push("The Smoked Lenses +1");
+  }
+  if (twist === "G1-glass" && stat === "LOR" && p.sanity >= 4) {
+    score += 1;
+    lines.push("The Smoked Lenses +1");
+  }
+  if (twist === "G2-log" && type === "institution" && (skill === "forensics" || skill === "navigation")) {
+    score += 1;
+    lines.push("The Frozen Inkwell +1");
+  }
+  if (twist === "G3-cert" && type === "institution" && skill === "forensics") {
+    score += 1;
+    lines.push("The Twin Certificates +1");
+  }
   return { score, lines };
 }
 
@@ -4756,6 +4991,18 @@ function explainPeril(g: Game, p: Player, diff: 0 | 2 | 3, opt: { category?: Cat
   if (st === "sanctified") add(-1, "sanctified");
   if (g.terror >= 12) add(2, "Terror");
   else if (g.terror >= 8) add(1, "Terror");
+  const site = siteOf(p.site);
+  const twist = vtId(g);
+  if (twist === "H1-tide" && site.water) add(1, "The False Low Tide (+1 Peril)");
+  if (twist === "H2-guest" && opt.stat === "CHA" && site.area === "mayfair") add(1, "The Extra Place-Setting (+1 Peril)");
+  if (twist === "H3-oil" && opt.stat === "PER" && g.flags.includes("lamplit")) add(1, "The Sour Tallow (+1 Peril after Dusk)");
+  if (twist === "G1-chart" && (site.type === "port" || !isLondon(site.area))) add(1, "The Drifting Meridian (+1 Peril)");
+  if (twist === "G2-log" && (site.type === "wilderness" || site.type === "port")) add(1, "The Frozen Inkwell (+1 Peril)");
+  if (twist === "G3-cert" && opt.stat === "CHA" && (site.area === "whitechapel" || site.area === "city")) add(1, "The Twin Certificates (+1 Peril)");
+  if (g.season === "gas" && g.flags.includes("lamplit") && (site.area === "whitechapel" || site.area === "southwark") && (opt.skill === "stealth" || opt.stat === "PER") && !hasLamp(p)) {
+    add(1, "The Gasworks Strike (+1 Peril after Dusk)");
+  }
+  if (opt.action === "face") add(1, "Reading a Familiar Face (+1 Peril)");
   if (diff === 2) add(2, "Challenging");
   if (diff === 3) add(3, "Very challenging");
   const iso = isolated(g, p);
@@ -5192,6 +5439,7 @@ function advanceNightNow(g0: Game, depth = 0): Game {
       const rawFace = face;
       const delta = watchShift(g);
       face = clamp(rawFace + delta, 1, 20);
+      if (vtId(g) === "G1-beacon") face = Math.max(1, face - 1);
       const rollBit = paranoia
         ? `Night Roll (Paranoia, 2d20 keep lower): ${firstDie} and ${other} → ${rawFace}.`
         : `Night Roll: d20 → ${rawFace}.`;
@@ -5248,6 +5496,20 @@ function advanceNightNow(g0: Game, depth = 0): Game {
       } else {
         g.nightLog.push({ title: "Night roll", text: `${rollBit}${watchBit} The roll was high. The city hates that this is comforting.` });
       }
+      if (vtId(g) === "H1-choir" && face >= 1 && face <= 4) {
+        for (const pl of g.players) {
+          if (!pl.alive || areaOf(pl.site) !== "docks") continue;
+          hurt(g, pl, 0, 1);
+          g.nightLog.push({ title: "Night roll", text: `${pl.name} hears the Bargemen's Choir. −1 Sanity.` });
+        }
+      }
+      if (vtId(g) === "G3-tonic" && (terror || dream) && face >= 1 && face <= 5) {
+        for (const pl of g.players) {
+          if (!pl.alive) continue;
+          pl.xp += 1;
+        }
+        g.nightLog.push({ title: "Night roll", text: "The Apothecary's Batch: +1 XP to each living investigator." });
+      }
       if (g.terror >= 10) {
         const walked: string[] = [];
         for (const p of g.players) {
@@ -5286,10 +5548,17 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         const warded = !!g.sites[id].ward;
         const w = worsen(g, id, true, false);
         if (warded) {
-          g.nightLog.push({ title: "Tonight's Omen", text: `${name} was warded. Tonight's Omen is stopped. The salt holds. The ward is spent.` });
+          const held = `Your Ward at ${name} held the line—the Omen broke against the chalk and passed into the river.`;
+          g.nightLog.push({ title: "Tonight's Omen", text: `${name} was warded. Tonight's Omen is stopped. The salt holds. The ward is spent. ${held}` });
+          g.notice = held;
+          for (const pl of g.players) if (pl.alive) journal(g, pl, held);
         } else {
-          const text = w.text ? `Tonight's Omen falls on ${name}. ${w.text}` : `Tonight's Omen falls on ${name}.`;
+          const kept = `The Omen kept its word at ${name}. The street darkened before the watch could reach it.`;
+          const text = w.text ? `Tonight's Omen falls on ${name}. ${w.text} ${kept}` : `Tonight's Omen falls on ${name}. ${kept}`;
           g.nightLog.push({ title: "Tonight's Omen", text: text.replace(/\s{2,}/g, " ").trim() });
+          for (const pl of g.players) if (pl.alive) journal(g, pl, kept);
+          markSiteScar(g, id, "scarred");
+          if (vtId(g) === "H2-mirror") addTerror(g, 1, "The Looking-Glass Alibi.");
           if (w.spread?.length) queueBreach(g, id, "Tonight's Omen opened it.");
         }
       }
@@ -5806,6 +6075,7 @@ export function debugJump(g0: Game, day: number, phase: "dawn" | "day" | "night"
   const d = Math.max(1, Math.min(9, Math.floor(Number(day)) || 1));
   g.day = d;
   g.act = d <= 3 ? 1 : d <= 6 ? 2 : 3;
+  maybeRevealVeiledTruth(g);
   g.phase = phase;
   g.modal = null;
   g.nightQ = [];
@@ -5967,10 +6237,10 @@ export function debugWeather(g0: Game, id: string): Game {
 export function debugSeason(g0: Game, id: string): Game {
   const g = clone(g0);
   if (g.screen !== "play" || !g.players.length) return g0;
-  const next = id === "cordon" || id === "banks" ? id : undefined;
+  const next = id === "cordon" || id === "banks" || id === "frost" || id === "gas" ? id : undefined;
   assignSeason(g, next);
   if (g.modal?.kind === "dawn") {
-    const lines = g.modal.lines.filter((l) => l !== CORDON_DAWN && l !== BANKS_DAWN);
+    const lines = g.modal.lines.filter((l) => l !== CORDON_DAWN && l !== BANKS_DAWN && l !== FROST_DAWN && l !== GAS_DAWN);
     pushSeasonDawn(g, lines);
     g.modal = { ...g.modal, lines };
     if (g.dawnPaper && g.dawnPaper.day === g.day) g.dawnPaper = { day: g.day, lines: [...lines] };
@@ -6520,6 +6790,7 @@ function finishNight(g: Game): Game {
   if (g.day >= 9) return finish(g, false, "London endures. You have won.");
   g.day += 1;
   g.act = g.day <= 3 ? 1 : g.day <= 6 ? 2 : 3;
+  maybeRevealVeiledTruth(g);
   g.phase = "dawn";
   const lines = applyDawn(g).filter((l) => l !== BRAVE_TOAST && !/you braved the dark/i.test(l));
   const later = doomWhy(g);
@@ -6655,9 +6926,11 @@ function applyDawn(g: Game): string[] {
       g.seed = w.seed;
       const same = w.item.id === g.weather.id;
       g.weather = { id: w.item.id, daysLeft: w.item.days };
+      if (g.season === "frost" && g.weather.id === "clear") g.weather.daysLeft += 1;
       lines.push(same ? lingerLine(w.item.id) : `The weather turns: ${w.item.name}.`);
     }
   }
+  maybeRevealVeiledTruth(g);
   if (g.day === 4 || g.day === 7) {
     g.docksBend = false;
     g.cityIgnore = false;
@@ -7026,14 +7299,18 @@ function doActionNow(g0: Game, id: string): Game {
     return g;
   }
   if (g.modal && !["help", "sheet", "journal", "case", "paper"].includes(g.modal.kind)) return g0;
+  if (id === "face") return openFaceNow(g);
   const p = P(g);
   if (!p.alive || p.passed) return g0;
   if (id === "pass" || (id === "travel" && p.hours < 1)) {
     if (!g.players.some((o) => o.alive && o.passed)) {
-      p.shillings += 1;
+      const lampCoin = g.season === "gas" ? 2 : 1;
+      p.shillings += lampCoin;
       g.firstPlayer = g.active;
-      log(g, `${p.name} passes first and takes the lamp. +1s. Purse ${p.shillings}s.`);
+      log(g, `${p.name} passes first and takes the lamp. +${lampCoin}s. Purse ${p.shillings}s.`);
+      if (vtId(g) === "H3-wick") heal(p, 0, 1);
     } else log(g, `${p.name} passes.`);
+    if (vtId(g) === "H3-wick" && p.hours <= 0) hurt(g, p, 0, 1);
     p.passed = true;
     g.modal = null;
     return endAction(g);
@@ -7319,6 +7596,7 @@ function forkNow(g0: Game, id: string): Game {
   const picked = g.modal.options.find((o) => o.id === id);
   if (picked?.blocked) return g0;
   if (id === "watch-sleep" || id === "watch-alone" || id === "watch-together") return chooseWatch(g, id);
+  if (id.startsWith("face-")) return settleFaceFork(g, id);
   if (id === "case-back") return backOutSpend(g);
   if (id === "phen-back") {
     const roll = g.pending;
@@ -7779,10 +8057,12 @@ function useRite(g: Game): Game {
     else {
       g.sites[p.site]!.ward = true;
       markWardFlag(p);
+      noteWardPlaced(g, p);
     }
   } else if (id === "ash") {
     g.sites[p.site]!.ward = true;
     markWardFlag(p);
+    noteWardPlaced(g, p);
     gainEv(g, p, "A", 1);
     if (g.terror >= 10) addTaint(g, p, 1);
   } else if (id === "line") {
@@ -7840,6 +8120,7 @@ function useRite(g: Game): Game {
     heal(p, 0, 2);
     g.sites[p.site]!.ward = true;
     markWardFlag(p);
+    noteWardPlaced(g, p);
     if (g.terror >= 10) hurt(g, p, 0, 1);
   } else if (id === "brawn") {
     heal(p, 3, 0);
@@ -7861,6 +8142,8 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
   if (has(p, "rest_plus") || skillOf(p, "medicine") >= 4) n += 1;
   if (which === "sanity" && has(p, "rest_sanity")) n += 1;
   if (p.companion?.id === "margaret") n += 2;
+  if (which === "health" && vtId(g) === "G2-ration") n += 1;
+  if (which === "sanity" && vtId(g) === "G3-tonic") n += 1;
   let scurvy = false;
   let kitNote = "";
   if (which === "health") {
@@ -7951,6 +8234,7 @@ export function itemPrice(g: Game, id: string): number {
   if (p.traits.includes("sg-debt") && areaOf(p.site) === "southwark" && siteOf(p.site).market) cost += 1;
   if (p.traits.includes("ap-debt") && areaOf(p.site) === "docks" && siteOf(p.site).market) cost += 1;
   if (p.flags.includes("dist-market")) cost += 1;
+  if (vtId(g) === "H1-crown") cost += 1;
   return cost;
 }
 
@@ -7959,6 +8243,7 @@ export function reagentCost(g: Game): number {
   let cost = 2;
   if (p.site === "L-DL1" || has(p, "reagent_cheap") || p.companion?.id === "gammage" || g.moods[areaOf(p.site)] === "hopeful") cost = 1;
   if (p.relics.includes("retort")) cost = Math.max(1, cost - 1);
+  if (vtId(g) === "G2-ration") cost += 1;
   if (p.traits.includes("sm-debt") && areaOf(p.site) === "docks") cost += 1;
   if ((p.traits.includes("ur-debt") || p.traits.includes("ag-debt")) && areaOf(p.site) === "whitechapel") cost += 1;
   if (p.traits.includes("kp-debt") && areaOf(p.site) === "southwark") cost += 1;
@@ -8179,6 +8464,7 @@ export function useItem(g0: Game, index: number): Game {
   } else if (id === "chalk") {
     g.sites[p.site]!.ward = true;
     markWardFlag(p);
+    noteWardPlaced(g, p);
     item.uses -= 1;
   } else if (id === "holy") {
     p.flags.push("holy");
@@ -8219,6 +8505,10 @@ export function performRitual(g0: Game, kind: "ward" | "cleanse" | "great"): Gam
   const st = g.sites[p.site]?.state ?? "normal";
   if (kind === "cleanse" && (st === "normal" || st === "sanctified")) return g0;
   if (kind === "cleanse" && g.flags.includes(`cleansed:${p.site}:${g.day}`)) return g0;
+  if (vtId(g) === "H3-oil" && !p.flags.includes("vt-oil-rite")) {
+    p.flags.push("vt-oil-rite");
+    gainEv(g, p, "A", 1);
+  }
   if (kind === "ward") {
     const paid = takeHours(g, p, quote.hours);
     p.reagents -= quote.reagent;
@@ -8227,6 +8517,7 @@ export function performRitual(g0: Game, kind: "ward" | "cleanse" | "great"): Gam
     if (strong(p, "s_reagent_heal")) heal(p, 1, 0);
     g.sites[p.site]!.ward = true;
     markWardFlag(p);
+    noteWardPlaced(g, p);
     if (has(p, "ward_sanity")) heal(p, 0, 1);
     const pr = g.pressures.find((x) => x.id === "P6" && x.site === p.site);
     if (pr) resolvePressure(g, p, pr.uid, true);
@@ -8374,6 +8665,8 @@ function deliverNow(g0: Game, id: string): Game {
   p.commissions = p.commissions.filter((x) => x !== id);
   const overseas = !isLondon(areaOf(p.site));
   g.flags = g.flags.filter((f) => !f.startsWith("reward-comm:"));
+  if (vtId(g) === "H2-names" && (areaOf(p.site) === "mayfair" || areaOf(p.site) === "city")) addStanding(g, p, areaOf(p.site), 1);
+  if (vtId(g) === "G1-beacon") addDeeds(g, p, 1, "The False Lighthouses");
   g.flags.push(`reward-comm:${id}`);
   g.modal = {
     kind: "fork",
@@ -8574,6 +8867,7 @@ function finalStandNow(g0: Game, choice: string): Game {
   parts.push({ n: -5, line: "−5 VP: the final stand" });
   grantDeeds(g, p, parts);
   addTerror(g, 1, `${p.name} is lost.`);
+  markSiteScar(g, p.site, "scarred");
   journal(g, p, p.health <= 0 ? "The body finishes its argument." : "The mind leaves the room and does not come back.");
   if (g.terror >= 15 || g.flags.some((f) => f.startsWith("doom:"))) {
     p.alive = false;
@@ -8839,6 +9133,295 @@ export function closePaper(g0: Game): Game {
   return g;
 }
 
+export function lampSites(g: Game): string[] {
+  const p = g.players[g.active];
+  if (!p || g.phase !== "day" || p.hours < 1 || p.atSea || p.passed) return [];
+  return [...new Set(links(g, p.site).map((l) => l.to).filter((id) => isLondon(siteOf(id).area)))];
+}
+
+function faceRec(g: Game, id: FaceId) {
+  return ensureFaces(g).byId[id]!;
+}
+
+function faceFavourFree(rec: { stance: FaceStance; uncovered: boolean; resolved: boolean }) {
+  return rec.stance === "steadfast" && rec.uncovered && rec.resolved;
+}
+
+function openFaceNow(g: Game): Game {
+  const p = P(g);
+  const def = faceAtSite(p.site);
+  if (!def || p.hours < 1) return g;
+  const rec = faceRec(g, def.id);
+  if (rec.closed) return g;
+  rec.visits += 1;
+  g.modal = { kind: "face", faceId: def.id };
+  return g;
+}
+
+export function closeFace(g0: Game): Game {
+  const g = clone(g0);
+  if (g.modal?.kind !== "face") return g0;
+  g.modal = null;
+  return g;
+}
+
+export function faceFavour(g0: Game, which?: "sell" | "buy"): Game {
+  return vpCall(g0, () => faceFavourNow(g0, which));
+}
+function faceFavourNow(g0: Game, which?: "sell" | "buy"): Game {
+  const g = clone(g0);
+  const modal = g.modal;
+  if (!modal || modal.kind !== "face") return g0;
+  const p = P(g);
+  const def = FACE_BY_ID[modal.faceId];
+  const rec = faceRec(g, modal.faceId);
+  if (!def || rec.closed || rec.lastUsedDay === g.day || p.hours < 1) return g0;
+  const cheap = faceFavourFree(rec);
+  if (def.id === "crouch") {
+    if (!cheap && p.shillings < 1) return g0;
+    takeHours(g, p, 1);
+    if (!cheap) loseMoney(p, 1);
+    gainEv(g, p, "T", 1);
+    if (!p.flags.includes("crouch-ride")) p.flags.push("crouch-ride");
+    rec.lastUsedDay = g.day;
+    journal(g, p, "Barnaby Crouch takes the shortcut. +1 Testimony. The next Travel leg today costs no Hours.");
+    g.modal = null;
+    return endAction(g);
+  }
+  if (def.id === "finch") {
+    if (!cheap && p.shillings < 1) return g0;
+    takeHours(g, p, 1);
+    if (!cheap) loseMoney(p, 1);
+    heal(p, 0, 2);
+    const before = g.standing.mayfair?.[p.id] ?? 0;
+    addStanding(g, p, "mayfair", 1);
+    const after = g.standing.mayfair?.[p.id] ?? 0;
+    if (after <= before) gainEv(g, p, "T", 1);
+    rec.lastUsedDay = g.day;
+    journal(g, p, after > before ? "Nellie Finch's posy steadies the nerves. +2 Sanity, +1 Standing in Mayfair & Belgravia." : "Nellie Finch's posy steadies the nerves. +2 Sanity, +1 Testimony.");
+    g.modal = null;
+    return endAction(g);
+  }
+  if (def.id === "holt") {
+    takeHours(g, p, 1);
+    heal(p, 0, cheap ? 2 : 1);
+    p.reagents += 1;
+    rec.lastUsedDay = g.day;
+    journal(g, p, cheap ? "Reverend Holt blesses the chalk. +2 Sanity, +1 Reagent." : "Reverend Holt blesses the chalk. +1 Sanity, +1 Reagent.");
+    g.modal = null;
+    return endAction(g);
+  }
+  if (which === "sell") {
+    const keys = (["T", "F", "C"] as const).filter((k) => (k === "C" ? chartHave(p) : p.evidence[k]) > 0);
+    if (!keys.length) return g0;
+    const pickKey = keys.sort((a, b) => (b === "C" ? chartHave(p) : p.evidence[b]) - (a === "C" ? chartHave(p) : p.evidence[a]))[0]!;
+    takeHours(g, p, 1);
+    gainEv(g, p, pickKey, -1);
+    p.shillings += cheap ? 4 : 3;
+    p.reagents += 1;
+    rec.lastUsedDay = g.day;
+    journal(g, p, `Gideon Brass buys a spare lead. +${cheap ? 4 : 3}s, +1 Reagent.`);
+    g.modal = null;
+    return endAction(g);
+  }
+  if (which === "buy") {
+    const cost = cheap ? 1 : 2;
+    if (p.shillings < cost) return g0;
+    takeHours(g, p, 1);
+    loseMoney(p, cost);
+    gainEv(g, p, "A", 1);
+    p.xp += 1;
+    rec.lastUsedDay = g.day;
+    journal(g, p, `Gideon Brass sells a pawned curiosity. −${cost}s, +1 Arcane, +1 XP.`);
+    g.modal = null;
+    return endAction(g);
+  }
+  return g0;
+}
+
+export function faceRead(g0: Game): Game {
+  const g = clone(g0);
+  const modal = g.modal;
+  if (!modal || modal.kind !== "face") return g0;
+  const p = P(g);
+  const def = FACE_BY_ID[modal.faceId];
+  const rec = faceRec(g, modal.faceId);
+  if (!def || rec.resolved || rec.closed || p.hours < 1) return g0;
+  g.modal = {
+    kind: "roll",
+    title: `Read ${def.short}`,
+    flavor: "Watch the hands, the tray, the ledger. The manner tells more than the greeting.",
+    approaches: [
+      { id: "A", label: "Read the street in them", test: { stat: "PER", skill: "investigation", diff: 0 }, full: [], complicated: [], failure: [], stakeText: { full: "The stance is uncovered.", complicated: "The stance is uncovered.", failure: "The manner stays closed." } },
+      { id: "B", label: "Draw them out in talk", test: { stat: "CHA", skill: "etiquette", diff: 0 }, full: [], complicated: [], failure: [], stakeText: { full: "The stance is uncovered.", complicated: "The stance is uncovered.", failure: "The manner stays closed." } },
+    ],
+    ctx: { type: "face", faceId: def.id },
+    toll: { hours: 1 },
+  };
+  return g;
+}
+
+function settleFaceFail(g: Game, p: Player, faceId: FaceId, outcome: "full" | "complicated" | "failure", notes: string[]) {
+  if (outcome !== "failure") return;
+  const rec = faceRec(g, faceId);
+  if (rec.stance !== "compromised" || g.flags.includes(`face-burn:${faceId}`)) return;
+  g.flags.push(`face-burn:${faceId}`);
+  hurt(g, p, 0, 1);
+  addTerror(g, 1, "Something behind their eyes noticed you looking.");
+  notes.push("Something behind their eyes noticed you looking. −1 Sanity, +1 Terror.");
+}
+
+function settleFaceRead(g: Game, faceId: FaceId, outcome: "full" | "complicated" | "failure"): Game {
+  const p = P(g);
+  const def = FACE_BY_ID[faceId];
+  const rec = faceRec(g, faceId);
+  if (!def) {
+    g.modal = null;
+    return endAction(g);
+  }
+  if (outcome === "failure") {
+    g.modal = null;
+    return endAction(g);
+  }
+  rec.uncovered = true;
+  journal(g, p, `${def.short} is ${rec.stance}.`);
+  if (rec.stance === "steadfast") {
+    rec.resolved = true;
+    addStanding(g, p, def.area, 1);
+    addDeeds(g, p, 1, `${def.short} is Steadfast`);
+    g.notice = `${def.short} is Steadfast. +1 Standing, +1 VP, and their favour now comes cheaper.`;
+    g.modal = null;
+    return endAction(g);
+  }
+  if (rec.stance === "desperate") {
+    g.modal = {
+      kind: "fork",
+      title: `${def.name} — Desperate`,
+      text: "The debt is written on them. You can settle it, or press for what they know.",
+      options: [
+        { id: "face-settle", label: "Settle their debt (2s)", detail: "+2 VP, +1 Standing here, +1 Testimony.", blocked: p.shillings < 2 ? "Needs 2s." : undefined },
+        { id: "face-press", label: "Press them for what they know", detail: "+2 Evidence, +1 VP, −1 Standing here." },
+      ],
+    };
+    g.flags = g.flags.filter((f) => !f.startsWith("face-open:"));
+    g.flags.push(`face-open:${faceId}`);
+    return g;
+  }
+  g.modal = {
+    kind: "fork",
+    title: `${def.name} — Compromised`,
+    text: "Something has a hold on them. Break it, or expose them to the parish.",
+    options: [
+      { id: "face-break", label: "Break the hold (1 Reagent)", detail: "Terror −1, +3 VP.", blocked: p.reagents < 1 ? "Needs 1 Reagent." : undefined },
+      { id: "face-expose", label: "Expose them to the parish", detail: "+2 VP, +1 Standing here. Their favour closes." },
+    ],
+  };
+  g.flags = g.flags.filter((f) => !f.startsWith("face-open:"));
+  g.flags.push(`face-open:${faceId}`);
+  return g;
+}
+
+function settleFaceFork(g: Game, id: string): Game {
+  const p = P(g);
+  const flag = g.flags.find((f) => f.startsWith("face-open:"));
+  const faceId = (flag?.slice("face-open:".length) ?? "") as FaceId;
+  const def = FACE_BY_ID[faceId];
+  if (!def) {
+    g.modal = null;
+    return endAction(g);
+  }
+  const rec = faceRec(g, faceId);
+  g.flags = g.flags.filter((f) => !f.startsWith("face-open:"));
+  if (id === "face-settle") {
+    if (p.shillings < 2) return g;
+    loseMoney(p, 2);
+    rec.stance = "steadfast";
+    rec.resolved = true;
+    addDeeds(g, p, 2, `${def.short}'s debt is settled`);
+    addStanding(g, p, def.area, 1);
+    gainEv(g, p, "T", 1);
+    journal(g, p, `${def.short}'s debt is settled. They stand easier.`);
+  } else if (id === "face-press") {
+    rec.resolved = true;
+    if (faceId === "crouch") {
+      gainEv(g, p, "T", 1);
+      gainEv(g, p, "C", 1);
+    } else if (faceId === "finch") gainEv(g, p, "T", 2);
+    else if (faceId === "holt") {
+      gainEv(g, p, "A", 1);
+      gainEv(g, p, "F", 1);
+    } else {
+      gainEv(g, p, "C", 1);
+      gainEv(g, p, "A", 1);
+    }
+    addDeeds(g, p, 1, `${def.short} is pressed`);
+    addStanding(g, p, def.area, -1);
+    journal(g, p, `${def.short} gives up what they know, and likes you less for asking.`);
+  } else if (id === "face-break") {
+    if (p.reagents < 1) return g;
+    p.reagents -= 1;
+    rec.stance = "steadfast";
+    rec.resolved = true;
+    addTerror(g, -1, "The hold is broken.");
+    addDeeds(g, p, 3, `${def.short} is freed`);
+    journal(g, p, `${def.short} is free of the hold. The parish can breathe.`);
+  } else if (id === "face-expose") {
+    rec.resolved = true;
+    rec.closed = true;
+    addDeeds(g, p, 2, `${def.short} is exposed`);
+    addStanding(g, p, def.area, 1);
+    journal(g, p, `${def.short} is exposed to the parish. Their door stays shut.`);
+  } else return g;
+  g.modal = null;
+  return endAction(g);
+}
+
+export function debugJumpFace(g0: Game, faceId: string): Game {
+  const g = clone(g0);
+  const def = FACE_BY_ID[faceId as FaceId];
+  if (!def || g.screen !== "play") return g0;
+  ensureFaces(g);
+  const p = g.players[g.active];
+  if (!p) return g0;
+  p.site = def.site;
+  p.atSea = false;
+  if (!p.visited.includes(def.site)) p.visited.push(def.site);
+  g.phase = "day";
+  g.modal = null;
+  return g;
+}
+
+export function debugResetFaceCooldown(g0: Game): Game {
+  const g = clone(g0);
+  if (!g.faces) return g;
+  for (const id of FACE_IDS) g.faces.byId[id]!.lastUsedDay = 0;
+  return g;
+}
+
+export function debugTriggerVeiled(g0: Game): Game {
+  const g = clone(g0);
+  if (!g.veiledTruth) {
+    const rolled = rollVeiledTruth(veiledScenario(g), g.seed);
+    g.seed = rolled.seed;
+    g.veiledTruth = { id: rolled.id, revealed: false };
+  }
+  g.veiledTruth.revealed = false;
+  g.act = g.act < 2 ? 2 : g.act;
+  maybeRevealVeiledTruth(g);
+  return g;
+}
+
+export function debugCycleVeiled(g0: Game): Game {
+  const g = clone(g0);
+  const current = veiledTruthById(g.veiledTruth?.id);
+  const key = (current?.scenarioId ?? g.heartId) as keyof typeof VEILED_TRUTHS;
+  const list = VEILED_TRUTHS[key] ?? VEILED_TRUTHS.H1;
+  const at = Math.max(0, list.findIndex((t) => t.id === g.veiledTruth?.id));
+  const next = list[(at + 1) % list.length]!;
+  g.veiledTruth = { id: next.id, revealed: g.veiledTruth?.revealed ?? false, revealedDay: g.veiledTruth?.revealedDay };
+  return g;
+}
+
 export function notePreviewTerms(g0: Game): Game {
   const g = clone(g0);
   const modal = g.modal;
@@ -8868,7 +9451,7 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   const siteBase = s.actionHours + (crowd ? 1 : 0) + wait;
   const siteHours = paidHours(g, siteBase, p);
   const exposedSleep = !safeHere(g, p);
-  const passDetail = `${tonightOdds(g, p)} The first to pass takes the lamp and 1s.`;
+  const passDetail = `${tonightOdds(g, p)} The first to pass takes the lamp and ${g.season === "gas" ? "2s" : "1s"}.`;
   const siteOn = !siteUsedToday(p) && p.hours >= siteHours && st?.state !== "abandoned";
   const bankText = g.season === "banks" && p.site === "L-TC1" ? "Deposit purse into the vault, or take a loan of 9s to be repaid as 12s." : s.actionText;
   const loanLocked = siteUsedToday(p) && p.loan > 0 && s.approaches.some((a) => a.full.some((e) => e.op === "loan"));
@@ -8959,6 +9542,11 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   const holdOn = p.hours >= 1 && !!s.holding && p.holdings.length < 3 && !g.holdingSites[p.site];
   const holdDetail = !s.holding ? "nothing here to acquire" : p.holdings.length >= 3 ? "already hold three" : g.holdingSites[p.site] ? "already acquired here" : p.hours < 1 ? "needs 1 hour" : "1 hour, the listed price.";
   add("holding", "Acquire a holding", holdDetail, holdOn);
+  const faceHere = faceAtSite(p.site);
+  if (faceHere) {
+    const rec = g.faces?.byId[faceHere.id];
+    if (!rec?.closed) add("face", `Visit ${faceHere.name}`, "1h · Familiar Face", p.hours >= 1);
+  }
   const riteDef = PROF_BY_ID[p.professionId]?.rite;
   const riteName = riteDef?.name ?? "Rite";
   const paper = !!riteDef && riteDef.id === "warrant" && p.traits.includes("in-paper");

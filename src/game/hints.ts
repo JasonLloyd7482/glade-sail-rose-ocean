@@ -86,3 +86,7 @@ export function subscribeHints(fn: () => void): () => void {
 export function hintById(id: string) {
   return HINTS.find((h) => h.id === id) ?? null;
 }
+
+export function hintsSnapshot(): string {
+  return readDismissed().join(",");
+}

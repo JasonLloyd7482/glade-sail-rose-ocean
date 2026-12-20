@@ -50,7 +50,7 @@ import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.402";
+const VER = "1.403";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -372,7 +372,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1154,7 +1154,7 @@ export function GameApp() {
   }
 
   if (game.screen === "create" && game.draft) {
-    return <Create game={game} go={go} stars={stars} setStars={setStars} tossing={tossCreate} onAskCancel={() => setTossCreate(true)} onKeep={() => setTossCreate(false)} onDiscard={cancelDraft} />;
+    return <Create game={game} go={go} stars={stars} setStars={setStars} tossing={tossCreate} onAskCancel={() => setTossCreate(true)} onKeep={() => setTossCreate(false)} onDiscard={cancelDraft} onReturnSlots={() => setView("slots")} />;
   }
 
   if (game.screen === "epilogue" && game.result) {
@@ -1590,7 +1590,7 @@ function CallingStarts({ id }: { id: string }) {
   );
 }
 
-function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDiscard }: { game: Game; go: (fn: (g: Game) => Game) => void; stars: boolean; setStars: (v: boolean) => void; tossing: boolean; onAskCancel: () => void; onKeep: () => void; onDiscard: () => void }) {
+function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDiscard, onReturnSlots }: { game: Game; go: (fn: (g: Game) => Game) => void; stars: boolean; setStars: (v: boolean) => void; tossing: boolean; onAskCancel: () => void; onKeep: () => void; onDiscard: () => void; onReturnSlots: () => void }) {
   const d = game.draft as Draft;
   const prof = d.professionId ? PROF_BY_ID[d.professionId] : undefined;
   const offers = heirOffers(game);
@@ -1647,9 +1647,14 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             );
           })}
           {successor || Object.keys(game.sites ?? {}).length > 0 ? null : (
+            <>
             <button type="button" className="min-h-11 px-3 font-display text-sm text-parchment-dim" onClick={onAskCancel}>
               Cancel
             </button>
+            <button type="button" className="min-h-11 px-3 font-display text-sm text-parchment-dim" onClick={onReturnSlots}>
+              Back to Save slots (keep draft)
+            </button>
+            </>
           )}
         </div>
         {tossing ? <DiscardAsk onNo={onKeep} onYes={onDiscard} /> : null}

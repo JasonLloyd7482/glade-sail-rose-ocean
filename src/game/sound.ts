@@ -14,7 +14,17 @@ export type Sfx =
   | "dawn"
   | "dusk"
   | "night"
-  | "heir";
+  | "heir"
+  | "ward"
+  | "breach"
+  | "veiled"
+  | "face";
+
+export interface AmbienceContext {
+  weatherId: string;
+  terror: number;
+  district: string;
+}
 
 const KEY = "londonhorror.audio.v1";
 const DEFAULTS = { sound: true, ambience: false };
@@ -29,7 +39,12 @@ let unlockBound = false;
 let lastName: Sfx | "" = "";
 let lastAt = 0;
 let weatherId = "fog";
-let ambience: { stop: () => void } | null = null;
+let terrorNow = 0;
+let districtNow = "whitechapel";
+let ambience: {
+  stop: () => void;
+  apply: () => void;
+} | null = null;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -217,10 +232,16 @@ function synth(name: Sfx, audio: AudioContext) {
     return;
   }
   if (name === "nat12") {
-    playTone(audio, t, 1.1, 196, 0.14, "sine");
-    playTone(audio, t, 0.9, 196 * 1.47, 0.06, "sine");
-    playTone(audio, t, 0.7, 196 * 2.31, 0.04, "triangle");
-    playNoise(audio, t, 0.18, 0.1, 900, 0.7, "highpass");
+    playNoise(audio, t, 0.065, 0.14, 2600, 1.8, "bandpass");
+    playTone(audio, t, 0.95, 523.25, 0.12, "triangle", (osc) => {
+      osc.frequency.setValueAtTime(523.25, t);
+      osc.frequency.linearRampToValueAtTime(498, t + 0.95);
+    });
+    playTone(audio, t, 0.8, 740, 0.07, "sine", (osc) => {
+      osc.frequency.setValueAtTime(740, t);
+      osc.frequency.linearRampToValueAtTime(712, t + 0.8);
+    });
+    playTone(audio, t, 0.42, 1115, 0.05, "sine");
     return;
   }
   if (name === "page") {
@@ -245,8 +266,12 @@ function synth(name: Sfx, audio: AudioContext) {
     return;
   }
   if (name === "terror12") {
-    playTone(audio, t, 0.75, 220, 0.13, "sine");
-    playTone(audio, t, 0.6, 220 * 2.02, 0.045, "sine");
+    playTone(audio, t, 0.65, 246.94, 0.13, "sine");
+    playTone(audio, t, 0.5, 246.94 * 2.02, 0.05, "sine");
+    playTone(audio, t, 0.35, 246.94 * 3.01, 0.025, "triangle");
+    playTone(audio, t + 0.36, 0.95, 185.0, 0.14, "sine");
+    playTone(audio, t + 0.36, 0.75, 185.0 * 2.02, 0.055, "sine");
+    playTone(audio, t + 0.36, 0.8, 92.5, 0.06, "sine");
     return;
   }
   if (name === "dawn") {
@@ -269,7 +294,53 @@ function synth(name: Sfx, audio: AudioContext) {
   if (name === "heir") {
     playTone(audio, t + 0.5, 1.2, 147, 0.12, "sine");
     playTone(audio, t + 0.5, 0.9, 147 * 2.01, 0.04, "sine");
+    return;
   }
+  if (name === "ward") {
+    playNoise(audio, t, 0.16, 0.11, 1950, 1.3, "bandpass");
+    playTone(audio, t + 0.04, 0.38, 440, 0.1, "triangle");
+    playTone(audio, t + 0.06, 0.34, 659.25, 0.08, "sine");
+    return;
+  }
+  if (name === "breach") {
+    playTone(audio, t, 0.48, 84, 0.15, "sine", (osc) => {
+      osc.frequency.setValueAtTime(84, t);
+      osc.frequency.exponentialRampToValueAtTime(46, t + 0.48);
+    });
+    playNoise(audio, t, 0.36, 0.1, 260, 0.7, "lowpass");
+    return;
+  }
+  if (name === "veiled") {
+    playTone(audio, t, 1.1, 146.83, 0.1, "sine", (_osc, g) => {
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.1, t + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    });
+    playTone(audio, t, 1.1, 220, 0.08, "sine");
+    playTone(audio, t, 1.1, 293.66, 0.07, "sine");
+    return;
+  }
+  if (name === "face") {
+    playTone(audio, t, 0.12, 1318.5, 0.1, "sine");
+    playTone(audio, t + 0.05, 0.16, 1975.5, 0.08, "sine");
+  }
+}
+
+function weatherBed(id: string) {
+  if (id === "rain") return { type: "bandpass" as BiquadFilterType, freq: 1120, q: 0.65, gain: 0.038 };
+  if (id === "storm") return { type: "bandpass" as BiquadFilterType, freq: 920, q: 0.6, gain: 0.042 };
+  if (id === "drizzle") return { type: "bandpass" as BiquadFilterType, freq: 1650, q: 0.85, gain: 0.024 };
+  if (id === "fog") return { type: "lowpass" as BiquadFilterType, freq: 320, q: 0.5, gain: 0.03 };
+  if (id === "smog") return { type: "lowpass" as BiquadFilterType, freq: 260, q: 0.5, gain: 0.032 };
+  return { type: "bandpass" as BiquadFilterType, freq: 640, q: 0.6, gain: 0.018 };
+}
+
+function rampParam(param: AudioParam, value: number, audio: AudioContext) {
+  const now = audio.currentTime;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(param.value, now);
+  param.linearRampToValueAtTime(value, now + 0.45);
 }
 
 function stopAmbience() {
@@ -293,35 +364,163 @@ function startAmbience() {
   } catch {
     return;
   }
-  stopAmbience();
+  if (ambience) {
+    ambience.apply();
+    return;
+  }
   try {
     const src = audio.createBufferSource();
     src.buffer = noiseBuffer(audio, 2.4);
     src.loop = true;
     const filter = audio.createBiquadFilter();
-    const wet = weatherId === "rain" || weatherId === "fog";
-    filter.type = wet ? "bandpass" : "lowpass";
-    filter.frequency.value = wet ? 900 : 280;
-    filter.Q.value = wet ? 0.7 : 0.5;
-    const g = audio.createGain();
-    g.gain.value = 0.045;
+    const weatherGain = audio.createGain();
+    const master = audio.createGain();
+    master.gain.value = 0.055;
     src.connect(filter);
-    filter.connect(g);
-    g.connect(audio.destination);
+    filter.connect(weatherGain);
+    weatherGain.connect(master);
+
+    const rumbleSrc = audio.createBufferSource();
+    rumbleSrc.buffer = noiseBuffer(audio, 2.4);
+    rumbleSrc.loop = true;
+    const rumbleFilter = audio.createBiquadFilter();
+    rumbleFilter.type = "lowpass";
+    rumbleFilter.frequency.value = 95;
+    const rumbleGain = audio.createGain();
+    rumbleGain.gain.value = 0;
+    rumbleSrc.connect(rumbleFilter);
+    rumbleFilter.connect(rumbleGain);
+    rumbleGain.connect(master);
+    const rumbleLfo = audio.createOscillator();
+    rumbleLfo.frequency.value = 0.12;
+    const rumbleDepth = audio.createGain();
+    rumbleDepth.gain.value = 0;
+    rumbleLfo.connect(rumbleDepth);
+    rumbleDepth.connect(rumbleGain.gain);
+
+    const horn = audio.createOscillator();
+    horn.type = "sine";
+    horn.frequency.value = 110;
+    const hornGain = audio.createGain();
+    hornGain.gain.value = 0;
+    horn.connect(hornGain);
+    hornGain.connect(master);
+
+    const tideSrc = audio.createBufferSource();
+    tideSrc.buffer = noiseBuffer(audio, 2.4);
+    tideSrc.loop = true;
+    const tideFilter = audio.createBiquadFilter();
+    tideFilter.type = "lowpass";
+    tideFilter.frequency.value = 220;
+    const tideGain = audio.createGain();
+    tideGain.gain.value = 0;
+    tideSrc.connect(tideFilter);
+    tideFilter.connect(tideGain);
+    tideGain.connect(master);
+    const tideLfo = audio.createOscillator();
+    tideLfo.frequency.value = 0.18;
+    const tideDepth = audio.createGain();
+    tideDepth.gain.value = 0;
+    tideLfo.connect(tideDepth);
+    tideDepth.connect(tideGain.gain);
+
+    const lampA = audio.createOscillator();
+    lampA.type = "sine";
+    lampA.frequency.value = 120;
+    const lampAGain = audio.createGain();
+    lampAGain.gain.value = 0;
+    lampA.connect(lampAGain);
+    lampAGain.connect(master);
+    const lampB = audio.createOscillator();
+    lampB.type = "sine";
+    lampB.frequency.value = 240;
+    const lampBGain = audio.createGain();
+    lampBGain.gain.value = 0;
+    lampB.connect(lampBGain);
+    lampBGain.connect(master);
+
+    const draft = audio.createOscillator();
+    draft.type = "sine";
+    draft.frequency.value = 185;
+    const draftGain = audio.createGain();
+    draftGain.gain.value = 0;
+    draft.connect(draftGain);
+    draftGain.connect(master);
+
+    const dread = audio.createOscillator();
+    dread.type = "sine";
+    dread.frequency.value = 55;
+    const dreadGain = audio.createGain();
+    dreadGain.gain.value = 0;
+    dread.connect(dreadGain);
+    dreadGain.connect(master);
+    const dreadLfo = audio.createOscillator();
+    dreadLfo.frequency.value = 0.35;
+    const dreadDepth = audio.createGain();
+    dreadDepth.gain.value = 0;
+    dreadLfo.connect(dreadDepth);
+    dreadDepth.connect(dreadGain.gain);
+
+    master.connect(audio.destination);
     src.start();
+    rumbleSrc.start();
+    tideSrc.start();
+    rumbleLfo.start();
+    tideLfo.start();
+    horn.start();
+    lampA.start();
+    lampB.start();
+    draft.start();
+    dread.start();
+    dreadLfo.start();
+
+    const apply = () => {
+      const bed = weatherBed(weatherId);
+      filter.type = bed.type;
+      rampParam(filter.frequency, bed.freq, audio);
+      filter.Q.value = bed.q;
+      rampParam(weatherGain.gain, bed.gain, audio);
+      const storm = weatherId === "storm";
+      rampParam(rumbleGain.gain, storm ? 0.012 : 0, audio);
+      rampParam(rumbleDepth.gain, storm && !reducedMotion() ? 0.006 : 0, audio);
+      const docks = districtNow === "docks";
+      const lamps = districtNow === "mayfair" || districtNow === "city";
+      const alleys = districtNow === "whitechapel" || districtNow === "southwark";
+      rampParam(hornGain.gain, docks ? 0.008 : 0, audio);
+      rampParam(tideGain.gain, docks ? 0.006 : 0, audio);
+      rampParam(tideDepth.gain, docks && !reducedMotion() ? 0.003 : 0, audio);
+      rampParam(lampAGain.gain, lamps ? 0.006 : 0, audio);
+      rampParam(lampBGain.gain, lamps ? 0.003 : 0, audio);
+      rampParam(draftGain.gain, alleys ? 0.008 : 0, audio);
+      if (terrorNow >= 12) {
+        dreadLfo.frequency.value = 0.42;
+        rampParam(dreadGain.gain, 0.016, audio);
+        rampParam(dreadDepth.gain, reducedMotion() ? 0 : 0.006, audio);
+      } else if (terrorNow >= 10) {
+        dreadLfo.frequency.value = 0.35;
+        rampParam(dreadGain.gain, 0.011, audio);
+        rampParam(dreadDepth.gain, reducedMotion() ? 0 : 0.004, audio);
+      } else {
+        rampParam(dreadGain.gain, 0, audio);
+        rampParam(dreadDepth.gain, 0, audio);
+      }
+    };
+    apply();
     ambience = {
+      apply,
       stop: () => {
-        try {
-          src.stop();
-        } catch {
-          /* already stopped */
-        }
-        try {
-          src.disconnect();
-          filter.disconnect();
-          g.disconnect();
-        } catch {
-          /* already disconnected */
+        const nodes: AudioNode[] = [src, rumbleSrc, tideSrc, rumbleLfo, tideLfo, horn, lampA, lampB, draft, dread, dreadLfo, filter, weatherGain, rumbleFilter, rumbleGain, rumbleDepth, hornGain, tideFilter, tideGain, tideDepth, lampAGain, lampBGain, draftGain, dreadGain, dreadDepth, master];
+        for (const node of nodes) {
+          try {
+            if ("stop" in node && typeof (node as OscillatorNode).stop === "function") (node as OscillatorNode).stop();
+          } catch {
+            /* already stopped */
+          }
+          try {
+            node.disconnect();
+          } catch {
+            /* already disconnected */
+          }
         }
       },
     };
@@ -347,13 +546,20 @@ function onVis() {
   }
 }
 
-export function setAmbienceWeather(id: string) {
-  weatherId = id || "fog";
+export function setAmbienceContext(ctxIn: AmbienceContext): void {
+  weatherId = ctxIn.weatherId || "fog";
+  terrorNow = ctxIn.terror || 0;
+  districtNow = ctxIn.district || "whitechapel";
   try {
-    if (ambience) startAmbience();
+    if (ambience) ambience.apply();
+    else if (prefs.sound && prefs.ambience && unlocked) startAmbience();
   } catch {
     /* ignore */
   }
+}
+
+export function setAmbienceWeather(id: string) {
+  setAmbienceContext({ weatherId: id || "fog", terror: terrorNow, district: districtNow });
 }
 
 export function unlockAudio(): void {

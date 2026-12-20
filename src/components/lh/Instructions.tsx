@@ -364,6 +364,29 @@ export const MANUAL_PAGES: ManualPage[] = [
       "Watch the Terror notches at 8 and 12.",
     ],
   },
+  taught({
+    id: 14,
+    title: "Faces, Omens & The Veiled Truth",
+    note: "The city keeps a second set of names.",
+    sections: [
+      {
+        heading: "Familiar Faces & Stances",
+        text: "Four Londoners hold regular corners across the city (London Bridge Terminus, The Belgravia Salon, Christ Church Spitalfields, and West India Docks). Visit once a day for a favour, and choose Read their manner to learn whether they are Steadfast, Desperate, or Compromised.",
+      },
+      {
+        heading: "Visible Omen Intent & Living Ink Scars",
+        text: "When the Omen chooses a London site, a crescent seal marks it on the map for the day. Place a Ward before nightfall to turn it aside. Wards, Breaches, and losses leave lasting ink marks on the map as the case unfolds.",
+      },
+      {
+        heading: "The Veiled Truth",
+        text: "Every scenario conceals one of three back-half twists. When Act II begins or Terror reaches 6, the truth surfaces in the Morning Chronicle and shifts the city's rules for the rest of the run.",
+      },
+      {
+        heading: "Pocket Glossary",
+        text: "Tap any dotted-underline term—or press Glossary on the board—to open an 1856 pocket reference card at any time.",
+      },
+    ],
+  }),
 ];
 
 const LOOP = [

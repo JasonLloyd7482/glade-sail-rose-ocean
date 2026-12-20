@@ -492,6 +492,29 @@ export interface RollView {
   glitch?: string;
 }
 
+export type FaceId = "crouch" | "finch" | "holt" | "brass";
+export type FaceStance = "steadfast" | "desperate" | "compromised";
+
+export interface FaceRecord {
+  id: FaceId;
+  stance: FaceStance;
+  uncovered: boolean;
+  resolved: boolean;
+  closed?: boolean;
+  lastUsedDay: number;
+  visits: number;
+}
+
+export interface FacesState {
+  byId: Record<FaceId, FaceRecord>;
+}
+
+export interface VeiledTruthState {
+  id: string;
+  revealed: boolean;
+  revealedDay?: number;
+}
+
 export type RollCtx =
   | { type: "encounter" }
   | { type: "site" }
@@ -505,7 +528,8 @@ export type RollCtx =
   | { type: "antagonist"; antId: string }
   | { type: "horror" }
   | { type: "shadow"; antId: string }
-  | { type: "calm" };
+  | { type: "calm" }
+  | { type: "face"; faceId: FaceId };
 
 export type Modal =
   | { kind: "help" }
@@ -513,6 +537,7 @@ export type Modal =
   | { kind: "journal" }
   | { kind: "case" }
   | { kind: "paper" }
+  | { kind: "face"; faceId: FaceId }
   | { kind: "travel" }
   | { kind: "market" }
   | { kind: "rest" }
@@ -581,7 +606,7 @@ export interface Game {
   active: number;
   weather: { id: string; daysLeft: number };
   /** One London season for this run. Saves from before v1.322 omit it and play with none. */
-  season?: "cordon" | "banks";
+  season?: "cordon" | "banks" | "frost" | "gas";
   sites: Record<string, SiteRuntime>;
   hidden: Record<string, boolean>;
   moods: Record<string, string>;
@@ -634,6 +659,12 @@ export interface Game {
   flags: string[];
   /** Today's Morning Chronicle, kept so it can be reread. Older saves omit it. */
   dawnPaper?: { day: number; lines: string[] };
+  /** Familiar Faces. Older saves omit this and initialize on first visit. */
+  faces?: FacesState;
+  /** Living ink scars on London sites. Older saves omit this. */
+  siteScars?: Record<string, ("warded" | "breached" | "scarred")[]>;
+  /** Hidden back-half twist. Older saves omit this. */
+  veiledTruth?: VeiledTruthState;
 }
 
 export interface Draft {
