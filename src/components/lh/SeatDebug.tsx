@@ -665,7 +665,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <option value="freeze">The Thames Freeze</option>
               <option value="dissolution">The Parliament Dissolution</option>
             </select>
-            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.407 Helpers</p>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.408 Helpers</p>
             <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetSeason(g, "freeze"))}>
               Set Season: Freeze
             </button>

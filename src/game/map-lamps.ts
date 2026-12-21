@@ -11,6 +11,10 @@ export const STREET: Record<string, string> = {
   southwark: "The Borough throws theatre-light onto graves that were never blessed.",
 };
 
+export const SITE_STREET: Record<string, string> = {
+  "L-MB2": "The Carlton's steps are swept by a porter who knows every member, and several who only pretend.",
+};
+
 const EFFECT: Record<SiteStateName, string> = {
   normal: "Calm. No extra peril from the street.",
   tense: "Hostile encounters here are one harder.",

@@ -2,7 +2,7 @@ import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, ha
 import { faceAtSite, faceBadgeStatus } from "@/game/faces";
 import { TermPill } from "@/components/lh/GlossarySheet";
 import { AREA_NAME, LONDON, STATE_LABEL, TYPE_LABEL } from "@/game/labels";
-import { lampOf, moodName, stateEffect, STREET } from "@/game/map-lamps";
+import { lampOf, moodName, stateEffect, SITE_STREET, STREET } from "@/game/map-lamps";
 import { ANTAGONISTS, MANIFESTS, SITES } from "@/game/world";
 import { PRESSURES } from "@/game/cards";
 import type { Game } from "@/game/types";
@@ -52,7 +52,7 @@ export function LondonMap({
   const crowdNote = siteFocus.emptiesAfterDark ? EMPTIES_NOTE : undefined;
   const mood = moodName(state);
   const effect = stateEffect(state);
-  const street = moon && !crowded ? EMPTY_STREET : streetFrame(STREET[area] ?? "", game.terror);
+  const street = moon && !crowded ? EMPTY_STREET : streetFrame(SITE_STREET[siteFocus.id] ?? STREET[area] ?? "", game.terror);
   const dread = dreadBand(game.terror);
   const dayPlans = player ? plans(game, false).filter((pl) => !pl.overnight) : [];
   const plan = dayPlans.find((pl) => pl.site === siteFocus.id);

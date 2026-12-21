@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   accept,
@@ -157,7 +157,11 @@ function actionHourCost(detail: string) {
   return m ? Number(m[1]) : 0;
 }
 
-const COMMISSION_PAYOUT_LINE = "On delivery, choose: +4 VP (+6 overseas) · +2 Standing & +2s · or 1 Relic & +1 VP.";
+function commissionPayoutLine(season?: string) {
+  return season === "dissolution"
+    ? "On delivery, choose: +5 VP (+7 overseas) (+1 Parliament Dissolution) · +2 Standing & +2s · or 1 Relic & +1 VP."
+    : "On delivery, choose: +4 VP (+6 overseas) · +2 Standing & +2s · or 1 Relic & +1 VP.";
+}
 
 function extractDeltaChips(notes: string[]): string[] {
   const chips: string[] = [];
@@ -860,7 +864,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
           </figure>
         </div>
       ) : null}
-      {game.notice && !isVpNotice(game.notice) ? (
+      {game.notice && !isVpNotice(game.notice) && !game.modal ? (
         <div className="fixed inset-x-0 top-0 z-[70] mx-auto max-w-6xl px-3 pt-4">
           <div className="plate border border-copper p-3">
             <p className="whitespace-pre-line text-parchment">{readLedger(game.notice)}</p>
@@ -1286,6 +1290,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
         </aside>
       </div>
 
+      <ShellNoticeContext.Provider value={game.modal && game.notice && !isVpNotice(game.notice) ? { text: game.notice, onNoted: () => go(dismissNotice) } : null}>
       <Modals game={game} go={go} cab={cab} setCab={setCab} assist={assist} setAssist={setAssist} />
       {quit ? (
         <Shell title="Leave the table?" onClose={() => setQuit(false)}>
@@ -1304,6 +1309,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
         </div>
       ) : null}
       {glossary ? <GlossarySheet termId={glossary} onClose={() => setGlossary(null)} onPick={setGlossary} /> : null}
+      </ShellNoticeContext.Provider>
     </div>
   );
 }
@@ -1465,7 +1471,10 @@ function EncounterPlate({ id }: { id: string }) {
   );
 }
 
+const ShellNoticeContext = createContext<{ text: string; onNoted: () => void } | null>(null);
+
 function Shell({ title, onClose, children, footer, plate }: { title: string; onClose?: () => void; children: ReactNode; footer?: ReactNode; plate?: ReactNode }) {
+  const notice = useContext(ShellNoticeContext);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-lamp/80 p-3 sm:items-center" onClick={onClose}>
       <div
@@ -1483,6 +1492,14 @@ function Shell({ title, onClose, children, footer, plate }: { title: string; onC
             </button>
           ) : null}
         </div>
+        {notice ? (
+          <div className="mb-3 shrink-0 border border-copper p-3">
+            <p className="whitespace-pre-line text-parchment">{readLedger(notice.text)}</p>
+            <button type="button" className="mt-2 min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={notice.onNoted}>
+              Noted
+            </button>
+          </div>
+        ) : null}
         <div tabIndex={0} data-modal-scroll="" className="lh-scroll-body space-y-3 pr-0.5 text-[1.05rem] leading-snug">
           {plate}
           {children}
@@ -2093,7 +2110,7 @@ function Modals({
               <p className="font-display">{c?.name}</p>
               <p className="text-sm text-parchment-dim">{c?.text}</p>
               <p className="text-sm text-parchment-dim">Deliver at {c?.deliver.map((s) => SITE_BY_ID[s]?.name).join(" or ")}. On delivery, choose a reward.</p>
-              <p className="text-xs text-parchment-dim mt-1">{COMMISSION_PAYOUT_LINE}</p>
+              <p className="text-xs text-parchment-dim mt-1">{commissionPayoutLine(game.season)}</p>
               {ready ? <Btn onClick={() => go((g) => deliver(g, id))}>Deliver</Btn> : <p className="text-sm text-parchment-dim">Not ready here.</p>}
             </div>
           );
@@ -2122,7 +2139,7 @@ function Modals({
             <button key={id} type="button" className="min-h-11 w-full border border-line px-3 py-2 text-left" onClick={() => go((g) => keepCommission(g, id))}>
               <span className="font-display">{c?.name ?? id}</span>
               <span className="mt-0.5 block text-sm text-parchment-dim">{c?.patron}. {c?.text} · On delivery, choose a reward.</span>
-              <span className="mt-1 block text-xs text-parchment-dim">{COMMISSION_PAYOUT_LINE}</span>
+              <span className="mt-1 block text-xs text-parchment-dim">{commissionPayoutLine(game.season)}</span>
             </button>
           );
         })}
@@ -2132,7 +2149,8 @@ function Modals({
   }
 
   if (m.kind === "dawn") {
-    const body = paperLines(game).filter((l) => l !== "The Morning Chronicle.");
+    const body = paperLines(game).filter((l) => l !== "The Morning Chronicle." && !l.startsWith("CITY WHISPERS"));
+    const whisper = cityWhisper(game);
     return (
       <Shell title="The Morning Chronicle">
         <p data-dateline="" className="font-display text-xs tracking-[0.22em] text-copper">London{season ? ` · ${season.month}` : ""} · Day {game.day} · Act {game.act}</p>
@@ -2142,8 +2160,12 @@ function Modals({
             <p>Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
           </div>
         ) : null}
-        <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
-        <p className="italic">{cityWhisper(game)}</p>
+        {whisper ? (
+          <>
+            <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
+            <p className="italic">{whisper}</p>
+          </>
+        ) : null}
         {body.map((l) => (
           <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{l}</p>
         ))}
@@ -2479,7 +2501,8 @@ function Modals({
   }
 
   if (m.kind === "paper") {
-    const lines = paperLines(game).filter((l) => l !== "The Morning Chronicle.");
+    const lines = paperLines(game).filter((l) => l !== "The Morning Chronicle." && !l.startsWith("CITY WHISPERS"));
+    const whisper = cityWhisper(game);
     return (
       <Shell title="The Morning Chronicle" onClose={() => go(closePaper)}>
         <p data-dateline="" className="font-display text-xs tracking-[0.22em] text-copper">London{season ? ` · ${season.month}` : ""} · Day {game.day} · Act {game.act}</p>
@@ -2489,8 +2512,12 @@ function Modals({
             <p>Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
           </div>
         ) : null}
-        <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
-        <p className="italic">{cityWhisper(game)}</p>
+        {whisper ? (
+          <>
+            <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
+            <p className="italic">{whisper}</p>
+          </>
+        ) : null}
         {lines.map((l) => (
           <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{l}</p>
         ))}

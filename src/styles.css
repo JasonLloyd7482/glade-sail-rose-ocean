@@ -1813,3 +1813,7 @@ html {
   }
 }
 
+/* === v1.408 Step I portrait visibility === */
+.lh-step1-hero { width: min(100%, calc((100dvh - 24rem) * 3 / 4)); margin-inline: auto; }
+.lh-step1-portrait { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; object-position: top center; }
+

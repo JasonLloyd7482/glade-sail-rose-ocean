@@ -1456,7 +1456,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.407",
+    displayVersion: "1.408",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -1686,6 +1686,13 @@ export function draftProf(g0: Game, id: string): Game {
   applyCallingSheet(d, id);
   const kept = d.name.trim();
   if (!kept || kept === prevSample) d.name = prof.sample;
+  if (switching) {
+    d.added = {};
+    d.xpSpent = 0;
+    d.xp = professionXp(prof);
+    d.traitIds = d.traitIds.filter((t) => d.traitOptions.includes(t));
+    return g;
+  }
   const spent = Object.entries(d.added).reduce((n, [k, v]) => {
     const base = prof.skills[k as SkillId] ?? 0;
     let cost = 0;
@@ -1726,7 +1733,14 @@ export function draftStep(g0: Game, step: Draft["step"]): Game {
   const g = clone(g0);
   if (!g.draft) return g;
   const next = step === "name" ? normalizeDraftStep({ ...g.draft, step }) : step;
-  if (g.flags.includes("heir") && !g.draft.backId && (next === "temper" || next === "train" || next === "confirm")) return g;
+  if (!g.draft.professionId && next !== "calling") {
+    g.draft.step = "calling";
+    return g;
+  }
+  if (!g.draft.backId && (next === "temper" || next === "train" || next === "confirm")) {
+    g.draft.step = g.draft.professionId ? "past" : "calling";
+    return g;
+  }
   if (g.draft.step !== next) g.draft.hint = undefined;
   g.draft.step = next;
   return g;
@@ -6466,7 +6480,6 @@ function rewardOmenWard(g: Game, siteId: string): string {
   g.flags = g.flags.filter((f) => !f.startsWith(`ward-by:${siteId}:`));
   const line = `The chalk ward at ${siteName} turned the Omen aside (+1 VP, +1 XP).`;
   g.nightLog.push({ title: "Turn the Omen", text: line });
-  log(g, line);
   return line;
 }
 
@@ -7008,7 +7021,7 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         if (warded) {
           worsen(g, id, true, false);
           const held = rewardOmenWard(g, id);
-          g.nightLog.push({ title: "Tonight's Omen", text: `${name} was warded. Tonight's Omen is stopped. The salt holds. The ward is spent. ${held}` });
+          g.nightLog.push({ title: "Tonight's Omen", text: `${name} was warded. Tonight's Omen is stopped. The salt holds. The ward is spent.` });
           g.notice = held;
           for (const pl of g.players) if (pl.alive) journal(g, pl, held);
           markSiteScar(g, id, "warded");
@@ -7906,9 +7919,41 @@ export function repairSuccessorDraft(g: Game): Game {
   return g;
 }
 
+/** Repair a waiting creation draft in place. Never deletes the draft, name, or chosen Portrait. */
+export function repairCreationDraft(g: Game): Game {
+  const d = g.draft;
+  if (!d) return g;
+  d.added = d.added ?? {};
+  d.traitIds = d.traitIds ?? [];
+  d.traitOptions = d.traitOptions ?? [];
+  d.backOptions = d.backOptions ?? [];
+  if (d.professionId && !PROF_BY_ID[d.professionId]) {
+    d.professionId = null;
+    d.backId = null;
+    d.step = "calling";
+  }
+  if (d.professionId && PROF_BY_ID[d.professionId]) {
+    applyCallingSheet(d, d.professionId);
+    if (d.backId && (!d.backOptions.includes(d.backId) || !BACKSTORIES.some((b) => b.id === d.backId))) d.backId = null;
+    d.traitIds = d.traitIds.filter((t) => d.traitOptions.includes(t));
+    const cleaned: Partial<Record<SkillId, number>> = {};
+    for (const [skill, n] of Object.entries(d.added)) {
+      if (typeof n === "number" && Number.isInteger(n) && n > 0) cleaned[skill as SkillId] = n;
+    }
+    d.added = cleaned;
+    if (!Number.isFinite(d.xp) || d.xp < 0) d.xp = professionXp(PROF_BY_ID[d.professionId]!);
+    d.xpSpent = Math.max(0, Math.min(Number.isFinite(d.xpSpent) ? d.xpSpent : 0, d.xp));
+  }
+  if (d.step === "name") d.step = normalizeDraftStep(d);
+  if (!d.professionId && d.step !== "calling") d.step = "calling";
+  else if (!d.backId && (d.step === "temper" || d.step === "train" || d.step === "confirm")) d.step = d.professionId ? "past" : "calling";
+  return g;
+}
+
 export function repairLoaded(g0: Game): Game {
   const g = clone(g0);
   repairSuccessorDraft(g);
+  if (g.draft) repairCreationDraft(g);
   if (g.overseasOmen === undefined) g.overseasOmen = null;
   if (!g.overseasOmenHistory) g.overseasOmenHistory = [];
   if (g.lastLead === undefined) g.lastLead = undefined;
@@ -11401,11 +11446,12 @@ function personalWhy(g: Game, p: Player): { detail: string; enabled: boolean } {
     const names = stage.sites.map((id) => siteOf(id).name).join(" or ");
     return { detail: `needs ${names}`, enabled: false };
   }
-  if (p.hours < paidHours(g, stage.hours, p)) return { detail: `needs ${paidHours(g, stage.hours, p)} hours`, enabled: false };
+  const hourWord = (n: number) => `${n} hour${n === 1 ? "" : "s"}`;
+  if (p.hours < paidHours(g, stage.hours, p)) return { detail: `needs ${hourWord(paidHours(g, stage.hours, p))}`, enabled: false };
   if (!canPay(p, stage.spend)) return { detail: `needs ${describePaid(stage.spend) || "its cost"}`, enabled: false };
   const cost = describePaid(stage.spend);
   const hours = paidHours(g, stage.hours, p);
-  return { detail: cost ? `${stage.title}. ${hours} hours, ${cost}.` : `${stage.title}. ${hours} hours.`, enabled: true };
+  return { detail: cost ? `${stage.title}. ${hourWord(hours)}, ${cost}.` : `${stage.title}. ${hourWord(hours)}.`, enabled: true };
 }
 function doomWhyAction(g: Game, p: Player): { detail: string; enabled: boolean } {
   const offer = nextImpOffer(g, p);

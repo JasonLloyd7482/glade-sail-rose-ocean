@@ -24,6 +24,7 @@ import {
   repairEmptyNight,
   repairLoaded,
   repairSuccessorDraft,
+  repairCreationDraft,
   retiredApothecaryDraft,
   retiredSmugglerDraft,
   shownName,
@@ -52,7 +53,7 @@ import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.407";
+const VER = "1.408";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -374,7 +375,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -535,6 +536,7 @@ export function GameApp() {
       const fixed = repairEmptyNight(live.game);
       renameDefaults(fixed);
       repairSuccessorDraft(fixed);
+      repairCreationDraft(fixed);
       if (live.view === "table") restoredGame.current = JSON.stringify(fixed);
       setGame(fixed);
       setView(live.view);
@@ -1735,9 +1737,9 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
     go((g) => draftName(g, pickName));
   };
 
+  const folioPast = BACKSTORIES.find((b) => b.id === d.backId);
   const liveStats = (["INT", "WIL", "STR", "PER", "CHA"] as const).map((k) => {
-    const back = BACKSTORIES.find((b) => b.id === d.backId);
-    const n = (activeProf?.stats[k] ?? 0) + (back?.mods[k] ?? 0);
+    const n = (activeProf?.stats[k] ?? 0) + (folioPast?.mods[k] ?? 0);
     return `${k} ${n}`;
   }).join(" · ");
 
@@ -1815,7 +1817,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
         {tossing ? <DiscardAsk onNo={onKeep} onYes={onDiscard} /> : null}
 
         {step === "calling" ? (
-          <section className="mt-6">
+          <section className="mt-6 pb-24 lg:pb-0">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h1 className="font-display text-3xl text-[#f4ece0]">Choose Your Calling</h1>
@@ -1856,7 +1858,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                   const v = on ? d.portraitVariant : 1;
                   return (
                     <button key={p.id} type="button" onClick={() => selectCalling(p.id)} className={`min-h-11 border p-2 text-left ${on ? "border-copper border-l-4 border-l-[#9e7a4f] bg-panel-2" : "border-[#5b5044]"}`}>
-                      <img src={portraitFor(p.id, normalizePortraitVariant(p.id, v))} alt="" className="aspect-[3/4] w-full object-cover object-top" />
+                      <img src={portraitFor(p.id, normalizePortraitVariant(p.id, v))} alt="" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
                       <span className="mt-1 block font-display text-sm text-parchment">{p.name}</span>
                       <span className="text-xs tracking-widest text-copper">{callingStars(p.id) === 1 ? "★" : callingStars(p.id) === 2 ? "★★" : "★★★"}</span>
                       {p.star ? <span className="ml-2 text-xs text-copper">Beginner</span> : null}
@@ -1866,9 +1868,11 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
               </div>
               {activeProf ? (
                 <div className="lg:sticky lg:top-4">
-                  <div className={`lh-mat-dark ${d.professionId === activeProf.id ? "is-selected" : ""} relative`}>
-                    <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="aspect-[3/4] w-full object-cover object-top" />
-                    <span className="absolute right-2 top-2 bg-[#171411]/80 px-2 py-1 text-xs text-[#efe6d6]">Portrait {activeVariant} of 3</span>
+                  <div className="lh-step1-hero">
+                    <div className={`lh-mat-dark ${d.professionId === activeProf.id ? "is-selected" : ""} relative`}>
+                      <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
+                      <span className="absolute right-2 top-2 bg-[#171411]/80 px-2 py-1 text-xs text-[#efe6d6]">Portrait {activeVariant} of 3</span>
+                    </div>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     {([1, 2, 3] as const).map((v) => (
@@ -1907,7 +1911,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 </div>
               ) : null}
             </div>
-            <div className="sticky bottom-0 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-[#141210] py-3">
+            <div className="sticky bottom-0 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-[#141210] py-3 lg:static">
               <p className="text-sm text-[#dfd2be]">{activeProf ? `${activeProf.name} · Portrait ${roman} selected` : "Choose a Calling"}</p>
               <button type="button" disabled={!d.professionId} className="min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "past"))}>
                 Continue to Name & Past →
@@ -2102,7 +2106,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 </div>
               </div>
               <dl className="mt-4 space-y-2 text-sm text-[#1f1a16]">
-                <div><dt className="font-display text-[#4e4237]">Past</dt><dd>{BACKSTORIES.find((b) => b.id === d.backId)?.name ?? "None"} — {pastEffect(BACKSTORIES.find((b) => b.id === d.backId)!) || "No listed shift."}</dd></div>
+                <div><dt className="font-display text-[#4e4237]">Past</dt><dd>{folioPast ? `${folioPast.name} — ${pastEffect(folioPast) || "No listed shift."}` : "No Past chosen yet."}</dd></div>
                 <div><dt className="font-display text-[#4e4237]">Primaries</dt><dd>{liveStats}</dd></div>
                 <div><dt className="font-display text-[#4e4237]">Skills & XP</dt><dd>{(Object.keys(SKILL_NAME) as SkillId[]).filter((id) => draftBuiltSkill(d.professionId, d.backId, d.added, id) > 0).map((id) => `${SKILL_NAME[id]} ${draftBuiltSkill(d.professionId, d.backId, d.added, id)}`).join(" · ") || "None trained."}</dd></div>
                 <div><dt className="font-display text-[#4e4237]">Boons & Banes</dt><dd>{pickedTraits.map((t) => `${t.name} (${bandWord(t.band)})`).join(" · ") || "None"}</dd></div>

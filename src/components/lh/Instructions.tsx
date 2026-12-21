@@ -160,7 +160,6 @@ export const MANUAL_PAGES: ManualPage[] = [
     title: "The London Map, Mood Lamps & Rituals",
     note: "She taps the map. The lamp on the corner is already guttering.",
     rules: [
-      "Boons and Banes come in two sizes (you chose these at creation). Band I is small. Band II is strong. If you take a Band II Boon, you must also take a Band II Bane.",
       "Tap a district, then a site. The Crowded mark shows on the map tiles and on the card, and a moon beside it means the crowd leaves after dark. The card names the mood, its effect, and the street.",
       "The investigator's card names the weather, the days it has left, and its one rule. The map wears that weather as a light.",
       "Each game draws one Season: a London event for this run that changes how the map starts and adds one rule. Its name is on the This Run stamp, and its month is on the Morning Chronicle.",
