@@ -606,7 +606,7 @@ export interface Game {
   active: number;
   weather: { id: string; daysLeft: number };
   /** One London season for this run. Saves from before v1.322 omit it and play with none. */
-  season?: "cordon" | "banks" | "frost" | "gas" | "cholera" | "comet";
+  season?: "cordon" | "banks" | "frost" | "gas" | "cholera" | "comet" | "freeze" | "dissolution";
   sites: Record<string, SiteRuntime>;
   hidden: Record<string, boolean>;
   moods: Record<string, string>;

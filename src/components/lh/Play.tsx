@@ -91,6 +91,12 @@ import {
   passDayReminder,
   dailyCurioForSite,
   buyDailyCurio,
+  hasSetAsideEncounter,
+  faceMemoryLine,
+  formatJournalEntry,
+  cityWhisper,
+  isDistrictLockedDown,
+  travelLabelFor,
   type FightStance,
 } from "@/game/engine";
 import { AREA_NAME, isLondon, LONDON, REGIONS, SKILL_NAME, STATE_LABEL, STAT_NAME, TYPE_LABEL } from "@/game/labels";
@@ -182,17 +188,17 @@ function extractDeltaChips(notes: string[]): string[] {
 }
 
 function HauntedJournalText({ text, terror }: { text: string; terror: number }) {
-  if (terror < 10) return <PassiveLine text={text} />;
-  const parts = text.split(/\b(quiet|safe|calm|morning|dawn|light|sleep|warm|remember|ordinary|home)\b/gi);
+  const segs = formatJournalEntry(text, terror);
   return (
     <>
-      {parts.map((part, idx) =>
-        /^(quiet|safe|calm|morning|dawn|light|sleep|warm|remember|ordinary|home)$/i.test(part) ? (
-          <span key={idx} className="lh-terror-strike" data-terror-strike="">
-            {part}
+      {segs.map((seg, idx) =>
+        seg.kind === "del" ? (
+          <span key={idx}>
+            <del className="lh-journal-strike" data-terror-strike="1">{seg.struck}</del>{" "}
+            <em className="lh-journal-edit">{seg.replacement}</em>
           </span>
         ) : (
-          <PassiveLine key={idx} text={part} />
+          <PassiveLine key={idx} text={seg.text} />
         ),
       )}
     </>
@@ -1118,11 +1124,11 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 <p className="mt-1 font-display text-sm text-parchment">{game.overseasOmen.title}</p>
                 <p className="text-sm leading-snug text-parchment-dim">{game.overseasOmen.reason}</p>
                 {game.phase === "day" && !game.modal && p.site === game.overseasOmen.siteId ? (
-                  <button type="button" className="mt-2 min-h-11 w-full border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40" disabled={p.hours < 1} onClick={() => { playSfx("confirm"); go(answerOverseasOmenInPerson); }}>
+                  <button type="button" className="mt-2 min-h-11 w-full border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40" disabled={p.hours < 1 || hasSetAsideEncounter(game)} title={hasSetAsideEncounter(game) ? "Finish the encounter first." : undefined} onClick={() => { playSfx("confirm"); go(answerOverseasOmenInPerson); }}>
                     Answer Overseas Omen (1h · +2 VP, +1 Chart)
                   </button>
                 ) : game.phase === "day" && !game.modal && COUNTER_CABLE_SITES.has(p.site) ? (
-                  <button type="button" className="mt-2 min-h-11 w-full border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40" disabled={p.hours < 1 || p.evidence.C < 1 || p.shillings < (p.traits.includes("rp-wire") ? 0 : 1)} onClick={() => { playSfx("confirm"); go(dispatchOverseasCounterCable); }}>
+                  <button type="button" className="mt-2 min-h-11 w-full border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40" disabled={p.hours < 1 || p.evidence.C < 1 || p.shillings < (p.traits.includes("rp-wire") ? 0 : 1) || hasSetAsideEncounter(game)} title={hasSetAsideEncounter(game) ? "Finish the encounter first." : undefined} onClick={() => { playSfx("confirm"); go(dispatchOverseasCounterCable); }}>
                     Dispatch Counter-Cable (1h, 1 Chart, {p.traits.includes("rp-wire") ? 0 : 1}s · +1 VP)
                   </button>
                 ) : (
@@ -1160,7 +1166,8 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                   <button
                     type="button"
                     data-calling-art={callingArtState(game, p)!.def.id}
-                    disabled={!callingArtState(game, p)!.ready}
+                    disabled={!callingArtState(game, p)!.ready || hasSetAsideEncounter(game)}
+                    title={hasSetAsideEncounter(game) ? "Finish the encounter first." : undefined}
                     onClick={() => {
                       const art = callingArtState(game, p)!;
                       if (art.spent) artLockRef.current = "";
@@ -1854,19 +1861,24 @@ function Modals({
       <Shell title={def?.name ?? "A Familiar Face"} onClose={() => go(closeFace)}>
         <p className="text-sm text-parchment-dim">{def?.role}</p>
         <p className="italic text-parchment-dim">{def?.vignette}</p>
+        {faceMemoryLine(game, m.faceId, p) ? (
+          <blockquote data-face-memory="1" className="border-l-2 border-[#9e7a4f] pl-3 italic">
+            {faceMemoryLine(game, m.faceId, p)}
+          </blockquote>
+        ) : null}
         <p>{faceGreeting(m.faceId, p, game)}</p>
         {rec && !rec.uncovered ? <p className="italic text-parchment-dim">{faceTell(m.faceId, rec.stance)}</p> : null}
         {rec?.closed ? <p>Their door stays shut.</p> : (
           <>
             {m.faceId === "brass" ? (
               <>
-                <Btn disabled={used || p.hours < 1} onClick={() => go((g) => faceFavour(g, "sell"))}>Sell a spare lead</Btn>
-                <Btn disabled={used || p.hours < 1} onClick={() => go((g) => faceFavour(g, "buy"))}>Buy a pawned curiosity</Btn>
+                <Btn disabled={used || p.hours < 1 || hasSetAsideEncounter(game)} onClick={() => go((g) => faceFavour(g, "sell"))}>Sell a spare lead</Btn>
+                <Btn disabled={used || p.hours < 1 || hasSetAsideEncounter(game)} onClick={() => go((g) => faceFavour(g, "buy"))}>Buy a pawned curiosity</Btn>
               </>
             ) : (
-              <Btn disabled={used || p.hours < 1} onClick={() => go((g) => faceFavour(g))}>{`${def?.favour ?? "Ask a favour"}${cheap || m.faceId === "holt" ? "" : " (1s)"}`}</Btn>
+              <Btn disabled={used || p.hours < 1 || hasSetAsideEncounter(game)} onClick={() => go((g) => faceFavour(g))}>{`${def?.favour ?? "Ask a favour"}${cheap || m.faceId === "holt" ? "" : " (1s)"}`}</Btn>
             )}
-            <button type="button" disabled={!!rec?.resolved || p.hours < 1} className="min-h-11 border border-line px-3 py-2 font-display text-sm text-parchment disabled:opacity-35" onClick={() => go(faceRead)}>
+            <button type="button" disabled={!!rec?.resolved || p.hours < 1 || hasSetAsideEncounter(game)} className="min-h-11 border border-line px-3 py-2 font-display text-sm text-parchment disabled:opacity-35" onClick={() => go(faceRead)}>
               Read their manner (1h · test)
             </button>
             {used ? <p className="text-sm text-parchment-dim">Already asked today.</p> : null}
@@ -1893,7 +1905,7 @@ function Modals({
         <div className="grid max-h-[50vh] gap-2 overflow-y-auto overscroll-contain pr-1 lh-scroll-body">
           {list.map((pl) => {
             const s = SITE_BY_ID[pl.site];
-            const label = travelLabel(pl.hours, pl.legs, game.weather.id, p.traits, cab, game.season);
+            const label = travelLabelFor(game, pl.hours, pl.legs, cab);
             return (
               <button key={pl.site + (pl.overnight ? "-n" : "")} type="button" className="min-h-11 border border-line px-3 py-2 text-left" onClick={() => { playSfx("brass"); go((g) => confirmTravel(g, pl.site, cab, true, !!pl.overnight)); }}>
                 <span className="font-display">{s?.name}</span>
@@ -1925,6 +1937,7 @@ function Modals({
   if (m.kind === "market") {
     return (
       <Shell title="The market" onClose={() => go(closeModal)}>
+        {isDistrictLockedDown(game, SITE_BY_ID[p.site]?.area ?? "") ? <p className="text-sm text-copper">District Lockdown: +1s on Market goods</p> : null}
         <div className="grid gap-2">
           {game.rows.market.map((id, i) => {
             const item = itemDef(id);
@@ -2129,6 +2142,8 @@ function Modals({
             <p>Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
           </div>
         ) : null}
+        <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
+        <p className="italic">{cityWhisper(game)}</p>
         {body.map((l) => (
           <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{l}</p>
         ))}
@@ -2261,7 +2276,7 @@ function Modals({
                     <span className="text-copper">Heirloom Relic:</span> {ledger.heirloomName ?? "none"}
                   </p>
                   <p data-inheritance-last-lead="">
-                    <span className="text-copper">Last Lead:</span> {ledger.finalSite} — +1 on your first Investigate or Confrontation roll there.
+                    <span className="text-copper">Last Lead:</span> {ledger.finalSite} — +1 on your first Investigate or Confrontation roll there. Here fell {ledger.fallenName ?? "the investigator"}.
                   </p>
                 </div>
               </>
@@ -2474,6 +2489,8 @@ function Modals({
             <p>Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
           </div>
         ) : null}
+        <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
+        <p className="italic">{cityWhisper(game)}</p>
         {lines.map((l) => (
           <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{l}</p>
         ))}

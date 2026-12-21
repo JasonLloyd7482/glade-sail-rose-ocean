@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugCycleBlocTension, debugCycleVeiled, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugJumpFace, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugResetCallingArt, debugResetFaceCooldown, debugScore, debugSeason, debugSite, debugSpawnHorror, debugStanding, debugTriggerInheritance, debugTriggerNight, debugTriggerOverseasOmen, debugTriggerVeiled, debugVitals, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
+import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugCycleBlocTension, debugCycleVeiled, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugJumpFace, debugLockdownWhitechapel, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugResetCallingArt, debugResetFaceCooldown, debugRestoreWhitechapel, debugScore, debugSeason, debugSetSeason, debugSite, debugSpawnHorror, debugStampLivingScars, debugStanding, debugTriggerInheritance, debugTriggerNight, debugTriggerOverseasOmen, debugTriggerVeiled, debugVitals, debugWardOmenSite, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
 import { FACE_IDS } from "@/game/faces";
 import { ENCOUNTERS, IMP_BY_ID } from "@/game/cards";
 import { COMPANIONS, TRAITS, isCabinet } from "@/game/people";
@@ -662,7 +662,28 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <option value="gas">The Gasworks Strike</option>
               <option value="cholera">The Cholera Fog</option>
               <option value="comet">The Comet of '56</option>
+              <option value="freeze">The Thames Freeze</option>
+              <option value="dissolution">The Parliament Dissolution</option>
             </select>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.407 Helpers</p>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetSeason(g, "freeze"))}>
+              Set Season: Freeze
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetSeason(g, "dissolution"))}>
+              Set Season: Dissolution
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugLockdownWhitechapel)}>
+              Trigger District Lockdown (Whitechapel)
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugRestoreWhitechapel)}>
+              Restore Whitechapel (District Held)
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugStampLivingScars)}>
+              Stamp Living Scars (Banished + Riot)
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugWardOmenSite)}>
+              Ward Omen Site
+            </button>
             <button type="button" data-debug-inheritance="" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugTriggerInheritance)}>
               Trigger Inheritance Telegram
             </button>

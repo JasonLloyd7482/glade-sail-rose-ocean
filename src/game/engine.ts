@@ -186,6 +186,73 @@ export function markSiteScar(g: Game, siteId: string, scar: "warded" | "breached
   box[siteId] = list;
 }
 
+export const LONDON_DISTRICTS = ["mayfair", "city", "whitechapel", "southwark", "docks"] as const;
+const WORSENED_STATES = new Set(["blighted", "infested", "corrupted"]);
+const HEALTHY_STATES = new Set(["normal", "sanctified"]);
+
+export function districtWorsenedCount(g: Game, area: string): number {
+  return SITES.filter(
+    (s) => s.area === area && (!s.hidden || g.hidden[s.id]) && WORSENED_STATES.has(g.sites[s.id]?.state ?? "normal"),
+  ).length;
+}
+
+export function isDistrictLockedDown(g: Game, area: string): boolean {
+  if (!LONDON_DISTRICTS.includes(area as (typeof LONDON_DISTRICTS)[number])) return false;
+  return districtWorsenedCount(g, area) >= 3;
+}
+
+function markDistrictWorsened(g: Game, siteId: string) {
+  const site = SITE_BY_ID[siteId];
+  if (!site || !LONDON_DISTRICTS.includes(site.area as (typeof LONDON_DISTRICTS)[number])) return;
+  const st = g.sites[siteId]?.state ?? "normal";
+  if (st !== "normal" && st !== "sanctified") {
+    const flag = `worsened:${g.act}:${site.area}`;
+    if (!g.flags.includes(flag)) g.flags.push(flag);
+  }
+}
+
+export type LivingScarKind =
+  | "ward-active"
+  | "omen-halo"
+  | "horror-smudge"
+  | "fallen-cross"
+  | "banished"
+  | "riot"
+  | "warded"
+  | "breached"
+  | "scarred";
+
+export function recordSiteScar(g: Game, siteId: string, kind: "banished" | "riot") {
+  const flag = `scar:${siteId}:${kind}`;
+  if (!g.flags.includes(flag)) g.flags.push(flag);
+}
+
+export function livingScarsForSite(g: Game, siteId: string): LivingScarKind[] {
+  const out: LivingScarKind[] = [];
+  const rt = g.sites[siteId];
+  if (rt?.ward) out.push("ward-active");
+  if (g.omenSite === siteId) out.push("omen-halo");
+  if (rt?.manifestation) out.push("horror-smudge");
+  if (g.players.some((pl) => !pl.alive && pl.site === siteId)) out.push("fallen-cross");
+  if (g.flags.includes(`scar:${siteId}:banished`)) out.push("banished");
+  if (g.flags.includes(`scar:${siteId}:riot`)) out.push("riot");
+  for (const legacy of g.siteScars?.[siteId] ?? []) {
+    if ((legacy === "warded" || legacy === "breached" || legacy === "scarred") && !out.includes(legacy)) {
+      out.push(legacy);
+    }
+  }
+  return out;
+}
+
+export function hasSetAsideEncounter(g: Game): boolean {
+  return Boolean(encounterPending(g) || setAsideConfront(g));
+}
+
+function setAsideNotice(g: Game): Game {
+  g.notice = "Finish the encounter first.";
+  return g;
+}
+
 export function ensureFaces(g: Game) {
   if (!g.faces) g.faces = initFaces(g.seed);
   return g.faces;
@@ -207,8 +274,14 @@ function hasLamp(p: Player) {
   return p.items.some((i) => /lantern|lamp/i.test(i.id));
 }
 
+function stampWardPlacer(g: Game, siteId: string, playerId: string) {
+  g.flags = g.flags.filter((f) => !f.startsWith(`ward-by:${siteId}:`));
+  g.flags.push(`ward-by:${siteId}:${playerId}`);
+}
+
 function noteWardPlaced(g: Game, p: Player) {
   markSiteScar(g, p.site, "warded");
+  stampWardPlacer(g, p.site, p.id);
   const id = vtId(g);
   if (id === "H1-choir" && areaOf(p.site) === "docks") {
     addDeeds(g, p, 1, "The Bargemen's Choir");
@@ -342,7 +415,7 @@ function markPacket(p: Player, id: string | null) {
 
 function quietCityAllowed(g: Game) {
   if (g.terror >= 10) return false;
-  return !g.nightLog.some((e) => e.title === "The world moves");
+  return !g.nightLog.some((e) => e.title === "The world moves" || e.title === "Tonight's Omen" || e.title === "Turn the Omen" || e.title === "Stand the Watch" || /horror|bloc|district/i.test(e.title));
 }
 /** Paid Hours for a daytime action. Travel never uses this. */
 export function paidHours(g: Game, base: number, p: Player = P(g)) {
@@ -796,6 +869,11 @@ export function useCallingArt(g0: Game): Game {
   return vpCall(g0, () => useCallingArtNow(g0));
 }
 function useCallingArtNow(g0: Game): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   if (g.phase !== "day" || g.result) return g0;
   const p = P(g);
@@ -957,6 +1035,11 @@ export function answerOverseasOmenInPerson(g0: Game): Game {
   return vpCall(g0, () => answerOverseasOmenInPersonNow(g0));
 }
 function answerOverseasOmenInPersonNow(g0: Game): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   const p = P(g);
   const oo = g.overseasOmen;
@@ -972,6 +1055,11 @@ export function dispatchOverseasCounterCable(g0: Game): Game {
   return vpCall(g0, () => dispatchOverseasCounterCableNow(g0));
 }
 function dispatchOverseasCounterCableNow(g0: Game): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   const p = P(g);
   const oo = g.overseasOmen;
@@ -1217,9 +1305,10 @@ function settleReward(g: Game, id: string): Game {
   g.flags = g.flags.filter((f) => f !== flag);
   let reward = "";
   if (id === "reward-deeds") {
-    const n = isLondon(areaOf(p.site)) ? 4 : 6;
+    const extra = g.season === "dissolution" ? 1 : 0;
+    const n = (isLondon(areaOf(p.site)) ? 4 : 6) + extra;
     reward = addDeeds(g, p, n, "Take the deeds");
-    g.notice = `${c.name}: Take the deeds, +${n} VP.`;
+    g.notice = extra ? `${c.name}: Take the deeds, +${n} VP (+1 Parliament Dissolution).` : `${c.name}: Take the deeds, +${n} VP.`;
   } else if (id === "reward-favour") {
     addStanding(g, p, areaOf(p.site), 2, true);
     const area = areaOf(p.site);
@@ -1367,7 +1456,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.406",
+    displayVersion: "1.407",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -1467,7 +1556,7 @@ function blankDraft(g: Game): Draft {
   const prof = PROFESSIONS[0]!;
   const dealt = [b1.item, b2.item, b3.item];
   return {
-    step: "name",
+    step: "calling",
     name: "",
     professionId: null,
     portraitVariant: 1,
@@ -1567,6 +1656,11 @@ export function heirOffers(g: { flags?: string[] } | null | undefined): [string,
   return [a, b];
 }
 
+export function normalizeDraftStep(d: Draft): "calling" | "past" | "temper" | "train" | "confirm" {
+  if (d.step === "name") return d.professionId ? "past" : "calling";
+  return d.step;
+}
+
 export function draftProf(g0: Game, id: string): Game {
   const offers = heirOffers(g0);
   if (offers && (!id || !offers.includes(id))) return g0;
@@ -1574,10 +1668,8 @@ export function draftProf(g0: Game, id: string): Game {
   const d = g.draft;
   if (!d) return g;
   if (!id) {
-    if (g.flags.includes("heir")) {
-      const sample = d.professionId ? PROF_BY_ID[d.professionId]?.sample ?? "" : "";
-      if (!d.name.trim() || d.name.trim() === sample) d.name = "";
-    }
+    const sample = d.professionId ? PROF_BY_ID[d.professionId]?.sample ?? "" : "";
+    if (!d.name.trim() || d.name.trim() === sample) d.name = "";
     d.professionId = null;
     d.portraitVariant = 1;
     d.backId = null;
@@ -1588,14 +1680,12 @@ export function draftProf(g0: Game, id: string): Game {
   const prevSample = d.professionId ? PROF_BY_ID[d.professionId]?.sample ?? "" : "";
   const switching = d.professionId !== id;
   d.professionId = id;
-  d.portraitVariant = normalizePortraitVariant(id, d.portraitVariant);
+  d.portraitVariant = switching ? 1 : normalizePortraitVariant(id, d.portraitVariant);
   d.hint = undefined;
   const prof = PROF_BY_ID[id]!;
   applyCallingSheet(d, id);
-  if (g.flags.includes("heir")) {
-    const kept = d.name.trim();
-    if (!kept || kept === prevSample) d.name = prof.sample;
-  }
+  const kept = d.name.trim();
+  if (!kept || kept === prevSample) d.name = prof.sample;
   const spent = Object.entries(d.added).reduce((n, [k, v]) => {
     const base = prof.skills[k as SkillId] ?? 0;
     let cost = 0;
@@ -1635,9 +1725,10 @@ export function draftTrait(g0: Game, id: string): Game {
 export function draftStep(g0: Game, step: Draft["step"]): Game {
   const g = clone(g0);
   if (!g.draft) return g;
-  if (g.flags.includes("heir") && !g.draft.backId && (step === "temper" || step === "train" || step === "confirm")) return g;
-  if (g.draft.step !== step) g.draft.hint = undefined;
-  g.draft.step = step;
+  const next = step === "name" ? normalizeDraftStep({ ...g.draft, step }) : step;
+  if (g.flags.includes("heir") && !g.draft.backId && (next === "temper" || next === "train" || next === "confirm")) return g;
+  if (g.draft.step !== next) g.draft.hint = undefined;
+  g.draft.step = next;
   return g;
 }
 export function draftClearTrain(g0: Game): Game {
@@ -1857,7 +1948,7 @@ export function confirmInvestigator(g0: Game): Game {
   if (g.players.length < g.playerCount) {
     g.createIndex = g.players.length;
     g.draft = blankDraft(g);
-    g.draft.step = "name";
+    g.draft.step = "calling";
     return g;
   }
   return boot(g);
@@ -1876,7 +1967,11 @@ const CHOLERA_LINE = "Season: The Cholera Fog. Broad Street pumps are chained; R
 const COMET_LINE = "Season: The Comet of '56. A pale tail hangs over Greenwich; Occult and Ritual tests gain +1, but every Night Roll d20 suffers −1.";
 const CHOLERA_OPEN = "August, 1856. The Cholera Fog. Broad Street pumps are chained, and the parish water tastes of lime and fear.";
 const COMET_OPEN = "June, 1856. The Comet of '56. A pale tail hangs over Greenwich, and the night sky will not stay quiet.";
-const OPENING_LINES = [SPRING_LINE, CORDON_LINE, BANKS_LINE, FROST_LINE, GAS_LINE, CHOLERA_OPEN, COMET_OPEN];
+const FREEZE_LINE = "Season: The Thames Freeze. Icebound ferries add +1 Hour to River legs, but frozen crossings open a 1h, 0s foot crossing between Thames Foreshore and Southwark or Docks & Limehouse. Cold Clarity grants +1 on your first Investigation test each Day.";
+const DISSOLUTION_LINE = "Season: The Parliament Dissolution. Society and Institution sites begin the run Tense (+1 Peril on Hostile cards there). In return, election patronage pays +2s whenever you gain Standing in Mayfair or The City, and choosing the VP reward on a completed Commission pays +1 extra VP.";
+const FREEZE_OPEN = "January, 1856. The Thames Freeze. The river has locked from London Bridge to Wapping, and the pack-ice makes every ferry crawl.";
+const DISSOLUTION_OPEN = "May, 1856. The Parliament Dissolution. Writs are out across Westminster, and every parlour is taut as wire.";
+const OPENING_LINES = [SPRING_LINE, CORDON_LINE, BANKS_LINE, FROST_LINE, GAS_LINE, CHOLERA_OPEN, COMET_OPEN, FREEZE_OPEN, DISSOLUTION_OPEN];
 
 function openingLine(g: Game) {
   if (g.season === "cordon") return CORDON_LINE;
@@ -1885,6 +1980,8 @@ function openingLine(g: Game) {
   if (g.season === "gas") return GAS_LINE;
   if (g.season === "cholera") return CHOLERA_OPEN;
   if (g.season === "comet") return COMET_OPEN;
+  if (g.season === "freeze") return FREEZE_OPEN;
+  if (g.season === "dissolution") return DISSOLUTION_OPEN;
   return SPRING_LINE;
 }
 function syncOpeningLine(g: Game) {
@@ -2052,6 +2149,28 @@ export function seasonCard(season: Game["season"]) {
       stateRule: "Pale tail: Occult and Ritual tests +1; Night Roll −1.",
     };
   }
+  if (season === "freeze") {
+    return {
+      name: "Season: The Thames Freeze",
+      month: "January 1856",
+      rule: "Icebound ferries add +1 Hour to River legs, but frozen crossings open a 1h, 0s foot crossing between Thames Foreshore and Southwark or Docks & Limehouse. Cold Clarity grants +1 on your first Investigation test each Day.",
+      dawn: "The Thames has locked from London Bridge to Wapping. Ferries crawl through pack-ice, yet bold feet cross the foreshore — and the frost sharpens every eye.",
+      stamp: "The Thames Freeze",
+      state: "Icebound",
+      stateRule: "Icebound Thames: River +1h; Foreshore ↔ Southwark/Docks foot crossing 1h, 0s; first Investigation each Day +1.",
+    };
+  }
+  if (season === "dissolution") {
+    return {
+      name: "Season: The Parliament Dissolution",
+      month: "May 1856",
+      rule: "Society and Institution sites begin the run Tense (+1 Peril on Hostile cards there). In return, election patronage pays +2s whenever you gain Standing in Mayfair or The City, and choosing the VP reward on a completed Commission pays +1 extra VP (+5 London / +7 overseas).",
+      dawn: "Writs are out across Westminster and the clubs are packed with nervous men. Every parlour is taut as wire, yet patrons are spending freely.",
+      stamp: "The Parliament Dissolution",
+      state: "Dissolved",
+      stateRule: "Dissolved Parliament: Society & Institution sites start Tense (+1 Peril on Hostile cards); Standing in Mayfair/City pays +2s; Commission VP pick +1 VP.",
+    };
+  }
   return null;
 }
 
@@ -2096,7 +2215,22 @@ function undoBanks(g: Game) {
   g.flags = g.flags.filter((f) => f !== "season-setup:banks");
 }
 
-function assignSeason(g: Game, season?: "cordon" | "banks" | "frost" | "gas" | "cholera" | "comet") {
+function applyDissolutionStart(g: Game) {
+  if (g.season !== "dissolution" || g.flags.includes("dissolution-init")) return;
+  g.flags.push("dissolution-init");
+  for (const s of SITES) {
+    if (!LONDON_DISTRICTS.includes(s.area as (typeof LONDON_DISTRICTS)[number])) continue;
+    if (s.hidden && !g.hidden[s.id]) continue;
+    if (s.type === "society" || s.type === "institution") {
+      if (g.sites[s.id] && g.sites[s.id]!.state === "normal") {
+        g.sites[s.id]!.state = "tense";
+        markDistrictWorsened(g, s.id);
+      }
+    }
+  }
+}
+
+function assignSeason(g: Game, season?: Game["season"]) {
   if (g.season === "cordon") undoCordon(g);
   else if (g.season === "banks") undoBanks(g);
   if (season === "cordon") {
@@ -2105,14 +2239,15 @@ function assignSeason(g: Game, season?: "cordon" | "banks" | "frost" | "gas" | "
   } else if (season === "banks") {
     g.season = "banks";
     applyBanks(g);
-  } else if (season === "frost" || season === "gas" || season === "cholera" || season === "comet") {
+  } else if (season === "frost" || season === "gas" || season === "cholera" || season === "comet" || season === "freeze" || season === "dissolution") {
     g.season = season;
   } else delete g.season;
+  if (g.season === "dissolution") applyDissolutionStart(g);
   syncOpeningLine(g);
 }
 
 function drawSeason(g: Game) {
-  const seasons = ["cordon", "banks", "frost", "gas", "cholera", "comet"] as const;
+  const seasons = ["cordon", "banks", "frost", "gas", "cholera", "comet", "freeze", "dissolution"] as const;
   const rolled = pick(g.seed, seasons);
   g.seed = rolled.seed;
   assignSeason(g, rolled.item);
@@ -3048,6 +3183,10 @@ function addStanding(g: Game, p: Player, area: string, n: number, silent = false
     p.shillings += 1;
     log(g, "Club Committee: +1s for Mayfair Standing.");
   }
+  if (g.season === "dissolution" && n > 0 && (area === "mayfair" || area === "city") && (box[p.id] ?? 0) > before) {
+    p.shillings += 2;
+    log(g, "Election patronage (+2s).");
+  }
   if (n > 0 && !skipRipple && g.blocTension?.active && (area === g.blocTension.a || area === g.blocTension.b)) {
     const rival = area === g.blocTension.a ? g.blocTension.b : g.blocTension.a;
     const rivalBox = g.standing[rival] ?? {};
@@ -3094,6 +3233,14 @@ function links(g: Game, from: string): { to: string; type: RouteType }[] {
       if (!dest) continue;
       for (const o of SITES) if (o.area === dest && (!o.hidden || g.hidden[o.id])) out.push({ to: o.id, type });
     }
+    if (g.season === "freeze") {
+      if (from === "L-DL3") {
+        out.push({ to: "L-SB1", type: "walk" });
+        out.push({ to: "L-DL1", type: "walk" });
+      } else if (from === "L-SB1" || from === "L-DL1") {
+        out.push({ to: "L-DL3", type: "walk" });
+      }
+    }
   }
   if (from === "E3") out.push({ to: "E4", type: "street" });
   if (from === "E4") out.push({ to: "E3", type: "street" });
@@ -3128,7 +3275,12 @@ function legCost(g: Game, p: Player, type: RouteType, cab: boolean, from = "", t
     const weatherHour = !cab && (w === "rain" || w === "fog") && !has(p, "weather_hours") && !p.traits.includes("sm-iron") && !(vtId(g) === "H3-steps" && insideWhitechapel);
     const cordonHour = payCordon && !cab && g.season === "cordon" && !!from && !!to && areaOf(from) !== "docks" && areaOf(to) === "docks";
     const frostHour = !cab && g.season === "frost" && !!from && !!to && ((areaOf(from) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(to))) || (areaOf(to) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(from))));
-    if (weatherHour || cordonHour || frostHour) h += 1;
+    const frozenCrossing = !cab && g.season === "freeze" && !!from && !!to && ((from === "L-DL3" && (to === "L-SB1" || to === "L-DL1")) || (to === "L-DL3" && (from === "L-SB1" || from === "L-DL1")));
+    if (frozenCrossing) {
+      h = 1;
+      fare = 0;
+    } else if (weatherHour || cordonHour || frostHour) h += 1;
+    if (!cab && from && to && areaOf(from) !== areaOf(to) && (isDistrictLockedDown(g, areaOf(from)) || isDistrictLockedDown(g, areaOf(to)))) h += 1;
     if (!cab && p.flags.includes("dist-walk") && from && to && areaOf(from) === "southwark" && areaOf(to) !== "southwark") h += 1;
     if (!cab && p.traits.includes("br-gout") && from && to && isLondon(areaOf(from)) && isLondon(areaOf(to)) && areaOf(from) !== areaOf(to)) h += 1;
     h = Math.min(4, h);
@@ -3136,6 +3288,7 @@ function legCost(g: Game, p: Player, type: RouteType, cab: boolean, from = "", t
   } else if (type === "river") {
     h = 1;
     fare = 1;
+    if (g.season === "freeze") h += 1;
   } else if (type === "rail") {
     h = 2;
     fare = 1;
@@ -3189,7 +3342,16 @@ export function travelLabel(hours: number, legs: { type: string; from?: string; 
   else if (walking && weatherId === "rain" && !traits.includes("weather_hours")) tags.push("+1 HR RAIN");
   else if (walking && weatherId === "fog" && !traits.includes("weather_hours")) tags.push("+1 HR FOG");
   if (walking && (traits.includes("dl-delicate") || traits.includes("cp-delicate"))) tags.push("DELICATE");
+  if (season === "freeze" && legs.some((l) => l.type === "river")) tags.push("Icebound Thames +1h");
+  if (season === "freeze" && legs.some((l) => !!l.from && !!l.to && ((l.from === "L-DL3" && (l.to === "L-SB1" || l.to === "L-DL1")) || (l.to === "L-DL3" && (l.from === "L-SB1" || l.from === "L-DL1"))))) tags.push("Frozen crossing (1h, 0s)");
   return `TRAVEL · ${hours}H${tags.length ? ` · ${tags.join(" · ")}` : ""}`;
+}
+
+export function travelLabelFor(g: Game, hours: number, legs: { type: string; from?: string; to?: string }[], cab = false): string {
+  const base = travelLabel(hours, legs, g.weather.id, P(g)?.traits ?? [], cab, g.season);
+  const walking = legs.some((l) => l.type === "walk") && !cab;
+  const locked = walking && legs.some((l) => !!l.from && !!l.to && areaOf(l.from) !== areaOf(l.to) && (isDistrictLockedDown(g, areaOf(l.from)) || isDistrictLockedDown(g, areaOf(l.to))));
+  return locked ? `${base} · (Lockdown +1h)` : base;
 }
 
 function applyDestinationCordon(g: Game, p: Player, plan: Plan, cab: boolean): Plan {
@@ -3264,7 +3426,7 @@ export function confirmTravel(g0: Game, siteId: string, cab: boolean, stopShort:
   return vpCall(g0, () => confirmTravelNow(g0, siteId, cab, stopShort, overnight));
 }
 function confirmTravelNow(g0: Game, siteId: string, cab: boolean, stopShort: boolean, overnight = false): Game {
-  if (encounterPending(g0)) {
+  if (hasSetAsideEncounter(g0)) {
     const held = clone(g0);
     held.notice = "Finish the encounter first.";
     return held;
@@ -4000,6 +4162,9 @@ export function cast(g0: Game, approachId: string, lead: boolean, stance: FightS
     if (p.traits.includes("of-quarter") && test.skill === "survival" && (modal.ctx.type === "hazard" || modal.ctx.type === "encounter") && !p.flags.includes(`of-quarter:${g.act}`)) p.flags.push(`of-quarter:${g.act}`);
     if (p.traits.includes("md-trance") && p.flags.includes(`night-fail:${g.day - 1}`) && !p.flags.includes(`md-trance-done:${g.day}`)) p.flags.push(`md-trance-done:${g.day}`);
     if (p.flags.includes("brandy-1")) p.flags = p.flags.filter((f) => f !== "brandy-1");
+    const omenReady = `watch-omen-ready:${p.site}:${g.day}`;
+    if (p.flags.includes(omenReady)) p.flags = p.flags.filter((f) => f !== omenReady);
+    if (g.season === "freeze" && test.skill === "investigation" && !p.flags.includes(`freeze-clarity:${g.day}`)) p.flags.push(`freeze-clarity:${g.day}`);
     if (approach.id === "jaw" && !p.flags.includes("jaw-used")) p.flags.push("jaw-used");
     const word = outcome === "full" ? "Full Success" : outcome === "complicated" ? "Complicated Success" : "Failure";
     const kept = prep.adv ? ("lower" as const) : prep.dis ? ("higher" as const) : undefined;
@@ -5067,6 +5232,7 @@ function settleConfront(g: Game, outcome: "full" | "complicated" | "failure", ap
     }
     const prose = `${man.name} is banished.`;
     st.manifestation = null;
+    if (isLondon(areaOf(p.site))) recordSiteScar(g, p.site, "banished");
     const pres = g.pressures.find((pr) => pr.id === "P12" && pr.site === p.site);
     if (pres) resolvePressure(g, p, pres.uid, true);
     return { prose, notes };
@@ -5471,6 +5637,7 @@ function worsen(g: Game, id: string, omen: boolean, seeding: boolean, source: "o
   }
   if (rt.state === "sanctified") {
     rt.state = "tense";
+    markDistrictWorsened(g, id);
     return { text: `${def.name} falls from sanctity into tension.`, stepped: STATE_LABEL.tense };
   }
   if (rt.state === "abandoned") {
@@ -5490,6 +5657,7 @@ function worsen(g: Game, id: string, omen: boolean, seeding: boolean, source: "o
     rt.state = ORDER[Math.min(ORDER.length - 1, idx + 1)]!;
     if (rt.state === "infested") spawn(g, id);
   }
+  markDistrictWorsened(g, id);
   if (rt.state === "infested" || rt.state === "corrupted") markSiteScar(g, id, "breached");
   if (omen && def.area === "southwark") {
     if (g.moods.southwark === "hopeful") g.moods.southwark = "fearful";
@@ -5521,6 +5689,7 @@ function strikeBreach(g: Game, id: string): string {
     after = ORDER[Math.min(ORDER.length - 1, idx + 1)]!;
   }
   rt.state = after;
+  markDistrictWorsened(g, id);
   if (after === "infested") spawn(g, id);
   if (after === "infested" || after === "corrupted") markSiteScar(g, id, "breached");
   refreshMood(g, def.area);
@@ -6149,6 +6318,15 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
     score += 1;
     lines.push("The Comet of '56 (+1)");
   }
+  const omenReady = `watch-omen-ready:${p.site}:${g.day}`;
+  if (p.flags.includes(omenReady)) {
+    score += 1;
+    lines.push("Omen Watch +1");
+  }
+  if (g.season === "freeze" && skill === "investigation" && !p.flags.includes(`freeze-clarity:${g.day}`)) {
+    score += 1;
+    lines.push("Cold Clarity +1");
+  }
   return { score, lines };
 }
 
@@ -6183,6 +6361,9 @@ function explainPeril(g: Game, p: Player, diff: 0 | 2 | 3, opt: { category?: Cat
   if (p.traits.includes("dl-gossip") && (opt.skill === "stealth" || opt.action === "evade")) add(1, "Too Well Known +1 Peril");
   if (g.season === "gas" && g.flags.includes("lamplit") && (site.area === "whitechapel" || site.area === "southwark") && (opt.skill === "stealth" || opt.stat === "PER") && !hasLamp(p)) {
     add(1, "The Gasworks Strike (+1 Peril after Dusk)");
+  }
+  if (g.season === "dissolution" && (site.type === "society" || site.type === "institution") && st === "tense" && opt.category === "hostile") {
+    add(1, "Parliament Dissolution +1 Peril");
   }
   if (opt.action === "face") add(1, "Reading a Familiar Face (+1 Peril)");
   if (diff === 2) add(2, "Challenging");
@@ -6262,6 +6443,54 @@ function nextAlive(g: Game, from: number): number | null {
     if (p.alive && !p.passed) return i;
   }
   return null;
+}
+
+function rewardOmenWard(g: Game, siteId: string): string {
+  const guard = `omen-warded:${g.day}:${siteId}`;
+  const siteName = SITE_BY_ID[siteId]?.name ?? siteId;
+  if (g.flags.includes(guard)) {
+    return `The chalk ward at ${siteName} held against tonight's Omen.`;
+  }
+  g.flags.push(guard);
+  const placerFlag = g.flags.find((f) => f.startsWith(`ward-by:${siteId}:`));
+  const placerId = placerFlag ? placerFlag.split(":")[2] : "";
+  const recipient =
+    g.players.find((pl) => pl.alive && pl.id === placerId) ??
+    g.players.find((pl) => pl.alive && pl.site === siteId) ??
+    g.players[g.active] ??
+    g.players.find((pl) => pl.alive);
+  if (recipient && recipient.alive) {
+    recipient.vp += 1;
+    recipient.xp += 1;
+  }
+  g.flags = g.flags.filter((f) => !f.startsWith(`ward-by:${siteId}:`));
+  const line = `The chalk ward at ${siteName} turned the Omen aside (+1 VP, +1 XP).`;
+  g.nightLog.push({ title: "Turn the Omen", text: line });
+  log(g, line);
+  return line;
+}
+
+function markOmenWatch(g: Game, p: Player) {
+  if (!g.omenSite || p.site !== g.omenSite || g.sites[p.site]?.ward) return;
+  const f = `watch-omen:${p.site}:${g.day}`;
+  if (!p.flags.includes(f)) p.flags.push(f);
+  if (!g.flags.includes(f)) g.flags.push(f);
+}
+
+function resolveOmenWatch(g: Game, quietNight: boolean): boolean {
+  const id = g.omenSite ?? "";
+  if (!id || !g.flags.includes(`watch-omen:${id}:${g.day}`)) return false;
+  const watchers = g.players.filter((pl) => pl.alive && pl.flags.includes(`watch-omen:${id}:${g.day}`));
+  for (const w of watchers) {
+    const nextReady = `watch-omen-ready:${id}:${g.day + 1}`;
+    if (!w.flags.includes(nextReady)) w.flags.push(nextReady);
+  }
+  if (!quietNight) return false;
+  const names = watchers.map((w) => w.name).join(" and ") || "The watch";
+  const line = `${names} stood the watch at ${SITE_BY_ID[id]?.name ?? id} through a quiet night; the Omen found no purchase.`;
+  g.nightLog.push({ title: "Stand the Watch", text: line });
+  log(g, line);
+  return true;
 }
 
 function watchShift(g: Game) {
@@ -6350,7 +6579,7 @@ function nightChoice(g: Game, p: Player): Modal {
     const together = {
       id: "watch-together",
       label: "Keep watch together",
-      detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll. ${nightCountLine(g, p, "together")}${exposed}`,
+      detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll. ${nightCountLine(g, p, "together")}${exposed}${p.site === g.omenSite && !g.sites[p.site]?.ward ? " Standing watch on the Omen site: +1 on your first test here tomorrow, and holds the site if the Night Roll is Quiet." : ""}`,
     };
     options.push(
       p.companion.bond > 0
@@ -6358,10 +6587,13 @@ function nightChoice(g: Game, p: Player): Modal {
         : { ...together, detail: `No rest. −1 Bond, +1 ${kind} Evidence, +2 on the roll. ${nightCountLine(g, p, "together")}${exposed}`, blocked: WATCH_TRUST },
     );
   }
+  const omenWatchNote = p.site === g.omenSite && !g.sites[p.site]?.ward
+    ? " Standing watch on the Omen site: +1 on your first test here tomorrow, and holds the site if the Night Roll is Quiet."
+    : "";
   options.push({
     id: "watch-alone",
     label: "Keep watch alone",
-    detail: anchored ? `No rest. +1 ${kind} Evidence, −2 on the roll.${exposed}` : `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightCountLine(g, p, "alone")}${exposed}`,
+    detail: anchored ? `No rest. +1 ${kind} Evidence, −2 on the roll.${exposed}` : `No rest. +1 ${kind} Evidence, −2 on the roll. ${nightCountLine(g, p, "alone")}${exposed}${omenWatchNote}`,
     ...(anchored ? { blocked: ANCHOR_WATCH } : {}),
   });
   options.push({
@@ -6394,9 +6626,11 @@ function chooseWatch(g: Game, id: string): Game {
   } else if (id === "watch-alone") {
     p.flags.push("night-watch", "night-alone");
     grantWatchEvidence(g, p);
+    markOmenWatch(g, p);
   } else {
     p.flags.push("night-watch");
   }
+  if (id === "watch-together") markOmenWatch(g, p);
   g.modal = null;
   return advanceNight(g);
 }
@@ -6771,20 +7005,27 @@ function advanceNightNow(g0: Game, depth = 0): Game {
       } else {
         const name = siteOf(id).name;
         const warded = !!g.sites[id].ward;
-        const w = worsen(g, id, true, false);
         if (warded) {
-          const held = `Your Ward at ${name} held the line—the Omen broke against the chalk and passed into the river.`;
+          worsen(g, id, true, false);
+          const held = rewardOmenWard(g, id);
           g.nightLog.push({ title: "Tonight's Omen", text: `${name} was warded. Tonight's Omen is stopped. The salt holds. The ward is spent. ${held}` });
           g.notice = held;
           for (const pl of g.players) if (pl.alive) journal(g, pl, held);
+          markSiteScar(g, id, "warded");
         } else {
-          const kept = `The Omen kept its word at ${name}. The street darkened before the watch could reach it.`;
-          const text = w.text ? `Tonight's Omen falls on ${name}. ${w.text} ${kept}` : `Tonight's Omen falls on ${name}. ${kept}`;
-          g.nightLog.push({ title: "Tonight's Omen", text: text.replace(/\s{2,}/g, " ").trim() });
-          for (const pl of g.players) if (pl.alive) journal(g, pl, kept);
-          markSiteScar(g, id, "scarred");
-          if (vtId(g) === "H2-mirror") addTerror(g, 1, "The Looking-Glass Alibi.");
-          if (w.spread?.length) queueBreach(g, id, "Tonight's Omen opened it.");
+          const quietNight = !g.nightLog.some((l) => /Terror rises|Dream Vision|site worsens|lodging site worsens/i.test(l.text));
+          if (resolveOmenWatch(g, quietNight)) {
+            /* Watch held the Omen through a quiet night. */
+          } else {
+            const w = worsen(g, id, true, false);
+            const kept = `The Omen kept its word at ${name}. The street darkened before the watch could reach it.`;
+            const text = w.text ? `Tonight's Omen falls on ${name}. ${w.text} ${kept}` : `Tonight's Omen falls on ${name}. ${kept}`;
+            g.nightLog.push({ title: "Tonight's Omen", text: text.replace(/\s{2,}/g, " ").trim() });
+            for (const pl of g.players) if (pl.alive) journal(g, pl, kept);
+            markSiteScar(g, id, "scarred");
+            if (vtId(g) === "H2-mirror") addTerror(g, 1, "The Looking-Glass Alibi.");
+            if (w.spread?.length) queueBreach(g, id, "Tonight's Omen opened it.");
+          }
         }
       }
     }
@@ -7484,10 +7725,10 @@ export function debugWeather(g0: Game, id: string): Game {
 export function debugSeason(g0: Game, id: string): Game {
   const g = clone(g0);
   if (g.screen !== "play" || !g.players.length) return g0;
-  const next = id === "cordon" || id === "banks" || id === "frost" || id === "gas" || id === "cholera" || id === "comet" ? id : undefined;
+  const next = id === "cordon" || id === "banks" || id === "frost" || id === "gas" || id === "cholera" || id === "comet" || id === "freeze" || id === "dissolution" ? id : undefined;
   assignSeason(g, next);
   if (g.modal?.kind === "dawn") {
-    const lines = g.modal.lines.filter((l) => l !== CORDON_DAWN && l !== BANKS_DAWN && l !== FROST_DAWN && l !== GAS_DAWN && l !== CHOLERA_LINE && l !== COMET_LINE);
+    const lines = g.modal.lines.filter((l) => l !== CORDON_DAWN && l !== BANKS_DAWN && l !== FROST_DAWN && l !== GAS_DAWN && l !== CHOLERA_LINE && l !== COMET_LINE && l !== FREEZE_LINE && l !== DISSOLUTION_LINE);
     pushSeasonDawn(g, lines);
     g.modal = { ...g.modal, lines };
     if (g.dawnPaper && g.dawnPaper.day === g.day) g.dawnPaper = { day: g.day, lines: [...lines] };
@@ -7671,7 +7912,10 @@ export function repairLoaded(g0: Game): Game {
   if (g.overseasOmen === undefined) g.overseasOmen = null;
   if (!g.overseasOmenHistory) g.overseasOmenHistory = [];
   if (g.lastLead === undefined) g.lastLead = undefined;
-  if (g.draft) g.draft.portraitVariant = normalizePortraitVariant(g.draft.professionId, g.draft.portraitVariant);
+  if (g.draft) {
+    g.draft.portraitVariant = normalizePortraitVariant(g.draft.professionId, g.draft.portraitVariant);
+    if (g.draft.step === "name") g.draft.step = normalizeDraftStep(g.draft);
+  }
   for (const pl of g.players) {
     if (pl.loan > 0 && !((pl.loanDue ?? 0) > 0)) pl.loanDue = 4;
   }
@@ -7971,6 +8215,7 @@ function ignorePressure(g: Game, uid: string): string {
     const m = g.moods[pr.area];
     g.moods[pr.area] = m === "fearful" ? "desperate" : m === "desperate" ? "apathetic" : "fearful";
     bits.push(addTerror(g, 1, "A riot is nobody's problem until it is everyone's."));
+    recordSiteScar(g, pr.site, "riot");
   } else if (pr.id === "P6") {
     const name = siteOf(pr.site).name;
     const a = worsen(g, pr.site, false, false, "crisis");
@@ -8386,9 +8631,58 @@ function applyDawn(g: Game): string[] {
     const high = DIST_HIGH[area];
     if (high) lines.push(high);
   }
+  evaluateDistrictTippingPoints(g, lines);
+  pruneWatchFlags(g);
+  const whisper = cityWhisper(g);
+  if (whisper) lines.push(`CITY WHISPERS — ${whisper}`);
   lines.unshift(rumourLine(g.day));
   lines.unshift("The Morning Chronicle.");
   return lines;
+}
+
+function evaluateDistrictTippingPoints(g: Game, dawnLines: string[]) {
+  for (const area of LONDON_DISTRICTS) {
+    const visible = SITES.filter((s) => s.area === area && (!s.hidden || g.hidden[s.id]));
+    if (!visible.length) continue;
+    const worsenedFlag = `worsened:${g.act}:${area}`;
+    const heldFlag = `held:${g.act}:${area}`;
+    const allHealthy = visible.every((s) => HEALTHY_STATES.has(g.sites[s.id]?.state ?? "normal"));
+    if (g.flags.includes(worsenedFlag) && !g.flags.includes(heldFlag) && allHealthy) {
+      g.flags.push(heldFlag);
+      for (const pl of g.players) {
+        if (!pl.alive) continue;
+        addStanding(g, pl, area, 1);
+        pl.vp += 1;
+      }
+      const line = `District Held: ${AREA_NAME[area]} stands clear once more (+1 Standing in ${AREA_NAME[area]}, +1 VP).`;
+      dawnLines.push(line);
+      log(g, line);
+    }
+    const locked = isDistrictLockedDown(g, area);
+    const lockFlag = `lockdown:${area}`;
+    if (locked && !g.flags.includes(lockFlag)) {
+      g.flags.push(lockFlag);
+      const line = `District Lockdown: ${AREA_NAME[area]} is cordoned off — Walks cost +1 Hour and Market goods +1s until a site is steadied.`;
+      dawnLines.push(line);
+      log(g, line);
+    } else if (!locked && g.flags.includes(lockFlag)) {
+      g.flags = g.flags.filter((f) => f !== lockFlag);
+      const line = `Cordons lifted in ${AREA_NAME[area]} — street traffic resumes.`;
+      dawnLines.push(line);
+      log(g, line);
+    }
+  }
+}
+
+function pruneWatchFlags(g: Game) {
+  for (const p of g.players) {
+    p.flags = p.flags.filter((f) => {
+      if (f.startsWith("watch-omen:") && !f.endsWith(`:${g.day}`) && !f.endsWith(`:${g.day - 1}`)) return false;
+      if (f.startsWith("watch-omen-ready:") && !f.endsWith(`:${g.day}`)) return false;
+      return true;
+    });
+  }
+  g.flags = g.flags.filter((f) => !f.startsWith("watch-omen:") || f.endsWith(`:${g.day}`) || f.endsWith(`:${g.day - 1}`));
 }
 
 const RELIEF_IDS = ["P1", "P8", "P6", "P3"];
@@ -8585,7 +8879,7 @@ function doActionNow(g0: Game, id: string): Game {
   if (id === "return") return resumeEncounter(g0);
   const g = clone(g0);
   if (g.phase !== "day" || g.result) return g0;
-  if (encounterPending(g) && id !== "sheet" && id !== "journal" && id !== "case" && id !== "help" && id !== "paper") {
+  if (hasSetAsideEncounter(g) && id !== "sheet" && id !== "journal" && id !== "case" && id !== "help" && id !== "paper") {
     g.notice = "Finish the encounter first.";
     return g;
   }
@@ -9439,6 +9733,11 @@ function useRite(g: Game): Game {
 }
 
 export function rest(g0: Game, which: "health" | "sanity"): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   const p = P(g);
   const chambers = p.traits.includes("br-chambers") && areaOf(p.site) === "city";
@@ -9572,6 +9871,7 @@ export function itemPrice(g: Game, id: string): number {
   if (p.traits.includes("sr-debt") && areaOf(p.site) === "mayfair") cost += 1;
   if (p.traits.includes("cp-locker") && siteOf(p.site).type === "port") cost = Math.max(1, cost - 1);
   if (p.flags.includes("art-aristocrat-credit")) cost = Math.max(0, cost - 1);
+  if (isDistrictLockedDown(g, areaOf(p.site))) cost += 1;
   return cost;
 }
 
@@ -9598,6 +9898,7 @@ export function reagentCost(g: Game): number {
   if (p.traits.includes("aq-debt") && areaOf(p.site) === "city") cost += 1;
   if (p.traits.includes("ag-burn") && (g.infamy[areaOf(p.site)]?.[p.id] ?? 0) >= 2) cost += 1;
   if (vtId(g) === "H4-ticket" && areaOf(p.site) === "city") cost += 1;
+  if (isDistrictLockedDown(g, areaOf(p.site))) cost += 1;
   return cost;
 }
 
@@ -9722,6 +10023,11 @@ export function buy(g0: Game, index: number): Game {
   return vpCall(g0, () => buyNow(g0, index));
 }
 function buyNow(g0: Game, index: number): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   const p = P(g);
   const id = g.rows.market[index];
@@ -9754,6 +10060,11 @@ export function buyReagent(g0: Game): Game {
   return vpCall(g0, () => buyReagentNow(g0));
 }
 function buyReagentNow(g0: Game): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   const p = P(g);
   if (p.reagents >= 6) return g0;
@@ -9770,6 +10081,11 @@ export function sellItem(g0: Game, index: number): Game {
   return vpCall(g0, () => sellItemNow(g0, index));
 }
 function sellItemNow(g0: Game, index: number): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   const p = P(g);
   const item = p.items[index];
@@ -10036,7 +10352,7 @@ function deliverNow(g0: Game, id: string): Game {
     title: c.name,
     text: c.text,
     options: [
-      { id: "reward-deeds", label: "Take the deeds", detail: overseas ? "+6 VP" : "+4 VP" },
+      { id: "reward-deeds", label: "Take the deeds", detail: g.season === "dissolution" ? (overseas ? "+7 VP (+1 Parliament Dissolution)" : "+5 VP (+1 Parliament Dissolution)") : overseas ? "+6 VP" : "+4 VP" },
       { id: "reward-favour", label: "Take their favour (+2 Standing, +2s)", detail: "+2 Standing here, clears 1 Infamy here, +2s" },
       { id: "reward-relic", label: "Claim the relic", detail: "1 Relic, +1 VP" },
     ],
@@ -10610,6 +10926,11 @@ export function faceFavour(g0: Game, which?: "sell" | "buy"): Game {
   return vpCall(g0, () => faceFavourNow(g0, which));
 }
 function faceFavourNow(g0: Game, which?: "sell" | "buy"): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   const modal = g.modal;
   if (!modal || modal.kind !== "face") return g0;
@@ -10681,6 +11002,11 @@ function faceFavourNow(g0: Game, which?: "sell" | "buy"): Game {
 }
 
 export function faceRead(g0: Game): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   const modal = g.modal;
   if (!modal || modal.kind !== "face") return g0;
@@ -11006,7 +11332,7 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
     const why = p.flags.includes("face-peeked") ? "Once an Act, already used." : ready ? "Once an Act. Peek a secret. No hour." : "No secret is in reach.";
     add("peek", p.traits.includes("md-veil") ? "A Familiar Knock" : "Never Forgets a Face", why, ready);
   }
-  if (encounterPending(g)) {
+  if (hasSetAsideEncounter(g)) {
     list.unshift({ id: "return", label: "Return to encounter", detail: "The card is still waiting.", enabled: true });
     for (const a of list) {
       if (a.id === "return") continue;
@@ -11437,6 +11763,11 @@ export function dailyCurioForSite(
 }
 
 export function buyDailyCurio(g0: Game): Game {
+  if (hasSetAsideEncounter(g0)) {
+    const held = clone(g0);
+    held.notice = "Finish the encounter first.";
+    return held;
+  }
   const g = clone(g0);
   const p = g.players[g.active];
   if (!p) return g0;
@@ -11458,9 +11789,171 @@ export function passDayReminder(g: Game): string | null {
   const bits: string[] = [];
   if (g.season === "comet") bits.push("The Comet of '56: −1 to tonight's Night Roll d20");
   else if (g.season === "cholera") bits.push("The Cholera Fog: Exposed lodging taxes +1 extra Health");
+  else if (g.season === "freeze") bits.push("The Thames Freeze: River +1h; Foreshore frozen crossing 1h, 0s");
+  else if (g.season === "dissolution") bits.push("Parliament Dissolution: Tense Society/Institution Hostiles +1 Peril");
   const bloc = g.blocTension?.active ? g.blocTension.label : null;
-  if (bloc) bits.push(`Bloc Tension (${bloc}): rival Standing ripples active`);
+  if (bloc) bits.push(`Bloc Tension active: ${bloc}`);
+  const lockedNames = LONDON_DISTRICTS.filter((a) => isDistrictLockedDown(g, a)).map((a) => AREA_NAME[a] ?? a);
+  if (lockedNames.length) bits.push(`District Lockdown: ${lockedNames.join(", ")} (Walks +1h, Market +1s)`);
   return bits.length ? bits.join(" · ") : null;
+}
+
+export function faceMemoryLine(g: Game, faceId: string, p: Player): string | null {
+  const fallen = g.players.find((pl) => !pl.alive);
+  const banishedAny = g.flags.some((f) => f.startsWith("scar:") && f.endsWith(":banished"));
+  const highTerror = g.terror >= 10;
+  const lockedArea = LONDON_DISTRICTS.find((a) => isDistrictLockedDown(g, a));
+  const key = faceId.toLowerCase();
+  const cab = key.includes("cab") || key === "crouch";
+  const flower = key.includes("flower") || key === "finch";
+  const curate = key.includes("curate") || key === "holt";
+  const pawn = key.includes("pawn") || key === "brass";
+
+  if (cab) {
+    if (fallen) return "Your friend left his umbrella in my cab. I'd rather not keep yours too.";
+    if (highTerror) return "The horses won't take the Embankment after dark, guv'nor. Keep your fare ready.";
+    if (lockedArea) return `Peelers turned my hansom back at ${AREA_NAME[lockedArea]}. Best go by river if you can.`;
+    if (banishedAny) return "Drivers down at the rank say the fog lifted off those cobbles after you left.";
+    if (p.pastId) return "You've got the look of someone who's ridden out of worse neighbourhoods than this.";
+    return null;
+  }
+  if (flower) {
+    if (highTerror) return "I'm shutting the shutters early tonight, sir. Even the flowers won't open.";
+    if (fallen) return "I laid a sprig of rosemary by the kerb for your companion. No charge.";
+    if (banishedAny) return "The frost-blight came off my violets this morning — folks say you had a hand in it.";
+    if (lockedArea) return `Nobody's buying posies out of ${AREA_NAME[lockedArea]} with the cordons up.`;
+    return null;
+  }
+  if (curate) {
+    if (banishedAny) return "Word reached the vestry about what you did in the streets. The parish is quieter for it.";
+    if (fallen) return "Your predecessor's name is still on the parish roll. I kept a candle lit by the rail.";
+    if (highTerror) return "The bell-rope feels cold even at noon. Walk carefully between the lamps.";
+    if (p.pastId) return "A parish remembers what a man brings through its porch, whether he speaks of it or not.";
+    return null;
+  }
+  if (pawn) {
+    if (highTerror) return "I'm bolting the grill at four o'clock. Folks are pawning silver just to buy passage out of town.";
+    if (fallen) return "Your friend's pocket-watch never came across my counter, thank mercy. Keep yours buttoned.";
+    if (lockedArea) return `Half my regulars from ${AREA_NAME[lockedArea]} can't cross the cordon — prices are stiff tonight.`;
+    if (banishedAny) return "Strange trinkets stopped turning up in my tray after your little bit of work. Good for business.";
+    return null;
+  }
+  return null;
+}
+
+export type JournalSegment =
+  | { kind: "text"; text: string }
+  | { kind: "del"; struck: string; replacement: string };
+
+const TERROR_STRIKE_MAP: readonly [RegExp, string, string][] = [
+  [/\bfog\b/i, "fog", "city"],
+  [/\bbanished\b/i, "banished", "drove back"],
+  [/\bgas-lamp\b/i, "gas-lamp", "river-stairs"],
+  [/\bshadow\b/i, "shadow", "listener"],
+  [/\bshadows\b/i, "shadows", "watchers"],
+  [/\bquiet\b/i, "quiet", "holding its breath"],
+  [/\bdoorway\b/i, "doorway", "threshold"],
+  [/\bstranger\b/i, "stranger", "familiar face"],
+  [/\bnight\b/i, "night", "tide"],
+  [/\bstreet\b/i, "street", "corridor"],
+];
+
+export function formatJournalEntry(text: string, terror: number): JournalSegment[] {
+  if (terror < 10) return [{ kind: "text", text }];
+  for (const [rx, _word, replacement] of TERROR_STRIKE_MAP) {
+    const m = rx.exec(text);
+    if (!m || m.index === undefined) continue;
+    const hit = m[0];
+    if (/^[A-Z]/.test(hit) && m.index > 0) continue;
+    const before = text.slice(0, m.index);
+    const after = text.slice(m.index + hit.length);
+    if (/\d$/.test(before) || /^\d/.test(after)) continue;
+    const out: JournalSegment[] = [];
+    if (before) out.push({ kind: "text", text: before });
+    out.push({ kind: "del", struck: hit, replacement });
+    if (after) out.push({ kind: "text", text: after });
+    return out;
+  }
+  return [{ kind: "text", text }];
+}
+
+export function cityWhisper(g: Game): string {
+  const locked = LONDON_DISTRICTS.find((a) => isDistrictLockedDown(g, a));
+  if (locked) {
+    return `Constables have chained the side-lanes around ${AREA_NAME[locked]} until the magistrates say otherwise.`;
+  }
+  const omenArea = g.omenSite ? SITE_BY_ID[g.omenSite]?.area : undefined;
+  if (omenArea === "whitechapel") {
+    return "Constables doubled along Whitechapel after three lanterns went out at once.";
+  }
+  if (omenArea === "southwark") {
+    return "Bargemen off Southwark swear the river-bells tolled an extra stroke before dawn.";
+  }
+  if (omenArea === "docks") {
+    return "Customs clerks at Wapping found every chalk tally wiped clean on the warehouse doors.";
+  }
+  if (omenArea === "city") {
+    return "Night watchmen around the Royal Exchange report footsteps echoing under locked paving-stones.";
+  }
+  if (omenArea === "mayfair") {
+    return "Footmen in Belgravia drew the velvet curtains early after the gas-mantles burned green.";
+  }
+  const activeBloc = g.blocTension?.active ? g.blocTension : null;
+  if (activeBloc) {
+    return "Whispers at the Carlton Club say the Foreign Office is burning dispatches before noon.";
+  }
+  if (g.terror >= 6) {
+    return "A pawnbroker in Southwark has stopped taking silver with foreign hallmarks.";
+  }
+  return "Early milk-carts rattled down Fleet Street before the fog could settle on the gutters.";
+}
+
+export function debugSetSeason(g0: Game, id: "freeze" | "dissolution"): Game {
+  return debugSeason(g0, id);
+}
+
+export function debugLockdownWhitechapel(g0: Game): Game {
+  const g = clone(g0);
+  const sites = SITES.filter((s) => s.area === "whitechapel" && (!s.hidden || g.hidden[s.id])).slice(0, 3);
+  for (const s of sites) {
+    if (g.sites[s.id]) g.sites[s.id]!.state = "blighted";
+    markDistrictWorsened(g, s.id);
+  }
+  log(g, "Debug: Whitechapel lockdown set.");
+  return g;
+}
+
+export function debugRestoreWhitechapel(g0: Game): Game {
+  const g = clone(g0);
+  const flag = `worsened:${g.act}:whitechapel`;
+  if (!g.flags.includes(flag)) g.flags.push(flag);
+  for (const s of SITES.filter((x) => x.area === "whitechapel" && (!x.hidden || g.hidden[x.id]))) {
+    if (g.sites[s.id]) g.sites[s.id]!.state = "normal";
+  }
+  log(g, "Debug: Whitechapel restored for District Held.");
+  return g;
+}
+
+export function debugStampLivingScars(g0: Game): Game {
+  const g = clone(g0);
+  const p = P(g);
+  if (!p) return g0;
+  recordSiteScar(g, p.site, "banished");
+  recordSiteScar(g, p.site, "riot");
+  log(g, "Debug: living scars stamped.");
+  return g;
+}
+
+export function debugWardOmenSite(g0: Game): Game {
+  const g = clone(g0);
+  const id = g.omenSite;
+  if (!id || !g.sites[id]) return g0;
+  g.sites[id]!.ward = true;
+  const p = P(g);
+  if (p) stampWardPlacer(g, id, p.id);
+  markSiteScar(g, id, "warded");
+  log(g, "Debug: ward placed on the Omen site.");
+  return g;
 }
 
 export function itemDef(id: string) {

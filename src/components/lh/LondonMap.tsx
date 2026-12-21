@@ -1,5 +1,5 @@
-import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, lampSites, moonMark, plans, resumeEncounter, streetFrame, travelLabel } from "@/game/engine";
-import { faceAtSite } from "@/game/faces";
+import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, hasSetAsideEncounter, isDistrictLockedDown, lampSites, livingScarsForSite, moonMark, plans, resumeEncounter, streetFrame, travelLabelFor } from "@/game/engine";
+import { faceAtSite, faceBadgeStatus } from "@/game/faces";
 import { TermPill } from "@/components/lh/GlossarySheet";
 import { AREA_NAME, LONDON, STATE_LABEL, TYPE_LABEL } from "@/game/labels";
 import { lampOf, moodName, stateEffect, STREET } from "@/game/map-lamps";
@@ -109,6 +109,11 @@ export function LondonMap({
           {street}
         </p>
         {siteFocus && rt?.ward ? <p>Warded. The salt is still on the step.</p> : null}
+        {livingScarsForSite(game, siteFocus.id).includes("banished") ? <p>Scorched cobbles mark where a horror was driven back.</p> : null}
+        {livingScarsForSite(game, siteFocus.id).includes("riot") ? <p>Crossed out in hasty ink after street unrest.</p> : null}
+        {game.players.filter((pl) => !pl.alive && pl.site === siteFocus.id).map((pl) => (
+          <p key={pl.id}>Here fell {pl.name}.</p>
+        ))}
         {faceHere ? <p><TermPill id="familiar_face">Familiar Face</TermPill>: {faceHere.name}</p> : null}
         {omenHere ? (
           <p className="mt-2 border border-copper p-2 text-sm">
@@ -116,7 +121,7 @@ export function LondonMap({
           </p>
         ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
-          {game.pending?.kind === "roll" && (game.pending.ctx.type === "encounter" || game.pending.ctx.type === "discovery" || game.pending.ctx.type === "confront" || game.pending.ctx.type === "horror") ? (
+          {hasSetAsideEncounter(game) ? (
             <>
               <button type="button" disabled data-travel-blocked="" className="min-h-11 border border-line px-3 py-2 text-left font-display text-sm text-parchment disabled:opacity-70">
                 Finish the encounter first.
@@ -140,7 +145,7 @@ export function LondonMap({
               className="min-h-11 bg-copper px-3 py-2 text-left font-display text-sm text-ink"
               onClick={() => go((g) => confirmTravel(g, siteFocus.id, false, false, false))}
             >
-              {travelLabel(plan.hours, plan.legs, game.weather.id, player?.traits ?? [], false, game.season)}
+              {travelLabelFor(game, plan.hours, plan.legs, false)}
               {plan.fare ? ` · ${shillings(plan.fare)}` : ""}
             </button>
           ) : null}
@@ -160,7 +165,8 @@ export function LondonMap({
             <button
               type="button"
               data-site-action=""
-              disabled={!siteAction.enabled}
+              disabled={!siteAction.enabled || hasSetAsideEncounter(game)}
+              title={hasSetAsideEncounter(game) ? "Finish the encounter first." : undefined}
               className="min-h-11 border border-parchment px-3 py-2 text-left font-display text-sm text-parchment disabled:opacity-40"
               onClick={() => go((g) => doAction(g, "site"))}
             >
@@ -197,8 +203,9 @@ function District({
 }) {
   const sites = sitesIn(game, area);
   const picked = sites.some((s) => s.id === focusId);
+  const locked = isDistrictLockedDown(game, area);
   return (
-    <div className={`lh-district ${picked ? "is-on" : ""}`} data-district={area} data-shape={area}>
+    <div className={`lh-district ${picked ? "is-on" : ""} ${locked ? "is-lockdown" : ""}`} data-district={area} data-shape={area} data-lockdown={locked ? "1" : undefined}>
       <div>
         <button
           type="button"
@@ -211,6 +218,7 @@ function District({
           }}
         >
           {AREA_NAME[area]}
+          {locked ? <span className="lh-lockdown-badge">LOCKDOWN</span> : null}
         </button>
       </div>
       <div className="mt-2 grid gap-2">
@@ -232,7 +240,9 @@ function District({
           const moonHere = moonMark(s, rt?.state);
           const crowdNote = s.emptiesAfterDark ? EMPTIES_NOTE : undefined;
           const scars = game.siteScars?.[s.id] ?? [];
+          const livingScars = livingScarsForSite(game, s.id);
           const face = faceAtSite(s.id);
+          const faceStance = face ? faceBadgeStatus(game.faces?.byId[face.id]) : null;
           const lamped = lamps.has(s.id);
           const pulsed = mapPulse?.siteId === s.id ? mapPulse.kind : "";
           return (
@@ -245,6 +255,7 @@ function District({
               data-map-lamp={lamped ? "1" : undefined}
               data-omen-site={game.omenSite === s.id ? s.id : undefined}
               data-site-scars={scars.length ? scars.join(",") : undefined}
+              data-living-scars={livingScars.length ? livingScars.join(",") : undefined}
               data-face-site={face?.id}
               aria-pressed={on}
               className={`lh-site ${on ? "is-on" : ""} ${here ? "is-here" : ""} ${lamped ? "lh-map-lamp" : ""} ${travelOpen && lamped ? "is-travel" : ""} ${pulsed === "ward" ? "lh-pulse-ward" : ""} ${pulsed === "breach" ? "lh-pulse-breach" : ""}`}
@@ -253,6 +264,9 @@ function District({
               <i className="lh-lamp" data-lamp={lamp} aria-hidden="true" />
               {game.omenSite === s.id ? <i className="lh-omen-seal" aria-label="Omen watches this site" /> : null}
               {face ? <i className="lh-face-dot" aria-hidden="true" /> : null}
+              {face && faceStance ? <span className="lh-face-stance-pill" data-face-stance={faceStance.label.toLowerCase().replace(/\s+/g, "-")}>{faceStance.label}</span> : null}
+              {livingScars.includes("fallen-cross") ? <i className="lh-scar-fallen" aria-label="Fallen investigator mourning mark">†</i> : null}
+              {livingScars.includes("riot") ? <i className="lh-scar-riot" aria-label="Street unrest cross-out" /> : null}
               {scars.includes("warded") ? <i className="lh-scar-ward" aria-hidden="true" /> : null}
               {scars.includes("breached") ? <i className="lh-scar-breach" aria-hidden="true" /> : null}
               {scars.includes("scarred") ? <i className="lh-scar-loss" aria-hidden="true" /> : null}

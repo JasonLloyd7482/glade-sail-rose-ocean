@@ -656,9 +656,9 @@ export const PORTRAIT_ALT: Record<string, string> = {
   officer: "A silver-haired retired Victorian army officer with full muttonchops, a buttoned dark wool tunic, and a single campaign medal.",
   agent: "A sharp-eyed young Victorian private inquiry agent in a dark bowler hat, buttoned overcoat, waistcoat, and cravat.",
   keeper: "A heavy-set older Victorian asylum keeper in a dark wool overcoat with heavy iron ward keys tucked at his vest.",
-  darling: "A poised young Victorian society lady in a sheer lace-edged veil and high-collared black dress, a cameo brooch at her throat.",
-  strongman: "A weathered, haggard Victorian dock strongman with fine cracks across his face, a thick coil of rope slung over his shoulder.",
-  captain: "A grave older Victorian naval captain with a grey beard, in a double-breasted coat with fringed epaulettes and a closed pocket compass on a chain.",
+  darling: "Pale, dark-haired Victorian society woman in a sheer lace-edged mourning veil, high-collared dark dress, and oval cameo brooch.",
+  strongman: "Rugged, scarred Victorian dock strongman with disheveled dark hair, rough open-throat canvas shirt, heavy dark vest, and coiled hemp rope over his shoulder.",
+  captain: "Weathered, silver-bearded Victorian naval captain in a high-collared double-breasted uniform coat with braided epaulettes and brass buttons.",
 };
 
 export type PortraitEntry = { readonly src: string; readonly alt: string };
@@ -761,6 +761,76 @@ const EXTRA_PORTRAITS: Record<string, readonly PortraitEntry[]> = {
   smuggler: [
     { src: "/portraits/smuggler-2.jpg", alt: "A weather-beaten Victorian Thames waterman in his mid-40s wearing a battered waxed tarpaulin sou'wester hat, round spectacles, a thick ribbed Guernsey turtleneck sweater, and a weathered dark oilskin coat." },
     { src: "/portraits/smuggler-3.jpg", alt: "A lithe young Victorian docklands smuggler in his early 20s wearing a dark peaked sailor's cap over tousled hair, a knotted dark neckerchief, and a coarse wool pea-coat." },
+  ],
+  darling: [
+    {
+      src: "/portraits/darling-2.jpg",
+      alt: "A poised Victorian society belle in her mid-20s with soft side ringlets under a wide-brimmed ribboned silk carriage bonnet, wearing a high-collared silk day-dress with a dark velvet throat bow.",
+    },
+    {
+      src: "/portraits/darling-3.jpg",
+      alt: "A charming young Victorian gentleman socialite in his late 20s with neatly waved dark hair, wearing a tailored high-collared evening frock coat, silk ascot with tiny pearl stickpin, and folded pocket square.",
+    },
+  ],
+  novelist: [
+    {
+      src: "/portraits/novelist-2.jpg",
+      alt: "A brooding, gaunt Victorian male gothic novelist in his mid-30s with tousled dark hair and a neat goatee, wearing a velvet-lapel literary jacket, loosely knotted cravat, and a feathered quill tucked into his breast pocket.",
+    },
+    {
+      src: "/portraits/novelist-3.jpg",
+      alt: "A sharp-eyed young Victorian woman novelist in her late 20s, bareheaded with a plain low bun and thin wire spectacles, wearing a buttoned high-neck literary bodice with a slender dark feather quill tucked at her lapel.",
+    },
+  ],
+  barrister: [
+    {
+      src: "/portraits/barrister-2.jpg",
+      alt: "A razor-sharp young Victorian junior counsel in his early 30s with dark curly hair, wearing crisp white starched courtroom bands and a dark pleated barrister's gown over a buttoned waistcoat.",
+    },
+    {
+      src: "/portraits/barrister-3.jpg",
+      alt: "A stern, bareheaded senior Victorian courtroom solicitor in his 60s with receding silver hair, side whiskers, and half-moon wire spectacles, wearing a stiff white wing collar, black silk tie, and heavy black legal robe.",
+    },
+  ],
+  siren: [
+    {
+      src: "/portraits/siren-2.jpg",
+      alt: "A poised Victorian operatic chanteuse in her mid-30s with swept-up hair and a beaded dark velvet ribbon headband, wearing a modest ornate high-necked Victorian lace collar buttoned to the chin over a velvet theatrical bodice.",
+    },
+    {
+      src: "/portraits/siren-3.jpg",
+      alt: "A smoky-eyed mature Victorian music-hall contralto in her early 40s with braided side-loops and a tucked silk bow, wearing a tall ruffled high lace standing collar buttoned to the chin over an ornate brocade frog-clasp jacket.",
+    },
+  ],
+  strongman: [
+    {
+      src: "/portraits/strongman-2.jpg",
+      alt: "A massive, barrel-chested Victorian circus and music-hall strongman in his late 30s with a curled handlebar moustache, wearing a modest high-necked striped ribbed wool athletic jersey with a buckled leather shoulder strap.",
+    },
+    {
+      src: "/portraits/strongman-3.jpg",
+      alt: "A towering, burly older Thames dock stevedore strongman in his late 40s with a bushy salt-and-pepper beard and coarse-knitted dockworker's watch cap, wearing a thick knit gansey sweater under a buckled leather harness vest.",
+    },
+  ],
+  captain: [
+    {
+      src: "/portraits/captain-2.jpg",
+      alt: "A salt-bitten Victorian merchant-marine steamship captain in his late 40s wearing a dark peaked braided captain's cap, thick muttonchops, a heavy double-breasted naval peacoat, and a dark wool muffler.",
+    },
+    {
+      src: "/portraits/captain-3.jpg",
+      alt: "A hardened North Sea and Arctic-passage sea captain in his late 50s wearing a tall dark fur-trimmed expedition cap, white sea-beard, and high-collared naval duffle storm-coat with horn toggle clasps.",
+    },
+  ],
+  aristocrat: [
+    {
+      src: "/portraits/aristocrat-2.jpg",
+      alt: "A haughty, pale Victorian nobleman in his early 40s with silver temples and an imperial moustache, wearing a high-collared dark velvet opera cloak over a crisp white evening collar, white silk cravat, and fine monocle cord.",
+    },
+    {
+      src: "/portraits/aristocrat-3.jpg",
+      alt: "A frosty, regal younger Victorian countess in her early 30s with a tall evening coiffure crowned by a delicate dark-jet tiara comb, wearing a modest high-collared dark fur-trimmed velvet winter mantle and pearl ear-drops.",
+    },
   ],
 };
 
@@ -971,32 +1041,95 @@ export function traitHint(professionId: string | null | undefined, current: stri
   return fallback;
 }
 
-const CALLING_STARS: Record<string, 1 | 2 | 3> = {
-  scholar: 2,
+export type CallingCircle = "law" | "lore" | "society";
+
+export const CALLING_CIRCLES: readonly {
+  id: CallingCircle;
+  label: string;
+  members: readonly string[];
+}[] = [
+  {
+    id: "law",
+    label: "Law & Street",
+    members: ["inspector", "agent", "barrister", "officer", "urchin", "reporter", "strongman"],
+  },
+  {
+    id: "lore",
+    label: "Medicine & Lore",
+    members: ["surgeon", "apothecary", "keeper", "scholar", "vicar", "occultist", "antiquarian"],
+  },
+  {
+    id: "society",
+    label: "Society & Sea",
+    members: ["darling", "aristocrat", "novelist", "siren", "medium", "smuggler", "captain"],
+  },
+] as const;
+
+export function circleOf(professionId: string): CallingCircle {
+  for (const c of CALLING_CIRCLES) {
+    if (c.members.includes(professionId)) return c.id;
+  }
+  return "law";
+}
+
+/** 1–3 star complexity rating for the Step I star filter (All ★, ★, ★★, ★★★). */
+export const CALLING_COMPLEXITY: Record<string, 1 | 2 | 3> = {
   inspector: 1,
-  surgeon: 2,
-  vicar: 2,
-  occultist: 3,
-  urchin: 1,
-  reporter: 2,
+  surgeon: 1,
+  scholar: 1,
+  vicar: 1,
+  reporter: 1,
   officer: 1,
-  medium: 2,
-  antiquarian: 2,
-  apothecary: 2,
   agent: 1,
-  keeper: 1,
-  smuggler: 2,
+  keeper: 2,
+  urchin: 2,
   darling: 2,
-  novelist: 3,
+  strongman: 2,
+  captain: 2,
+  apothecary: 2,
+  antiquarian: 2,
   barrister: 2,
   siren: 2,
-  strongman: 1,
-  captain: 2,
-  aristocrat: 2,
+  occultist: 3,
+  medium: 3,
+  smuggler: 3,
+  novelist: 3,
+  aristocrat: 3,
 };
 
-export function callingStars(id: string): 1 | 2 | 3 {
-  return CALLING_STARS[id] ?? 2;
+/** Anna's 5 cleanest Run-1 starter recommendations (highlighted with a subtle "Starter pick" tag on the Calling spotlight). */
+export const CLEANEST_STARTERS = new Set(["inspector", "surgeon", "vicar", "reporter", "scholar"]);
+
+export function callingStars(professionId: string): 1 | 2 | 3 {
+  return CALLING_COMPLEXITY[professionId] ?? 2;
+}
+
+export function traitDisableReason(
+  professionId: string | null | undefined,
+  current: string[],
+  id: string,
+): string | null {
+  if (current.includes(id)) return null;
+  const t = traitOf(id);
+  if (!t || !professionId) return "Unavailable";
+  const prof = PROF_BY_ID[professionId];
+  if (focusLocked(professionId, t)) {
+    return `Locked by ${prof?.name ?? "Calling"}'s focus`;
+  }
+  if (bandAlone(professionId, current, t)) {
+    return "Requires a Band II Bane first";
+  }
+  const picked = current.map(traitOf).filter((x): x is TraitDef => !!x);
+  const clash = picked.find((other) => focusClash(other, t));
+  if (clash) {
+    return `Focus clash with ${clash.name}`;
+  }
+  const boons = picked.filter((x) => x.kind === "boon");
+  const banes = picked.filter((x) => x.kind === "bane");
+  if (t.kind === "boon" && boons.length >= 2) return "Maximum 2 Boons chosen";
+  if (t.kind === "bane" && banes.length >= 2) return "Maximum 2 Banes chosen";
+  if (!canTakeTrait(professionId, current, id)) return "Band balance will not match";
+  return null;
 }
 
 export interface CallingArtDef {

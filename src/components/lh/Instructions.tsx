@@ -468,6 +468,33 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
     ],
   }),
+  taught({
+    id: 18,
+    title: "Casebook Creation, Omen Counterplay, Lockdowns & Living Scars",
+    note: "New systems and visual craft added in Edition v1.407 — completing all 63 Portraits and deepening London's daily stakes.",
+    sections: [
+      {
+        heading: "All 63 Portraits & 5-Step Casebook Creation",
+        text: "Choose your Calling and one of 3 mourning cabinet-card Portraits first, filter all 21 Callings by Circle (Law & Street, Medicine & Lore, Society & Sea), Beginner, or complexity stars, balance Boons and Banes with the live Brass Band-Balance Meter, and seal your Final Casebook Folio (your Opening Commission is chosen on Day 1 Dawn).",
+      },
+      {
+        heading: "Turn the Omen",
+        text: "Placing a Ward at the Omen's named site turns the Omen aside at Night for +1 VP and +1 XP at Dawn. At an unwarded Omen site, choosing Keep watch grants +1 on your first test there next Day and holds the site if the Night Roll is Quiet.",
+      },
+      {
+        heading: "District Tipping Points (Held & Lockdown)",
+        text: "Restoring a previously worsened London district so every visible site is Normal or Sanctified earns +1 Standing there and +1 VP (once per Act). If 3+ visible sites in a district are Blighted, Infested, or Corrupted at Dawn, that district enters Lockdown (Walks in/out cost +1 Hour, Market goods cost +1s; Cabs and River bypass it) until a site is steadied.",
+      },
+      {
+        heading: "Two New Seasons",
+        text: "The Thames Freeze (River +1h, but a 1h/0s frozen Foreshore foot crossing and +1 on your first Investigation each Day) and The Parliament Dissolution (Society & Institution sites start Tense with +1 Peril on Hostiles, but Mayfair/City Standing pays +2s and Commission VP picks pay +1 extra VP).",
+      },
+      {
+        heading: "Living Ink Scars & City Whispers",
+        text: "The London map now bears live ink marks for active wards, Omen halos, manifested horrors, banished scorches, riots, and fallen investigators; Familiar Faces remember your deeds; the Morning Chronicle carries City Whispers; and at Terror 10+ your Journal begins to doubt its own words.",
+      },
+    ],
+  }),
 ];
 
 const LOOP = [

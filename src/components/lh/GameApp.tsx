@@ -32,11 +32,13 @@ import {
   rollScenarios,
   withDamagedSaveNote,
   seasonStamp,
+  seasonCard,
   chronLines,
+  normalizeDraftStep,
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SKILL_NAME, STAT_NAME } from "@/game/labels";
-import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT_VARIANTS, bandWord, cabinetNote, cabinetReady, callingArtFor, callingStars, focusLocked, isCabinet, normalizePortraitVariant, pastEffect, portraitAltFor, portraitFor, trainOffer } from "@/game/people";
+import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT_VARIANTS, CALLING_CIRCLES, CLEANEST_STARTERS, bandWord, cabinetNote, cabinetReady, callingArtFor, callingStars, circleOf, focusLocked, isCabinet, normalizePortraitVariant, pastEffect, portraitAltFor, portraitFor, trainOffer, traitDisableReason, type CallingCircle } from "@/game/people";
 import { shuffle } from "@/game/rng";
 import { SITE_BY_ID } from "@/game/world";
 import type { Draft, Game, SkillId } from "@/game/types";
@@ -50,7 +52,7 @@ import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.406";
+const VER = "1.407";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -372,7 +374,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1525,15 +1527,18 @@ function MourningCard({ id, variant, onChangeVariant }: { id: string; variant?: 
   };
   return (
     <>
-      <button ref={thumb} type="button" className="lh-cabinet mx-auto mt-4 block aspect-[3/4] h-44 w-32 overflow-hidden p-0" style={shot.style} onClick={() => setOpen(true)}>
+      <button ref={thumb} type="button" className="lh-cabinet mx-auto mt-4 block aspect-[3/4] h-44 w-32 overflow-hidden p-0" style={shot.style} onClick={() => setOpen(true)} aria-label={`Inspect full portrait of ${PROF_BY_ID[id]?.name ?? "investigator"}, Portrait ${current === 1 ? "I" : current === 2 ? "II" : "III"}`}>
         <img ref={shot.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={shot.onLoad} className="h-full w-full object-cover object-top" style={shot.imgStyle} />
+      </button>
+      <button type="button" className="mt-2 min-h-11 w-full border border-line px-3 font-display text-sm text-parchment" onClick={() => setOpen(true)}>
+        Inspect Full Portrait
       </button>
       {onChangeVariant ? (
         <div className="mt-2 flex items-center justify-center gap-3">
           <button type="button" aria-label="Previous portrait" disabled={total <= 1} className="min-h-11 min-w-11 border border-line px-3 font-display text-lg disabled:opacity-40" onClick={() => cycle(-1)}>
             ‹
           </button>
-          <p className="text-center text-sm">Portrait {current} of {total}</p>
+          <p className="text-center text-sm">Portrait {current === 1 ? "I" : current === 2 ? "II" : "III"} / {total === 3 ? "III" : total}</p>
           <button type="button" aria-label="Next portrait" disabled={total <= 1} className="min-h-11 min-w-11 border border-line px-3 font-display text-lg disabled:opacity-40" onClick={() => cycle(1)}>
             ›
           </button>
@@ -1541,10 +1546,20 @@ function MourningCard({ id, variant, onChangeVariant }: { id: string; variant?: 
       ) : null}
       {open ? (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={close}>
-          <figure className="lh-cabinet lh-cabinet-lg w-full max-w-[18rem]" style={wide.style} onClick={(e) => e.stopPropagation()}>
-            {alt ? <figcaption data-lightbox-caption="" className="mt-2 px-3 pb-2 pt-3 text-center text-sm font-medium leading-snug text-[#1f1a16]">{alt}</figcaption> : null}
+          <figure className="lh-cabinet lh-cabinet-lg lh-mat-dark w-full max-w-[18rem]" style={wide.style} onClick={(e) => e.stopPropagation()}>
             <img ref={wide.ref} src={src} alt={alt} loading="eager" fetchPriority="high" onLoad={wide.onLoad} style={wide.imgStyle} onClick={close} />
+            <figcaption data-lightbox-caption="" className="mt-2 px-3 pb-2 pt-3 text-center text-sm font-medium leading-snug text-[#1f1a16]">
+              {PROF_BY_ID[id]?.name ?? "Investigator"} · Portrait {current === 1 ? "I" : current === 2 ? "II" : "III"}
+              {alt ? <span className="mt-1 block">{alt}</span> : null}
+            </figcaption>
             <figcaption className="px-3 pb-4 pt-2 text-center" style={{ lineHeight: 1.4 }}>
+              {onChangeVariant ? (
+                <div className="mb-2 flex items-center justify-center gap-3">
+                  <button type="button" aria-label="Previous portrait" className="min-h-11 min-w-11 border border-line px-3 font-display text-lg" onClick={() => cycle(-1)}>‹</button>
+                  <span className="text-sm">Portrait {current === 1 ? "I" : current === 2 ? "II" : "III"}</span>
+                  <button type="button" aria-label="Next portrait" className="min-h-11 min-w-11 border border-line px-3 font-display text-lg" onClick={() => cycle(1)}>›</button>
+                </div>
+              ) : null}
               <button type="button" className="min-h-11 w-full font-display text-xs tracking-[0.22em] text-parchment" onClick={close}>
                 Close
               </button>
@@ -1605,8 +1620,33 @@ function CallingStarts({ id }: { id: string }) {
   );
 }
 
+const ROMAN: Record<1 | 2 | 3, string> = { 1: "I", 2: "II", 3: "III" };
+
+type CircleFilter = "all" | "beginner" | CallingCircle;
+type StarFilter = 0 | 1 | 2 | 3;
+
+const STEPS: readonly { id: "calling" | "past" | "temper" | "train" | "confirm"; roman: string; label: string }[] = [
+  { id: "calling", roman: "I", label: "Calling & Portrait" },
+  { id: "past", roman: "II", label: "Name & Past" },
+  { id: "temper", roman: "III", label: "Boons & Banes" },
+  { id: "train", roman: "IV", label: "Training" },
+  { id: "confirm", roman: "V", label: "Casebook Folio" },
+];
+
+const NAME_BANK = [
+  "Eleanor Voss", "Thomas Wren", "Clara Harrow", "Edmund Pike", "Margaret Ellison",
+  "Julian Crowe", "Harriet Bell", "Samuel Rook", "Ada Fenwick", "Nathaniel Quill",
+];
+
+function romanOf(v?: 1 | 2 | 3) {
+  return ROMAN[normalizePortraitVariant(undefined, v)] ?? "I";
+}
+
 function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDiscard, onReturnSlots }: { game: Game; go: (fn: (g: Game) => Game) => void; stars: boolean; setStars: (v: boolean) => void; tossing: boolean; onAskCancel: () => void; onKeep: () => void; onDiscard: () => void; onReturnSlots: () => void }) {
+  void stars;
+  void setStars;
   const d = game.draft as Draft;
+  const step = normalizeDraftStep(d);
   const prof = d.professionId ? PROF_BY_ID[d.professionId] : undefined;
   const offers = heirOffers(game);
   const taken = new Set(game.players.map((p) => p.professionId));
@@ -1617,25 +1657,58 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
       : pool.map((p) => p.id);
   const shown = (offers ? [...offers] : game.playerCount >= 3 ? dealt : pool.map((p) => p.id))
     .map((id) => PROF_BY_ID[id])
-    .filter((p): p is NonNullable<typeof p> => !!p)
-    .filter((p) => !!offers || !stars || p.star || p.id === d.professionId);
+    .filter((p): p is NonNullable<typeof p> => !!p);
 
-  const boon = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind === "boon");
-  const shade = d.traitIds.some((id) => TRAITS.find((t) => t.id === id)?.kind !== "boon");
+  const [circleFilter, setCircleFilter] = useState<CircleFilter>("all");
+  const [starFilter, setStarFilter] = useState<StarFilter>(0);
+  const [mobileTemperTab, setMobileTemperTab] = useState<"boons" | "banes" | "summary">("boons");
+  const [seasonDrawerOpen, setSeasonDrawerOpen] = useState(false);
+  const [editingFolioName, setEditingFolioName] = useState(false);
+  const [folioNameDraft, setFolioNameDraft] = useState(d.name);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setLightboxOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxOpen]);
+
+  const hideFilters = !!offers || game.playerCount >= 3;
+  const filteredCallings = shown.filter((p) => {
+    if (hideFilters) return true;
+    if (circleFilter === "beginner" && !p.star) return false;
+    if (circleFilter !== "all" && circleFilter !== "beginner" && circleOf(p.id) !== circleFilter) return false;
+    if (starFilter !== 0 && callingStars(p.id) !== starFilter) return false;
+    return true;
+  });
+  const activeProf = prof ?? filteredCallings[0] ?? shown[0];
+  const activeVariant = normalizePortraitVariant(activeProf?.id, d.professionId === activeProf?.id ? d.portraitVariant : 1);
+  const roman = ROMAN[activeVariant];
   const cabinet = isCabinet(d.professionId);
-  const pictured = !!d.professionId && !!portraitFor(d.professionId, d.portraitVariant);
-  const temperOk = cabinet ? cabinetReady(d.professionId, d.traitIds) : d.traitIds.length === 2 && boon && shade;
+  const pickedTraits = d.traitIds.map((id) => TRAITS.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t);
+  const boons = pickedTraits.filter((t) => t.kind === "boon");
+  const banes = pickedTraits.filter((t) => t.kind === "bane");
+  const boonBands = boons.map((b) => (b.band === 2 ? "II" : "I")).join(" + ") || "—";
+  const baneBands = banes.map((b) => (b.band === 2 ? "II" : "I")).join(" + ") || "—";
+  const agreed = cabinetReady(d.professionId, d.traitIds);
+  const temperOk = cabinet ? agreed : d.traitIds.length === 2 && boons.length >= 1 && banes.length >= 1;
   const successor = game.flags.includes("heir");
   const fallen = successor ? game.players[game.createIndex] : undefined;
   const seated = !successor && game.players.length >= game.playerCount && Object.keys(game.sites).length === 0;
   const ready = (!!d.professionId && !!d.backId && temperOk) || seated;
-  const [refusedId, setRefusedId] = useState<string | null>(null);
-  const warm = d.step === "calling" ? shown.map((p) => p.id).join("|") : d.professionId ?? "";
+  const season = seasonCard(game.season);
+  const london = IMP_BY_ID[game.heartId];
+  const abroad = IMP_BY_ID[game.globalId];
+  const stepIndex = STEPS.findIndex((s) => s.id === step);
+  const hideCircle = hideFilters;
+
   useEffect(() => {
-    if (d.step !== "temper" || !d.hint) setRefusedId(null);
-  }, [d.step, d.hint]);
-  useEffect(() => {
-    for (const id of warm.split("|")) {
+    const ids = shown.map((p) => p.id);
+    for (const id of ids) {
       for (const entry of PORTRAIT_VARIANTS[id] ?? []) {
         const src = entry.src;
         if (!src || portraitSeen.has(src)) continue;
@@ -1644,331 +1717,434 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
         img.src = src;
       }
     }
-  }, [warm]);
+  }, [shown.map((p) => p.id).join("|")]);
+
+  const selectCalling = (id: string) => go((g) => draftProf(g, id));
+  const selectPortrait = (id: string, v: 1 | 2 | 3) => {
+    go((g) => {
+      const next = g.draft?.professionId === id ? g : draftProf(g, id);
+      return draftPortrait(next, v);
+    });
+  };
+  const suggestName = () => {
+    const current = d.name.trim();
+    const poolNames = [activeProf?.sample, ...NAME_BANK].filter((n): n is string => !!n);
+    const next = poolNames.find((n) => n !== current) ?? poolNames[0] ?? "";
+    const idx = poolNames.indexOf(current);
+    const pickName = idx >= 0 ? poolNames[(idx + 1) % poolNames.length]! : next;
+    go((g) => draftName(g, pickName));
+  };
+
+  const liveStats = (["INT", "WIL", "STR", "PER", "CHA"] as const).map((k) => {
+    const back = BACKSTORIES.find((b) => b.id === d.backId);
+    const n = (activeProf?.stats[k] ?? 0) + (back?.mods[k] ?? 0);
+    return `${k} ${n}`;
+  }).join(" · ");
+
+  const dossier = activeProf ? (
+    <aside className="border border-line bg-panel-2 p-3">
+      <div className="lh-mat-dark mx-auto w-28">
+        <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="aspect-[3/4] w-full object-cover object-top" />
+      </div>
+      <p className="mt-2 text-center text-sm text-[var(--cc-ink-mid,#dfd2be)]">Portrait {roman}</p>
+      <p className="mt-2 font-display text-lg text-parchment">{d.name.trim() || activeProf.sample}</p>
+      <p className="text-sm text-parchment-dim">{activeProf.name}</p>
+      <p className="mt-2 text-sm text-parchment-dim">{liveStats}</p>
+    </aside>
+  ) : null;
+
+  const bandHint = agreed
+    ? "✓ THE BANDS AGREE"
+    : !boons.length || !banes.length
+      ? "Pick at least 1 Boon and 1 matching Bane"
+      : boons.some((b) => b.band === 2) && !banes.some((b) => b.band === 2)
+        ? "Add a Band II Bane to balance your Band II Boon"
+        : "Banes must match or exceed Boons";
+
+  const traitCard = (id: string) => {
+    const t = TRAITS.find((x) => x.id === id);
+    if (!t) return null;
+    const on = d.traitIds.includes(id);
+    const reason = traitDisableReason(d.professionId, d.traitIds, id);
+    const focus = (t.names ?? []).map((n) => n.stat ?? n.skill).filter(Boolean).join(", ");
+    return (
+      <button key={id} type="button" onClick={() => go((g) => draftTrait(g, id))} className={`min-h-11 border p-3 text-left ${on ? "border-copper bg-panel-2" : "border-[#5b5044]"}`}>
+        <span className="font-display text-lg text-parchment">{t.name}</span>
+        <span className="ml-2 text-xs uppercase tracking-widest text-copper">{bandWord(t.band)} · {t.kind}</span>
+        {focus ? <span className="ml-2 text-xs text-[#cbbca4]">{focus}</span> : null}
+        <span className="mt-1 block text-sm text-[#dfd2be]">{t.text}</span>
+        {reason ? <span className="mt-1 block text-sm italic text-[#cbbca4]">{reason}</span> : null}
+      </button>
+    );
+  };
 
   return (
-    <main className="min-h-screen px-3 py-6">
-      <div className="mx-auto max-w-3xl">
+    <main className="lh-cc-shell min-h-screen px-3 py-6">
+      <div className="mx-auto max-w-6xl">
         <p className="font-display text-xs tracking-[0.28em] text-copper">
           {successor ? "A SUCCESSOR" : `INVESTIGATOR ${game.players.length + 1} OF ${game.playerCount}`}
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {(["name", "calling", "past", "temper", "train", "confirm"] as const).map((step) => {
-            const locked = successor && !d.backId && (step === "temper" || step === "train" || step === "confirm");
+        <div className="mt-3 hidden flex-wrap items-center gap-2 sm:flex">
+          {STEPS.map((item, i) => {
+            const locked = successor && !d.backId && (item.id === "temper" || item.id === "train" || item.id === "confirm");
+            const active = step === item.id;
+            const done = i < stepIndex;
             return (
-              <button key={step} type="button" disabled={locked} className={`min-h-11 px-3 font-display text-sm disabled:opacity-35 ${d.step === step ? "bg-copper text-ink" : "border border-line text-parchment-dim"}`} onClick={() => go((g) => draftStep(g, step))}>
-                {step === "name" ? "Name" : step === "calling" ? "Calling" : step === "past" ? "Past" : step === "temper" ? "Traits" : step === "train" ? "Train" : "Confirm"}
+              <button key={item.id} type="button" disabled={locked} className={`min-h-11 border px-3 font-display text-sm disabled:opacity-35 ${active ? "border-copper text-[#efe6d6] underline decoration-copper underline-offset-4" : done ? "border-[#5b5044] bg-[#d6c7b0] text-[#1f1a16]" : "border-[#5b5044] bg-[#cbbca4] text-[#1f1a16]"}`} onClick={() => go((g) => draftStep(g, item.id))}>
+                {item.roman}. {item.label}{done ? " ✓" : ""}
               </button>
             );
           })}
+        </div>
+        <div className="sticky top-0 z-20 mt-3 flex items-center justify-between border border-[#5b5044] bg-[#141210] px-3 py-2 sm:hidden">
+          <p className="font-display text-sm text-[#efe6d6]">{STEPS[stepIndex]?.roman} / V · {STEPS[stepIndex]?.label}</p>
+          <div className="flex gap-1" aria-hidden="true">
+            {STEPS.map((item, i) => (
+              <i key={item.id} className={`inline-block h-2 w-2 rounded-full ${i <= stepIndex ? "bg-copper" : "bg-[#5b5044]"}`} />
+            ))}
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
           {successor || Object.keys(game.sites ?? {}).length > 0 ? null : (
             <>
-            <button type="button" className="min-h-11 px-3 font-display text-sm text-parchment-dim" onClick={onAskCancel}>
-              Cancel
-            </button>
-            <button type="button" className="min-h-11 px-3 font-display text-sm text-parchment-dim" onClick={onReturnSlots}>
-              Back to Save slots (keep draft)
-            </button>
+              <button type="button" className="min-h-11 px-3 font-display text-sm text-parchment-dim" onClick={onAskCancel}>Cancel</button>
+              <button type="button" className="min-h-11 px-3 font-display text-sm text-parchment-dim" onClick={onReturnSlots}>Back to Save slots (keep draft)</button>
             </>
           )}
         </div>
         {tossing ? <DiscardAsk onNo={onKeep} onYes={onDiscard} /> : null}
 
-        {d.step === "name" ? (
+        {step === "calling" ? (
           <section className="mt-6">
-            <h1 className="font-display text-3xl text-parchment">What is your name?</h1>
-            <input
-              value={d.name}
-              onChange={(e) => go((g) => draftName(g, e.target.value))}
-              placeholder={prof?.sample || "A name the street can repeat"}
-              className="mt-4 w-full border border-line bg-ink px-3 py-3 text-parchment outline-none focus:border-copper"
-            />
-            {offers ? null : (
-              <button type="button" className="mt-4 min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "calling"))}>
-                Choose a calling
-              </button>
-            )}
-          </section>
-        ) : null}
-
-        {d.step === "calling" ? (
-          <section className="mt-6">
-            <div className="flex items-end justify-between gap-3">
-              <h1 className="font-display text-3xl text-parchment">The calling</h1>
-              {offers ? null : (
-                <button type="button" className="min-h-11 text-sm text-copper" onClick={() => setStars(!stars)}>
-                  {stars ? "Show every board" : "Show beginners only"}
-                </button>
-              )}
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h1 className="font-display text-3xl text-[#f4ece0]">Choose Your Calling</h1>
+                <p className="mt-1 italic text-[#cbbca4]">Choose your Calling & portrait before opening the dossier — Beginner highlights the clearest starting paths.</p>
+              </div>
+              <p className="text-sm text-[#dfd2be]">21 Callings · 3 Portraits Each</p>
             </div>
-            {!offers && game.playerCount >= 3 ? <p className="mt-2 text-sm text-parchment-dim">Three boards are dealt. Keep one.</p> : null}
-            <div className="mt-4 grid gap-3">
-              {shown.map((p) => {
-                const on = d.professionId === p.id;
-                return (
-                  <button key={p.id} type="button" disabled={!offers && !!d.professionId && d.professionId !== p.id} onClick={() => go((g) => draftProf(g, p.id))} className={`flex gap-3 border p-3 text-left disabled:opacity-40 ${on ? "border-copper bg-panel-2" : "border-line"}`}>
-                    <CallingPortrait id={p.id} variant={on ? d.portraitVariant : 1} />
-                    <span className="min-w-0">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-display text-xl text-parchment">{p.name}</span>
-                      <span className="flex shrink-0 items-baseline gap-2">
-                        {callingStars(p.id) ? (
-                          <span className="text-xs tracking-widest text-copper" aria-label={`Difficulty ${callingStars(p.id)} of 3`}>
-                            {callingStars(p.id) === 1 ? "★" : callingStars(p.id) === 2 ? "★★" : "★★★"}
-                          </span>
-                        ) : null}
-                        {p.star ? <span className="text-xs tracking-widest text-copper">BEGINNER</span> : null}
-                      </span>
-                    </div>
-                    <p className="font-display text-base text-parchment">{p.sample}</p>
-                    {on ? <p className="text-sm text-parchment-dim">The card offers {p.sample}. You may keep it, or write your own.</p> : null}
-                    <p className="text-parchment-dim">{p.blurb}</p>
-                    <p className="mt-2 text-sm text-parchment-dim">
-                      Starts at {SITE_BY_ID[p.start]?.name} · income {shillings(p.income)} · purse {shillings(p.purse)} · start XP {professionXp(p)}
-                    </p>
-                    <p className="mt-1 text-sm">
-                      {(["STR", "CHA", "LOR", "PER", "INT", "WIL"] as const).map((k, i, arr) => (
-                        <span key={k}>
-                          {k} {p.stats[k]}
-                          {p.stats[k] >= 7 ? <LockMark /> : null}
-                          {i < arr.length - 1 ? "  ·  " : ""}
+            {offers ? <p className="mt-3 font-display text-parchment">Choose the heir's Calling from the two paths left open.</p> : null}
+            {!hideCircle ? (
+              <>
+                <div className="lh-circle-strip-wrap mt-4">
+                  <div className="lh-circle-strip flex flex-wrap gap-2">
+                    {([
+                      ["all", "All (21)"],
+                      ["beginner", "Beginner (10)"],
+                      ...CALLING_CIRCLES.map((c) => [c.id, `${c.label} (7)`] as const),
+                    ] as const).map(([id, label]) => (
+                      <button key={id} type="button" className={`min-h-11 border px-3 font-display text-sm ${circleFilter === id ? "border-copper text-[#efe6d6]" : "border-[#5b5044] text-[#cbbca4]"}`} onClick={() => setCircleFilter(id as CircleFilter)}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {([[0, "All ★"], [1, "★"], [2, "★★"], [3, "★★★"]] as const).map(([n, label]) => (
+                    <button key={n} type="button" className={`min-h-11 border px-3 font-display text-sm ${starFilter === n ? "border-copper text-[#efe6d6]" : "border-[#5b5044] text-[#cbbca4]"}`} onClick={() => setStarFilter(n)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+            {!offers && game.playerCount >= 3 ? <p className="mt-2 text-sm text-[#cbbca4]">Three boards are dealt. Keep one.</p> : null}
+            <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {(offers ? shown : filteredCallings).map((p) => {
+                  const on = d.professionId === p.id;
+                  const v = on ? d.portraitVariant : 1;
+                  return (
+                    <button key={p.id} type="button" onClick={() => selectCalling(p.id)} className={`min-h-11 border p-2 text-left ${on ? "border-copper border-l-4 border-l-[#9e7a4f] bg-panel-2" : "border-[#5b5044]"}`}>
+                      <img src={portraitFor(p.id, normalizePortraitVariant(p.id, v))} alt="" className="aspect-[3/4] w-full object-cover object-top" />
+                      <span className="mt-1 block font-display text-sm text-parchment">{p.name}</span>
+                      <span className="text-xs tracking-widest text-copper">{callingStars(p.id) === 1 ? "★" : callingStars(p.id) === 2 ? "★★" : "★★★"}</span>
+                      {p.star ? <span className="ml-2 text-xs text-copper">Beginner</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+              {activeProf ? (
+                <div className="lg:sticky lg:top-4">
+                  <div className={`lh-mat-dark ${d.professionId === activeProf.id ? "is-selected" : ""} relative`}>
+                    <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="aspect-[3/4] w-full object-cover object-top" />
+                    <span className="absolute right-2 top-2 bg-[#171411]/80 px-2 py-1 text-xs text-[#efe6d6]">Portrait {activeVariant} of 3</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    {([1, 2, 3] as const).map((v) => (
+                      <button key={v} type="button" className="lh-portrait-switch-card" onClick={() => selectPortrait(activeProf.id, v)}>
+                        <span className={`lh-mat-dark block w-full ${activeVariant === v && d.professionId === activeProf.id ? "is-selected" : ""}`}>
+                          <img src={portraitFor(activeProf.id, v)} alt="" />
                         </span>
-                      ))}
-                    </p>
-                    <p className="mt-1 text-sm text-parchment-dim">
-                      {Object.entries(p.skills).length
-                        ? Object.entries(p.skills).map(([k, n], i, arr) => (
-                            <span key={k}>
-                              {SKILL_NAME[k as keyof typeof SKILL_NAME]} {n}
-                              {(n ?? 0) >= 3 ? <LockMark /> : null}
-                              {i < arr.length - 1 ? " · " : ""}
-                            </span>
-                          ))
-                        : "No listed skill."}
-                    </p>
-                    <div className="mt-3 space-y-1 border-t border-line pt-2 text-sm">
-                      {p.passives.map((x) => (
-                        <p key={x.id}>
-                          <span className="text-copper">{x.name}.</span> {x.text}
-                        </p>
-                      ))}
-                      <p>
-                        <span className="text-copper">{p.rite.name}.</span> {p.rite.text}
-                      </p>
-                      {callingArtFor(p.id) ? (
-                        <p>
-                          <span className="text-copper">{callingArtFor(p.id)!.name}.</span> {callingArtFor(p.id)!.summary}
-                        </p>
-                      ) : null}
-                      <div data-calling-hook="" className="mt-2 space-y-1 border-t border-line/70 pt-2 text-xs text-parchment-dim">
-                        <p>
-                          <span className="text-copper">Strength:</span> {p.strength.text}
-                        </p>
-                        <p>
-                          <span className="text-copper">Weakness:</span> {p.weakness.text}
-                        </p>
-                        {p.id === "occultist" ? (
-                          <p>
-                            <span className="text-copper">Names in the Ash:</span> Your first full Occult or Ancient Languages success each day yields +1 Arcane evidence.
-                          </p>
-                        ) : null}
-                      </div>
-                      {on ? <LetterLines prof={p} /> : null}
-                      <CallingStarts id={p.id} />
-                      {on ? <p className="italic text-parchment-dim">A sealed letter waits under the board. You do not read it yet.</p> : null}
+                        <span className={`text-xs ${activeVariant === v && d.professionId === activeProf.id ? "text-[#d4955e]" : "text-[#cbbca4]"}`}>Portrait {ROMAN[v]}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="mt-2 min-h-11 w-full border border-line px-3 font-display text-sm text-parchment" aria-label={`Inspect full portrait of ${activeProf.name}, Portrait ${roman}`} onClick={() => setLightboxOpen(true)}>
+                    Inspect Full Portrait
+                  </button>
+                  <div className="mt-3 border border-line p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-xl text-parchment">{activeProf.name}</h2>
+                      {CLEANEST_STARTERS.has(activeProf.id) ? <span className="border border-[#9e7a4f] px-2 py-0.5 text-xs text-[#9e7a4f]">Starter pick</span> : null}
                     </div>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {!offers && d.professionId ? (
-                <button type="button" className="min-h-11 border border-line px-4 font-display text-parchment" onClick={() => go((g) => draftProf(g, ""))}>
-                  Choose a different calling
-                </button>
+                    <p className="text-sm text-[#cbbca4]">Starts at {SITE_BY_ID[activeProf.start]?.name}</p>
+                    <p className="mt-1 italic text-[#dfd2be]">{activeProf.blurb}</p>
+                    <p className="mt-2 text-sm text-parchment">{(["INT", "WIL", "STR", "PER", "CHA"] as const).map((k) => `${k} ${activeProf.stats[k]}`).join(" · ")}</p>
+                    <p className="mt-1 text-sm text-[#cbbca4]">
+                      {Object.entries(activeProf.skills).map(([k, n]) => `${SKILL_NAME[k as keyof typeof SKILL_NAME]} ${n}`).join(" · ") || "No listed skill."}
+                    </p>
+                    <p className="mt-2 text-sm"><span className="text-[#9e7a4f]">Strength.</span> {activeProf.strength.text}</p>
+                    <p className="mt-1 text-sm"><span className="text-[#c4a574]">Weakness.</span> {activeProf.weakness.text}</p>
+                    {callingArtFor(activeProf.id) ? (
+                      <div className="mt-3 border border-copper/40 bg-[#171411] p-2">
+                        <p className="font-display text-xs tracking-[0.16em] text-copper">SIGNATURE CALLING ART · once per day</p>
+                        <p className="font-display text-parchment">{callingArtFor(activeProf.id)!.name}</p>
+                        <p className="text-sm text-[#dfd2be]">{callingArtFor(activeProf.id)!.summary}</p>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
               ) : null}
+            </div>
+            <div className="sticky bottom-0 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-[#141210] py-3">
+              <p className="text-sm text-[#dfd2be]">{activeProf ? `${activeProf.name} · Portrait ${roman} selected` : "Choose a Calling"}</p>
               <button type="button" disabled={!d.professionId} className="min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "past"))}>
-                The past
+                Continue to Name & Past →
               </button>
             </div>
-            {d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} onChangeVariant={(v) => go((g) => draftPortrait(g, v))} /> : null}
+            {lightboxOpen && activeProf ? (
+              <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={() => setLightboxOpen(false)}>
+                <figure className="lh-mat-dark w-full max-w-[18rem]" onClick={(e) => e.stopPropagation()}>
+                  <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="aspect-[3/4] w-full object-cover object-top" />
+                  <figcaption className="mt-2 px-3 pb-2 text-center text-sm text-[#efe6d6]">
+                    {activeProf.name} · Portrait {roman}
+                    <span className="mt-1 block text-[#cbbca4]">{portraitAltFor(activeProf.id, activeVariant)}</span>
+                  </figcaption>
+                  <div className="flex justify-center gap-2 px-3 pb-3">
+                    <button type="button" className="min-h-11 border border-line px-3" onClick={() => selectPortrait(activeProf.id, (activeVariant === 1 ? 3 : ((activeVariant - 1) as 1 | 2 | 3)))}>‹</button>
+                    <button type="button" className="min-h-11 border border-line px-3" onClick={() => selectPortrait(activeProf.id, (activeVariant === 3 ? 1 : ((activeVariant + 1) as 1 | 2 | 3)))}>›</button>
+                    <button type="button" className="min-h-11 border border-line px-3" onClick={() => setLightboxOpen(false)}>Close</button>
+                  </div>
+                </figure>
+              </div>
+            ) : null}
           </section>
         ) : null}
 
-        {d.step === "past" ? (
-          <section className="mt-6">
-            <h1 className="font-display text-3xl text-parchment">Keep one past</h1>
-            {successor ? <p className="mt-2 text-parchment-dim">The one who fell is gone. This past belongs to the person who picks up the coat. Choose one. It changes the primaries.</p> : null}
-            <div className="mt-4 grid gap-3">
-              {d.backOptions.map((id) => {
-                const b = BACKSTORIES.find((x) => x.id === id);
-                if (!b) return null;
-                return (
-                  <button key={id} type="button" onClick={() => go((g) => draftBack(g, id))} className={`min-h-11 border p-3 text-left ${d.backId === id ? "border-copper bg-panel-2" : "border-line"}`}>
-                    <span className="font-display text-xl text-parchment">{b.name}</span>
-                    <span className="mt-1 block text-parchment-dim">{b.text}</span>
-                    <span className="mt-1 block text-sm text-parchment-dim"><WithEvidence text={pastShown(b, d.professionId, pastEffect(b) || "No listed shift.")} /></span>
-                  </button>
-                );
-              })}
+        {step === "past" ? (
+          <section className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)]">
+            <div>
+              <div className="lh-parchment-slip p-4">
+                <p className="font-display text-xs tracking-[0.18em] text-[#4e4237]">INVESTIGATOR DOSSIER · NAME ON THE CASEBOOK</p>
+                <input
+                  value={d.name}
+                  onChange={(e) => go((g) => draftName(g, e.target.value))}
+                  placeholder={activeProf?.sample || "A name the street can repeat"}
+                  className="mt-3 min-h-11 w-full border border-[#1f1a16] bg-transparent px-3 py-3 font-serif text-2xl font-semibold text-[#1f1a16] outline-none"
+                />
+                <button type="button" className="lh-parchment-btn mt-3 px-4 font-display" onClick={suggestName}>Suggest Name</button>
+                <p className="mt-2 text-sm text-[#3a3129]">You may rename your investigator here or on the final Casebook Folio.</p>
+              </div>
+              <h1 className="mt-5 font-display text-3xl text-parchment">Name & Past</h1>
+              {successor ? <p className="mt-2 text-parchment-dim">The one who fell is gone. This past belongs to the person who picks up the coat.</p> : null}
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {d.backOptions.map((id) => {
+                  const b = BACKSTORIES.find((x) => x.id === id);
+                  if (!b) return null;
+                  return (
+                    <button key={id} type="button" onClick={() => go((g) => draftBack(g, id))} className={`min-h-11 border border-l-4 p-3 text-left ${d.backId === id ? "border-copper border-l-[#9e7a4f] bg-panel-2" : "border-[#5b5044] border-l-[#9e7a4f]"}`}>
+                      <span className="font-display text-xl text-parchment">{b.name}</span>
+                      {d.backId === id ? <span className="ml-2 text-xs text-copper">Selected</span> : null}
+                      <span className="mt-1 block text-parchment-dim">{b.text}</span>
+                      <span className="mt-1 block text-sm text-parchment-dim"><WithEvidence text={pastShown(b, d.professionId, pastEffect(b) || "No listed shift.")} /></span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <button type="button" disabled={!d.backId} className="mt-4 min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "temper"))}>
-              Traits
-            </button>
-            {pictured && d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} /> : null}
+            <div className="lg:sticky lg:top-4">
+              {dossier}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={() => go((g) => draftStep(g, "calling"))}>← Calling & Portrait</button>
+                <button type="button" disabled={!d.backId} className="min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "temper"))}>Continue to Boons & Banes →</button>
+              </div>
+            </div>
           </section>
         ) : null}
 
-        {d.step === "temper" ? (
+        {step === "temper" ? (
           <section className="mt-6">
-            {cabinet ? (
-              <>
-                <h1 className="font-display text-3xl text-parchment">Keep a boon and a bane</h1>
-                <p data-traits-line="" className="mt-2 text-parchment-dim">{TRAITS_LINE}</p>
-                <p className="mt-2 text-parchment-dim">Choose 1 Boon and 1 Bane from 5 Boons and 5 Banes. A second Boon is allowed only with a second Bane. A Band II Boon needs a Band II Bane. A Boon and a Bane may not name the same Primary or Skill. Traits add at most +1 to one test.</p>
-                <p className="mt-2 text-parchment-dim">Quick Study only changes what Training costs. It does not raise any score, and it does not count as naming a skill when you choose a Boon and a Bane.</p>
-                <p className="mt-2 text-sm text-parchment-dim"><LockMark /> Missing a Boon? No Boons for a Primary this Calling starts at 7 or higher, or a skill it starts at 3 or higher.{d.professionId === "smuggler" ? " The Smuggler starts at Perception 7 and Streetwise 4." : ""}{d.professionId === "apothecary" ? " The Apothecary starts at Perception 7, Intelligence 7 and Medicine 3." : ""}</p>
-                <p className="mt-2 text-copper">{cabinetNote(d.professionId, d.traitIds)}</p>
-              </>
-            ) : (
-              <>
-                <h1 className="font-display text-3xl text-parchment">Keep two traits</h1>
-                <p className="mt-2 text-parchment-dim">One must be a boon. One must be a bane or a quirk.</p>
-              </>
-            )}
-            <div className="mt-4 grid gap-3">
-              {d.traitOptions.map((id) => {
-                const t = TRAITS.find((x) => x.id === id);
-                if (!t) return null;
-                const on = d.traitIds.includes(id);
-                const band = cabinet ? bandWord(t.band) : "";
-                return (
-                  <button key={id} type="button" onClick={() => { setRefusedId(id); go((g) => draftTrait(g, id)); }} className={`min-h-11 border p-3 text-left ${on ? "border-copper bg-panel-2" : "border-line"}`}>
-                    <span className="font-display text-xl text-parchment">{t.name}</span>
-                    {cabinet && t.kind === "boon" && focusLocked(d.professionId, t) ? <LockMark /> : null}
-                    <span className="ml-2 text-xs uppercase tracking-widest text-copper">{band ? `${band} · ${t.kind}` : t.kind}</span>
-                    <span className="mt-1 block text-parchment-dim">{t.text}</span>
-                    {refusedId === id && d.hint ? <span className="mt-1 block text-sm text-copper">{d.hint}</span> : null}
-                  </button>
-                );
-              })}
+            <div className="lh-band-meter sticky top-12 z-10 sm:static">
+              <p className="font-display text-sm">BOONS {boons.length}/2 · {boonBands}  —  BANES {banes.length}/2 · {baneBands}</p>
+              <p className={`mt-1 text-sm ${agreed ? "text-copper" : "text-[#cbbca4]"}`}>{bandHint}</p>
             </div>
-            {pictured && d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} /> : null}
-            <button
-              type="button"
-              disabled={!temperOk}
-              className="mt-4 min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40"
-              onClick={() => go((g) => draftStep(g, "train"))}
-            >
-              {cabinet
-                ? temperOk
-                  ? "Spend start XP"
-                  : "Spend start XP (balance the bands)"
-                : d.traitIds.length < 2
-                  ? "Spend start XP (keep two traits)"
-                  : !boon
-                    ? "Spend start XP (one must be a boon)"
-                    : !shade
-                      ? "Spend start XP (one must be a bane or a quirk)"
-                      : "Spend start XP"}
-            </button>
+            <div className="mt-3 flex gap-2 sm:hidden">
+              {([["boons", "Boons (8)"], ["banes", "Banes (8)"], ["summary", "Summary"]] as const).map(([id, label]) => (
+                <button key={id} type="button" className={`min-h-11 flex-1 border px-2 font-display text-sm ${mobileTemperTab === id ? "border-copper bg-[#cbbca4] text-[#1f1a16]" : "border-[#5b5044] text-[#cbbca4]"}`} onClick={() => setMobileTemperTab(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1fr_minmax(240px,0.7fr)]">
+              <div className={`${mobileTemperTab === "boons" ? "block" : "hidden"} sm:block`}>
+                <h2 className="font-display text-xl text-parchment">Boons</h2>
+                <div className="mt-2 grid gap-2">{d.traitOptions.filter((id) => TRAITS.find((t) => t.id === id)?.kind === "boon").map(traitCard)}</div>
+              </div>
+              <div className={`${mobileTemperTab === "banes" ? "block" : "hidden"} sm:block`}>
+                <h2 className="font-display text-xl text-parchment">Banes</h2>
+                <div className="mt-2 grid gap-2">{d.traitOptions.filter((id) => TRAITS.find((t) => t.id === id)?.kind !== "boon").map(traitCard)}</div>
+              </div>
+              <div className={`${mobileTemperTab === "summary" ? "block" : "hidden"} lg:block`}>
+                {dossier}
+                <button type="button" disabled={!temperOk} className="mt-3 min-h-11 w-full bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "train"))}>
+                  Continue to Training →
+                </button>
+              </div>
+            </div>
           </section>
         ) : null}
 
-        {d.step === "train" ? (
-          <section className="mt-6">
-            <h1 className="font-display text-3xl text-parchment">Bank it, or spend it</h1>
-            <p className="mt-2 text-parchment-dim">
-              {d.xp - d.xpSpent} XP remains of {d.xp}. Skills only. This cannot be undone except by clearing the slate.
-            </p>
-            <div className="mt-4 grid gap-2">
-              {(Object.keys(SKILL_NAME) as SkillId[]).map((id) => {
-                const granted = BACKSTORIES.find((b) => b.id === d.backId)?.skill?.id;
-                const past = id === granted;
-                const level = draftBuiltSkill(d.professionId, d.backId, d.added, id);
-                const offer = trainOffer(d.professionId, d.traitIds, id, level);
-                const suffix = offer.barred ? " · Quick Study: not for skills you started at 3+" : `${offer.named ? " · Quick Study" : ""}${offer.bethlem ? " · Bethlem" : ""}`;
-                return (
-                  <button key={id} type="button" disabled={past || !prof || d.xpSpent + offer.cost > d.xp || level >= 10} className="min-h-11 border border-line px-3 text-left disabled:opacity-35" onClick={() => go((g) => draftAddSkill(g, id))}>
-                    {past ? `${SKILL_NAME[id]} — your past already grants this.` : `${SKILL_NAME[id]} ${level} → ${level + 1} · ${offer.cost} XP${suffix}`}
-                  </button>
-                );
-              })}
+        {step === "train" ? (
+          <section className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(260px,0.8fr)]">
+            <div>
+              <h1 className="font-display text-3xl text-parchment">Training</h1>
+              <p className="mt-2 text-parchment-dim">{d.xp - d.xpSpent === 0 ? "All 3 XP spent" : `${d.xp - d.xpSpent} XP to spend`}</p>
+              <div className="mt-4 grid gap-2">
+                {(Object.keys(SKILL_NAME) as SkillId[]).map((id) => {
+                  const granted = BACKSTORIES.find((b) => b.id === d.backId)?.skill?.id;
+                  const past = id === granted;
+                  const level = draftBuiltSkill(d.professionId, d.backId, d.added, id);
+                  const offer = trainOffer(d.professionId, d.traitIds, id, level);
+                  return (
+                    <div key={id} className="flex items-center justify-between gap-2 border border-line px-3 py-2">
+                      <p className="text-sm text-parchment">{SKILL_NAME[id]} {level}{past ? " · past already grants this" : ""}</p>
+                      <div className="flex gap-2">
+                        <button type="button" className="min-h-11 min-w-11 border border-line" disabled={!d.added[id]} onClick={() => go((g) => {
+                          const next = cloneTrainDown(g, id);
+                          return next;
+                        })}>−</button>
+                        <button type="button" className="min-h-11 min-w-11 border border-line" disabled={past || !prof || d.xpSpent + offer.cost > d.xp || level >= 10} onClick={() => go((g) => draftAddSkill(g, id))}>+</button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={() => go(draftClearTrain)}>Clear training</button>
+                <button type="button" className="min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "confirm"))}>Continue to Casebook Folio →</button>
+              </div>
             </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={() => go(draftClearTrain)}>
-                Clear training
+            <div className="lg:sticky lg:top-4">{dossier}</div>
+          </section>
+        ) : null}
+
+        {step === "confirm" && activeProf ? (
+          <section className="mt-6 grid gap-4 lg:grid-cols-2">
+            <div className="hidden border-l-4 border-[#9e7a4f] bg-panel-2 p-4 lg:block">
+              <h1 className="font-display text-2xl text-parchment">Season & Scenario Context</h1>
+              <p className="italic text-[#cbbca4]">What waits beyond the sealed folio</p>
+              <div className="mt-3 border border-line p-3">
+                <p className="font-display text-sm text-copper">Season · {season?.month ?? "Spring 1856"} — {season?.stamp ?? "A quiet season"} <span className="text-xs">Mechanics</span></p>
+                <p className="mt-1 text-sm text-parchment-dim">{season?.rule ?? "Spring 1856. London keeps its ordinary weather and ordinary dread."}</p>
+              </div>
+              <div className="mt-3 border border-line p-3">
+                <p className="font-display text-parchment">{london?.name ?? "A heart in London"}</p>
+                <p className="italic text-sm text-parchment-dim">{london?.epithet}</p>
+                <p className="mt-1 text-sm text-parchment-dim">What awaits: {london?.calamity ?? "A London doom gathers."}</p>
+              </div>
+              <div className="mt-3 border border-line p-3">
+                <p className="font-display text-parchment">{abroad?.name ?? "A doom abroad"}</p>
+                <p className="mt-1 text-sm text-parchment-dim">What awaits: {abroad?.epithet ?? "Trouble overseas."}</p>
+              </div>
+              <div className="mt-3 border-l-2 border-[#9e7a4f] p-3">
+                <p className="font-display text-xs tracking-[0.16em] text-copper">FIRST DAWN NOTE</p>
+                <p className="text-sm text-parchment-dim">Your Opening Commission is chosen on Day 1 Dawn, once the folio is sealed.</p>
+              </div>
+            </div>
+            <div className="lg:hidden">
+              <button type="button" className="min-h-11 w-full border border-line px-3 text-left font-display text-parchment" onClick={() => setSeasonDrawerOpen((v) => !v)}>
+                Season & Scenario · {season?.stamp ?? "Spring 1856"} · {london?.name ?? "London"} {seasonDrawerOpen ? "▾" : "▸"}
               </button>
-              <button type="button" className="min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "confirm"))}>
-                Review
-              </button>
+              {seasonDrawerOpen ? (
+                <div className="border border-line p-3 text-sm text-parchment-dim">
+                  <p>{season?.rule ?? "Spring 1856."}</p>
+                  <p className="mt-2">{london?.name}: {london?.epithet}</p>
+                  <p className="mt-2">{abroad?.name}: {abroad?.epithet}</p>
+                  <p className="mt-2">Your Opening Commission is chosen on Day 1 Dawn, once the folio is sealed.</p>
+                </div>
+              ) : null}
             </div>
-            {pictured && d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} /> : null}
-          </section>
-        ) : null}
-
-        {d.step === "confirm" && prof ? (
-          <section className="parchment mt-6 p-4 text-ink">
-            <p className="font-display text-xs tracking-[0.22em]">{successor ? "THE COAT, TAKEN UP" : "BEFORE THE FIRST DAWN"}</p>
-            <h1 className="font-display text-3xl">{d.name}</h1>
-            <p className="italic">{prof.name}</p>
-            {pictured && d.professionId ? <MourningCard id={d.professionId} variant={d.portraitVariant} onChangeVariant={(v) => go((g) => draftPortrait(g, v))} /> : null}
-            <p className="mt-2">
-              {(() => {
-                const back = BACKSTORIES.find((b) => b.id === d.backId);
-                if (!back) return "No past chosen.";
-                const raw = pastEffect(back);
-                const effect = pastShown(back, prof.id, raw);
-                const kit = prof.id === "surgeon" && !effect.includes("Starts with: Surgeon's Kit") ? " Starts with: Surgeon's Kit." : "";
-                const pass = prof.id === "inspector" && !effect.includes("Starts with: Hansom Pass") ? " Starts with: Hansom Pass." : "";
-                const letter = (prof.id === "darling" || prof.id === "barrister") && !raw.includes("Starts with: Letter of Introduction") ? " Starts with: Letter of Introduction." : "";
-                const vial = (prof.id === "apothecary" || prof.id === "novelist") && !effect.includes("Starts with: Laudanum Vial") ? " Starts with: Laudanum Vial." : "";
-                const reagents = prof.id === "apothecary" && !effect.includes("Starts with: 2 Reagents") ? " Starts with: 2 Reagents." : "";
-                const compass = prof.id === "captain" && !effect.includes("Starts with: Pocket Compass") ? " Starts with: Pocket Compass." : "";
-                const brandy = prof.id === "smuggler" && !effect.includes("Starts with: Ship's Brandy") ? " Starts with: Ship's Brandy." : "";
-                const arcane = prof.id === "scholar" && !effect.includes("Starts with: 1 Arcane Evidence") ? " Starts with: 1 Arcane Evidence." : "";
-                const salts = (prof.id === "medium" || prof.id === "siren") && !effect.includes("Starts with: Smelling Salts") ? " Starts with: Smelling Salts." : "";
-                const water = prof.id === "vicar" && !effect.includes("Starts with: Holy Water") ? " Starts with: Holy Water." : "";
-                const lantern = (prof.id === "reporter" || prof.id === "antiquarian") && !effect.includes("Starts with: Bull's-Eye Lantern") ? " Starts with: Bull's-Eye Lantern." : "";
-                const cane = prof.id === "aristocrat" && !effect.includes("Starts with: Sword-Cane") ? " Starts with: Sword-Cane." : "";
-                const chalk = prof.id === "occultist" && !effect.includes("Starts with: Chalk & Salt") ? " Starts with: Chalk & Salt." : "";
-                const ash = prof.id === "occultist" && !effect.includes("Starts with: 2 Reagents") ? " Starts with: 2 Reagents." : "";
-                return <WithEvidence text={`${back.name}. ${effect.endsWith(".") ? effect : `${effect}.`}${kit}${pass}${letter}${vial}${reagents}${compass}${brandy}${arcane}${salts}${water}${lantern}${cane}${chalk}${ash}`} />;
-              })()}
-            </p>
-            {d.traitIds.map((id) => {
-              const t = TRAITS.find((x) => x.id === id);
-              return (
-                <p key={id} className="text-sm">
-                  {t?.name}. {t?.text}
-                </p>
-              );
-            })}
-            <p className="mt-2 text-sm">
-              Starts at {SITE_BY_ID[prof.start]?.name}, {AREA_NAME[SITE_BY_ID[prof.start]?.area ?? ""]}. {d.xp - d.xpSpent} XP banked.
-            </p>
-            <p className="mt-2 text-sm">
-              {(Object.keys(STAT_NAME) as (keyof typeof STAT_NAME)[]).map((k) => {
-                const back = BACKSTORIES.find((b) => b.id === d.backId);
-                const n = prof.stats[k] + (back?.mods[k] ?? 0);
-                return `${k} ${n}`;
-              }).join(" · ")}
-            </p>
-            <LetterLines prof={prof} className="mt-2 text-sm" ink passives />
-            {successor && fallen ? (
-              <p className="mt-2 text-sm">
-                {inheritLine(fallen)} The one who fell does not.
-              </p>
-            ) : (
-              <p className="mt-3 text-sm italic">No encounter fires until the day begins. The sealed letter stays sealed.</p>
-            )}
-            <button type="button" disabled={!ready} className="mt-4 min-h-11 bg-ink px-4 font-display text-parchment disabled:opacity-40" onClick={() => { playSfx("ink"); go(confirmInvestigator); }}>
-              {successor ? "Take up the coat" : game.players.length + 1 < game.playerCount ? "Seat the next investigator" : "Begin the first dawn"}
-            </button>
+            <div className="lh-folio-parchment p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-display text-xs tracking-[0.18em] text-[#4e4237]">BEFORE THE FIRST DAWN · CASEBOOK FOLIO NO. {game.createIndex + 1}</p>
+                  {editingFolioName ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <input value={folioNameDraft} onChange={(e) => setFolioNameDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { go((g) => draftName(g, folioNameDraft)); setEditingFolioName(false); } if (e.key === "Escape") { setFolioNameDraft(d.name); setEditingFolioName(false); } }} className="min-h-11 border border-[#1f1a16] bg-transparent px-2 text-[#1f1a16]" />
+                      <button type="button" className="lh-parchment-btn px-3" onClick={() => { go((g) => draftName(g, folioNameDraft)); setEditingFolioName(false); }}>Save</button>
+                      <button type="button" className="lh-parchment-btn px-3" onClick={() => { setFolioNameDraft(d.name); setEditingFolioName(false); }}>Cancel</button>
+                    </div>
+                  ) : (
+                    <h1 className="mt-1 font-display text-3xl text-[#1f1a16]">
+                      {d.name}
+                      <button type="button" className="ml-2 text-base text-[#1f1a16]" onClick={() => { setFolioNameDraft(d.name); setEditingFolioName(true); }}>✎ Edit name</button>
+                    </h1>
+                  )}
+                  <p className="italic text-[#3a3129]">{activeProf.name} · Portrait {roman}</p>
+                </div>
+                <div className="flex items-start gap-2">
+                  <div className="lh-wax-seal is-compact sm:hidden" aria-hidden="true" />
+                  <div className="lh-wax-seal hidden sm:block" aria-hidden="true" />
+                  <div className="lh-mat-parchment w-20">
+                    <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="aspect-[3/4] w-full object-cover object-top" />
+                  </div>
+                </div>
+              </div>
+              <dl className="mt-4 space-y-2 text-sm text-[#1f1a16]">
+                <div><dt className="font-display text-[#4e4237]">Past</dt><dd>{BACKSTORIES.find((b) => b.id === d.backId)?.name ?? "None"} — {pastEffect(BACKSTORIES.find((b) => b.id === d.backId)!) || "No listed shift."}</dd></div>
+                <div><dt className="font-display text-[#4e4237]">Primaries</dt><dd>{liveStats}</dd></div>
+                <div><dt className="font-display text-[#4e4237]">Skills & XP</dt><dd>{(Object.keys(SKILL_NAME) as SkillId[]).filter((id) => draftBuiltSkill(d.professionId, d.backId, d.added, id) > 0).map((id) => `${SKILL_NAME[id]} ${draftBuiltSkill(d.professionId, d.backId, d.added, id)}`).join(" · ") || "None trained."}</dd></div>
+                <div><dt className="font-display text-[#4e4237]">Boons & Banes</dt><dd>{pickedTraits.map((t) => `${t.name} (${bandWord(t.band)})`).join(" · ") || "None"}</dd></div>
+                <div><dt className="font-display text-[#4e4237]">Calling Art</dt><dd>{callingArtFor(activeProf.id)?.name} ({callingArtFor(activeProf.id) ? "once per day" : ""})</dd></div>
+                <div><dt className="font-display text-[#4e4237]">Opening Post</dt><dd>{SITE_BY_ID[activeProf.start]?.name}</dd></div>
+              </dl>
+              {successor && fallen ? <p className="mt-3 text-sm text-[#3a3129]">{inheritLine(fallen)} The one who fell does not.</p> : <p className="mt-3 italic text-[#3a3129]">No encounter fires until the day begins. The sealed letter stays sealed.</p>}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button type="button" className="lh-parchment-btn px-3 font-display" onClick={() => go((g) => draftStep(g, "train"))}>← Edit Training</button>
+                <button type="button" disabled={!ready} className="lh-parchment-btn-primary min-h-11 flex-1 px-4 font-display disabled:opacity-40" onClick={() => { playSfx("ink"); go(confirmInvestigator); }}>
+                  {successor ? "Take up the coat" : game.players.length + 1 < game.playerCount ? `Seat Investigator ${game.players.length + 1}` : "Begin the First Dawn"}
+                </button>
+              </div>
+            </div>
+            <div className="sticky bottom-0 border-t border-[#8a7c6a] bg-[#efe5d1] p-3 text-[#1f1a16] lg:hidden">
+              <div className="flex gap-2">
+                <button type="button" className="lh-parchment-btn px-3 font-display" onClick={() => go((g) => draftStep(g, "train"))}>← Edit Training</button>
+                <button type="button" disabled={!ready} className="lh-parchment-btn-primary flex-1 px-3 font-display disabled:opacity-40" onClick={() => { playSfx("ink"); go(confirmInvestigator); }}>
+                  {successor ? "Take up the coat" : "Begin the First Dawn"}
+                </button>
+              </div>
+            </div>
           </section>
         ) : null}
       </div>
     </main>
   );
+}
+
+function cloneTrainDown(g: Game, id: SkillId): Game {
+  const d = g.draft;
+  if (!d?.added[id]) return g;
+  const next = { ...g, draft: { ...d, added: { ...d.added } } };
+  const level = next.draft.added[id] ?? 0;
+  if (level <= 1) delete next.draft.added[id];
+  else next.draft.added[id] = level - 1;
+  const prof = next.draft.professionId ? PROF_BY_ID[next.draft.professionId] : undefined;
+  const base = prof?.skills[id] ?? 0;
+  const spentLevel = (d.added[id] ?? 0);
+  const offer = trainOffer(d.professionId, d.traitIds, id, draftBuiltSkill(d.professionId, d.backId, d.added, id) - 1);
+  next.draft.xpSpent = Math.max(0, d.xpSpent - offer.cost);
+  void base;
+  void spentLevel;
+  return next;
 }

@@ -1609,3 +1609,207 @@ html {
   }
 }
 
+/* === v1.407 Character Creation Casebook Overhaul === */
+.lh-cc-shell {
+  --cc-ink-dim: #cbbca4;
+  --cc-ink-mid: #dfd2be;
+  --cc-ink-bright: #f4ece0;
+  --cc-border-idle: #5b5044;
+  --cc-copper: #d4955e;
+  --cc-brass: #9e7a4f;
+  --cc-parchment: #efe5d1;
+  --cc-parchment-edge: #c7b698;
+  --cc-soot: #1f1a16;
+  --cc-soot-mid: #3a3129;
+  --cc-soot-key: #4e4237;
+}
+
+.lh-mat-dark {
+  padding: 5px;
+  background: #171411;
+  border: 1px solid #6b5e4f;
+  box-shadow: inset 0 0 0 3px #171411, inset 0 0 0 4px rgba(235, 223, 203, 0.35);
+}
+.lh-mat-dark.is-selected {
+  border-color: var(--cc-copper);
+  box-shadow: inset 0 0 0 3px #171411, inset 0 0 0 4px var(--cc-copper);
+}
+.lh-mat-parchment {
+  padding: 5px;
+  background: #1f1a16;
+  border: 1px solid #1f1a16;
+  box-shadow: inset 0 0 0 3px #1f1a16, inset 0 0 0 4px rgba(239, 229, 209, 0.55);
+}
+
+.lh-portrait-switch-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.lh-portrait-switch-card img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  display: block;
+}
+
+.lh-parchment-slip,
+.lh-folio-parchment {
+  background: var(--cc-parchment);
+  color: var(--cc-soot);
+  border: 1px solid var(--cc-parchment-edge);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+.lh-parchment-btn {
+  min-height: 44px;
+  border: 1.5px solid var(--cc-soot);
+  color: var(--cc-soot);
+  background: transparent;
+}
+.lh-parchment-btn-primary {
+  min-height: 44px;
+  background: var(--cc-soot);
+  color: var(--cc-parchment);
+  border: 1.5px solid var(--cc-soot);
+}
+
+.lh-wax-seal {
+  position: relative;
+  width: 54px;
+  height: 52px;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 46% 44%, #25201c 0%, #2d2722 48%, #1d1916 74%, #151210 100%);
+  border-radius: 53% 47% 58% 42% / 46% 55% 45% 54%;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.65),
+    inset 0 -1px 3px rgba(255, 245, 230, 0.08),
+    0 3px 6px rgba(20, 16, 12, 0.35);
+}
+.lh-wax-seal::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 49% 51% 46% 54% / 53% 47% 52% 48%;
+  background: radial-gradient(circle at 52% 52%, #1d1916 0%, #26211d 70%, #191513 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+}
+.lh-wax-seal.is-compact {
+  width: 38px;
+  height: 36px;
+}
+.lh-wax-seal.is-compact::after {
+  inset: 6px;
+}
+
+.lh-circle-strip-wrap {
+  position: relative;
+}
+@media (max-width: 640px) {
+  .lh-circle-strip {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.45rem;
+    padding-right: 2rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lh-circle-strip > button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 44px;
+  }
+  .lh-circle-strip-wrap::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 28px;
+    pointer-events: none;
+    background: linear-gradient(to right, rgba(20, 18, 16, 0), rgba(20, 18, 16, 0.95));
+  }
+}
+
+.lh-band-meter {
+  border: 1px solid #9e7a4f;
+  background: #171411;
+  color: #dfd2be;
+  padding: 0.65rem 0.8rem;
+}
+
+.lh-journal-strike {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.lh-journal-edit {
+  font-style: italic;
+}
+
+/* === v1.407 Living Ink Scars & Lockdown === */
+.lh-district.is-lockdown {
+  border-color: rgba(182, 82, 74, 0.72);
+  border-style: dashed;
+}
+.lh-lockdown-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.45rem;
+  padding: 0.1rem 0.4rem;
+  font-family: var(--font-display, Cinzel, serif);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f3d7d2;
+  background: rgba(128, 42, 36, 0.55);
+  border: 1px solid rgba(196, 98, 88, 0.7);
+}
+.lh-site[data-living-scars*="ward-active"] {
+  box-shadow: inset 0 0 0 1px rgba(212, 149, 94, 0.75);
+}
+.lh-site[data-living-scars*="horror-smudge"] {
+  background-image: radial-gradient(circle at 88% 22%, rgba(10, 8, 8, 0.72) 0%, rgba(10, 8, 8, 0) 48%);
+}
+.lh-site[data-living-scars*="banished"]::after {
+  content: "✦";
+  font-size: 0.65rem;
+  color: #c88b55;
+  opacity: 0.85;
+  margin-left: 0.25rem;
+}
+.lh-scar-fallen {
+  display: inline-block;
+  font-style: normal;
+  font-size: 0.72rem;
+  color: #d6c7b0;
+  margin-right: 0.2rem;
+}
+.lh-scar-riot {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+  background: #b56558;
+  transform: rotate(-28deg);
+  margin-right: 0.25rem;
+}
+.lh-face-stance-pill {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  color: #dfd2be;
+  border: 1px solid #5b5044;
+  background: rgba(23, 20, 17, 0.75);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lh-site,
+  .lh-district,
+  .lh-wax-seal {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
