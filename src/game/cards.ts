@@ -446,17 +446,17 @@ graft("H4", 0, "C", "Translate the marginalia", "LOR", "ancient");
 graft("G4", 0, "C", "Read the shipping marks", "INT", "investigation");
 
 export const PRESSURES: PressureDef[] = [
-  { id: "P1", name: "Riot at the Brink", text: "The district is one hour from tearing. Spend that hour there and the Terror steps back.", deadline: 3, reward: "3 VP. The mood lifts. Terror steps back.", ignored: "The mood collapses. +1 Terror." },
-  { id: "P3", name: "A Rare Opportunity", text: "A relic can be bought off a gangplank before the tide. Pay 4s.", deadline: 2, reward: "A relic and 2 VP.", ignored: "It sails. No other penalty." },
-  { id: "P6", name: "The Ground Gives Way", text: "Ward or cleanse this site before the street forgets it.", deadline: 3, reward: "3 VP.", ignored: "The site worsens twice." },
-  { id: "P8", name: "A Strange Phenomenon", text: "Investigate here. A full success and 1 Arcane evidence will do.", deadline: 3, reward: "3 VP and a Seal on a doom you choose in the log.", ignored: "Two sites in the area worsen." },
-  { id: "P12", name: "The Fog Hunts Tonight", text: "A Fog-Wraith has been set on this site. Banish it.", deadline: 2, reward: "4 VP and a pouch of Chalk & Salt.", ignored: "+1 Terror, and the wraith remains." },
-  { id: "P2", name: "Someone You Care About", text: "Your companion is somewhere they should not be. Strength or stealth, challenging.", deadline: 2, reward: "3 VP. Bond rises if they are yours.", ignored: "The companion is lost. Bond 2+ feeds the Terror." },
-  { id: "P13", name: "The Run on Threadneedle", text: "Rumours of empty vaults rattle the City; answer before panic feeds the Terror.", deadline: 3, reward: "3 VP.", ignored: "+1 Terror." },
-  { id: "P14", name: "The Black-Water Fever", text: "Dockers are coughing river-silt in Limehouse; contain it before the ward falls ill.", deadline: 3, reward: "3 VP.", ignored: "The site worsens one step." },
-  { id: "P15", name: "The Missing Curate", text: "St Paul's vestry is locked from within; find him before the congregation scatters.", deadline: 2, reward: "3 VP.", ignored: "The site worsens one step." },
+  { id: "P1", name: "Riot at the Brink", text: "The district is one hour from tearing. Spend that hour there and the Terror steps back.", deadline: 3, reward: "3 Deeds. The mood lifts. Terror steps back.", ignored: "The mood collapses. +1 Terror." },
+  { id: "P3", name: "A Rare Opportunity", text: "A relic can be bought off a gangplank before the tide. Pay 4s.", deadline: 2, reward: "A relic and 2 Deeds.", ignored: "It sails. No other penalty." },
+  { id: "P6", name: "The Ground Gives Way", text: "Ward or cleanse this site before the street forgets it.", deadline: 3, reward: "3 Deeds.", ignored: "The site worsens twice." },
+  { id: "P8", name: "A Strange Phenomenon", text: "Investigate here. A full success and 1 Arcane evidence will do.", deadline: 3, reward: "3 Deeds and a Seal on a doom you choose in the log.", ignored: "Two sites in the area worsen." },
+  { id: "P12", name: "The Fog Hunts Tonight", text: "A Fog-Wraith has been set on this site. Banish it.", deadline: 2, reward: "4 Deeds and a pouch of Chalk & Salt.", ignored: "+1 Terror, and the wraith remains." },
+  { id: "P2", name: "Someone You Care About", text: "Your companion is somewhere they should not be. Strength or stealth, challenging.", deadline: 2, reward: "3 Deeds. Bond rises if they are yours.", ignored: "The companion is lost. Bond 2+ feeds the Terror." },
+  { id: "P13", name: "The Run on Threadneedle", text: "Rumours of empty vaults rattle the City; answer before panic feeds the Terror.", deadline: 3, reward: "3 Deeds.", ignored: "+1 Terror." },
+  { id: "P14", name: "The Black-Water Fever", text: "Dockers are coughing river-silt in Limehouse; contain it before the ward falls ill.", deadline: 3, reward: "3 Deeds.", ignored: "The site worsens one step." },
+  { id: "P15", name: "The Missing Curate", text: "St Paul's vestry is locked from within; find him before the congregation scatters.", deadline: 2, reward: "3 Deeds.", ignored: "The site worsens one step." },
   { id: "P16", name: "The Gas-Main Leak", text: "Whitechapel's street-lamps burn green after dusk; shut the line before the dark takes the lane.", deadline: 2, reward: "Terror −1 (never below 0).", ignored: "The site worsens one step." },
-  { id: "P17", name: "The Silent Barges", text: "Three coal-barges drifted in without crews; search them before the river-police seal the quay.", deadline: 2, reward: "2 VP.", ignored: "+1 Terror." },
+  { id: "P17", name: "The Silent Barges", text: "Three coal-barges drifted in without crews; search them before the river-police seal the quay.", deadline: 2, reward: "2 Deeds.", ignored: "+1 Terror." },
 ];
 
 export const COMMISSIONS: CommissionDef[] = [

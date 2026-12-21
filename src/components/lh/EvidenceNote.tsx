@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-export const EVIDENCE_NOTE = "Evidence comes in four kinds: Testimony, Forensic, Arcane and Chart. Hold one of each to complete a Casebook, worth 5 Victory Points at the end.";
+export const EVIDENCE_NOTE = "Evidence comes in four kinds: Testimony, Forensic, Arcane and Chart. Hold one of each to complete a Casebook, worth 3 Deeds at the end.";
 const CROWDED_NOTE = "Crowded: people are about, so you are never Isolated here.";
 export const EMPTIES_NOTE = "Crowded by day: the crowd goes home after dark, and you can be Isolated here.";
 const EMPTIES_CAPTION = "Empties after dark";

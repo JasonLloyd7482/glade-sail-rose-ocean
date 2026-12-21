@@ -30,9 +30,15 @@ export interface AmbienceContext {
 const KEY = "londonhorror.audio.v1";
 const PREFS_KEY = KEY;
 void PREFS_KEY;
-const DEFAULTS = { sound: true, ambience: false };
+const DEFAULTS = { sound: true, ambience: false, music: true };
 
-type Prefs = { sound: boolean; ambience: boolean };
+export interface AudioPrefs {
+  sound: boolean;
+  ambience: boolean;
+  music: boolean;
+}
+
+type Prefs = AudioPrefs;
 
 let prefs: Prefs = { ...DEFAULTS };
 let loaded = false;
@@ -71,6 +77,7 @@ function readPrefs(): Prefs {
     return {
       sound: parsed.sound !== false,
       ambience: parsed.ambience === true,
+      music: parsed.music !== false,
     };
   } catch {
     return { ...DEFAULTS };
@@ -104,9 +111,9 @@ export function reducedMotion(): boolean {
   }
 }
 
-export function getAudioPrefs(): { sound: boolean; ambience: boolean } {
+export function getAudioPrefs(): AudioPrefs {
   ensureLoaded();
-  return { sound: prefs.sound, ambience: prefs.ambience };
+  return { sound: prefs.sound, ambience: prefs.ambience, music: prefs.music };
 }
 
 export function subscribeAudio(fn: () => void): () => void {
@@ -610,18 +617,32 @@ function synth(name: Sfx, audio: AudioContext) {
   }
 }
 
-interface PianoEvent {
+type PianoEvent = {
   beat: number;
   midi: number;
   dur: number;
   vel: number;
   evenOnly?: boolean;
-}
+  highOnly?: boolean;
+};
 
-const BEAT_SEC = 1.07;
-const LOOP_BEATS = 36.5;
-const TITLE_PIANO_NORMAL = 0.12;
-const TITLE_PIANO_DUCKED = 0.075;
+type ViolinEvent = {
+  beat: number;
+  midi: number;
+  dur: number;
+  vel: number;
+  slideTo?: number;
+  highOnly?: boolean;
+};
+
+interface ScoreConfig {
+  beatSec: number;
+  beatSecHigh?: number;
+  loopBeats: number;
+  cutoffScale: number;
+  reverbWet: number;
+  events: readonly PianoEvent[];
+}
 
 const TITLE_PIANO_SCORE: readonly PianoEvent[] = [
   { beat: 0.0, midi: 38, dur: 3.8, vel: 0.48 }, { beat: 0.0, midi: 45, dur: 3.4, vel: 0.36 },
@@ -660,13 +681,13 @@ const TITLE_PIANO_SCORE: readonly PianoEvent[] = [
   { beat: 34.2, midi: 50, dur: 3.8, vel: 0.36 }, { beat: 34.2, midi: 57, dur: 3.8, vel: 0.32 }, { beat: 34.2, midi: 64, dur: 4.0, vel: 0.34 },
 ];
 
-function playPianoNote(audio: AudioContext, bus: GainNode, midi: number, start: number, dur: number, vel: number) {
+function playPianoNote(audio: AudioContext, bus: GainNode, midi: number, start: number, dur: number, vel: number, cutoffScale = 1.0) {
   const f = 440 * Math.pow(2, (midi - 69) / 12);
   const lp = audio.createBiquadFilter();
   lp.type = "lowpass";
   lp.Q.value = 0.7;
-  const openHz = Math.min(2400, Math.max(650, f * (2.4 + vel * 2.1)));
-  const closeHz = Math.min(700, Math.max(260, f * 1.3));
+  const openHz = Math.min(2900, Math.max(500, Math.min(2400, Math.max(650, f * (2.4 + vel * 2.1))) * cutoffScale));
+  const closeHz = Math.min(820, Math.max(200, Math.min(700, Math.max(260, f * 1.3)) * cutoffScale));
   lp.frequency.setValueAtTime(openHz, start);
   lp.frequency.exponentialRampToValueAtTime(closeHz, start + 0.55 + Math.min(0.4, dur * 0.1));
   lp.connect(bus);
@@ -700,69 +721,613 @@ function playPianoNote(audio: AudioContext, bus: GainNode, midi: number, start: 
   tEnv.connect(bus);
 }
 
-let titleMusicWanted = false, titleMusicDucked = false;
-let pianoMasterGain: GainNode | null = null;
-let pianoTimer: ReturnType<typeof setTimeout> | null = null;
-let pianoDisconnectTimer: ReturnType<typeof setTimeout> | null = null;
-let pianoLoopStart = 0, pianoPass = 0, pianoNextIdx = 0;
+const DAY_PIANO_SCORE: readonly PianoEvent[] = [
+  // Phrase 1: Gm -> Gm(maj7) -> EbMaj7 -> D7b9 (steady walking-cane pulse)
+  { beat: 0.0, midi: 43, dur: 3.4, vel: 0.46 }, { beat: 0.0, midi: 50, dur: 3.0, vel: 0.34 },
+  { beat: 0.5, midi: 70, dur: 2.2, vel: 0.50 },
+  { beat: 1.5, midi: 69, dur: 2.0, vel: 0.44 },
+  { beat: 2.5, midi: 67, dur: 2.2, vel: 0.42 },
+  { beat: 3.5, midi: 66, dur: 2.6, vel: 0.46 },
+  { beat: 4.0, midi: 39, dur: 3.4, vel: 0.45 }, { beat: 4.0, midi: 46, dur: 3.0, vel: 0.33 },
+  { beat: 4.75, midi: 67, dur: 2.2, vel: 0.46 },
+  { beat: 5.75, midi: 70, dur: 2.4, vel: 0.48 },
+  { beat: 6.75, midi: 38, dur: 3.0, vel: 0.44 }, { beat: 6.75, midi: 48, dur: 2.6, vel: 0.32 }, { beat: 6.75, midi: 63, dur: 2.4, vel: 0.42 },
 
-const titlePianoTarget = () => (titleMusicDucked ? TITLE_PIANO_DUCKED : TITLE_PIANO_NORMAL);
+  // Phrase 2: Gm -> Ab/G (Neapolitan chill) -> F#dim7 -> Gm
+  { beat: 8.5, midi: 43, dur: 3.2, vel: 0.45 }, { beat: 8.5, midi: 50, dur: 2.8, vel: 0.33 }, { beat: 8.5, midi: 62, dur: 2.2, vel: 0.42 },
+  { beat: 9.75, midi: 67, dur: 2.2, vel: 0.46 },
+  { beat: 10.75, midi: 70, dur: 2.4, vel: 0.48 },
+  { beat: 11.75, midi: 43, dur: 3.2, vel: 0.46 }, { beat: 11.75, midi: 56, dur: 2.8, vel: 0.35 }, { beat: 11.75, midi: 72, dur: 2.4, vel: 0.50 },
+  { beat: 12.85, midi: 70, dur: 2.0, vel: 0.44 },
+  { beat: 13.75, midi: 68, dur: 2.2, vel: 0.42 },
+  { beat: 14.5, midi: 42, dur: 3.0, vel: 0.44 }, { beat: 14.5, midi: 48, dur: 2.8, vel: 0.34 }, { beat: 14.5, midi: 63, dur: 2.6, vel: 0.46 },
 
-function stopTitlePiano(fadeSec: number) {
-  if (pianoTimer) { clearTimeout(pianoTimer); pianoTimer = null; }
-  if (pianoDisconnectTimer) { clearTimeout(pianoDisconnectTimer); pianoDisconnectTimer = null; }
-  const bus = pianoMasterGain;
-  pianoMasterGain = null;
-  if (!bus || !ctx) return;
+  // Phrase 3: Cm9 -> Aø7 -> D7sus4 -> D7
+  { beat: 16.5, midi: 36, dur: 3.6, vel: 0.46 }, { beat: 16.5, midi: 43, dur: 3.2, vel: 0.34 }, { beat: 16.5, midi: 62, dur: 2.4, vel: 0.42 },
+  { beat: 17.5, midi: 63, dur: 2.2, vel: 0.46 },
+  { beat: 18.6, midi: 67, dur: 2.6, vel: 0.48 },
+  { beat: 18.65, midi: 79, dur: 3.0, vel: 0.22, evenOnly: true },
+  { beat: 20.0, midi: 45, dur: 3.2, vel: 0.44 }, { beat: 20.0, midi: 51, dur: 2.8, vel: 0.34 }, { beat: 20.0, midi: 67, dur: 2.2, vel: 0.44 },
+  { beat: 21.2, midi: 66, dur: 2.4, vel: 0.42 },
+  { beat: 22.2, midi: 38, dur: 3.4, vel: 0.45 }, { beat: 22.2, midi: 45, dur: 3.0, vel: 0.33 }, { beat: 22.2, midi: 67, dur: 2.0, vel: 0.44 },
+  { beat: 23.3, midi: 66, dur: 2.6, vel: 0.40 },
+
+  // Phrase 4: Gm pedal with subtle C#5 tritone tension -> open breath
+  { beat: 25.0, midi: 43, dur: 4.0, vel: 0.46 }, { beat: 25.0, midi: 50, dur: 3.6, vel: 0.34 }, { beat: 25.0, midi: 67, dur: 2.2, vel: 0.42 },
+  { beat: 26.25, midi: 73, dur: 2.6, vel: 0.46 },
+  { beat: 27.5, midi: 74, dur: 2.2, vel: 0.44 },
+  { beat: 28.5, midi: 70, dur: 2.4, vel: 0.40 },
+  { beat: 29.6, midi: 55, dur: 3.6, vel: 0.36 }, { beat: 29.6, midi: 62, dur: 3.6, vel: 0.32 }, { beat: 29.6, midi: 69, dur: 3.8, vel: 0.34 },
+]
+
+const NIGHT_PIANO_SCORE: readonly PianoEvent[] = [
+  // Phrase 1: Hollow C2-G2 fifths + solitary B4 chill
+  { beat: 0.0, midi: 36, dur: 4.6, vel: 0.42 }, { beat: 0.0, midi: 43, dur: 4.2, vel: 0.30 },
+  { beat: 1.25, midi: 63, dur: 2.8, vel: 0.38 },
+  { beat: 2.75, midi: 62, dur: 2.6, vel: 0.34 },
+  { beat: 4.5, midi: 71, dur: 3.4, vel: 0.40 },
+  { beat: 6.0, midi: 72, dur: 3.2, vel: 0.36 },
+
+  // Phrase 2: DbMaj7/C Phrygian rub -> Gb2-C3 Locrian tritone
+  { beat: 8.5, midi: 36, dur: 4.4, vel: 0.40 }, { beat: 8.5, midi: 49, dur: 4.0, vel: 0.32 },
+  { beat: 9.8, midi: 65, dur: 2.6, vel: 0.38 },
+  { beat: 11.2, midi: 63, dur: 2.8, vel: 0.34 },
+  { beat: 13.0, midi: 42, dur: 4.0, vel: 0.40 }, { beat: 13.0, midi: 48, dur: 3.6, vel: 0.32 }, { beat: 13.0, midi: 66, dur: 3.2, vel: 0.42 },
+  { beat: 14.8, midi: 65, dur: 2.8, vel: 0.36 },
+
+  // Phrase 3: Fm6 -> Bdim7 -> fog silence
+  { beat: 17.0, midi: 41, dur: 4.0, vel: 0.40 }, { beat: 17.0, midi: 48, dur: 3.6, vel: 0.30 }, { beat: 17.0, midi: 62, dur: 2.6, vel: 0.36 },
+  { beat: 18.6, midi: 68, dur: 3.0, vel: 0.42 },
+  { beat: 18.65, midi: 80, dur: 3.4, vel: 0.20, evenOnly: true },
+  { beat: 20.1, midi: 67, dur: 2.8, vel: 0.36 },
+  { beat: 21.5, midi: 35, dur: 3.8, vel: 0.38 }, { beat: 21.5, midi: 41, dur: 3.4, vel: 0.30 }, { beat: 21.5, midi: 68, dur: 2.8, vel: 0.38 },
+  { beat: 23.0, midi: 67, dur: 3.0, vel: 0.32 },
+
+  // Phrase 4: C2 pedal + Gb4 tritone sigh -> long dark room tail
+  { beat: 25.5, midi: 36, dur: 5.0, vel: 0.42 },
+  { beat: 26.5, midi: 67, dur: 2.4, vel: 0.36 },
+  { beat: 27.6, midi: 66, dur: 3.0, vel: 0.38 },
+  { beat: 29.0, midi: 48, dur: 4.2, vel: 0.32 }, { beat: 29.0, midi: 55, dur: 4.2, vel: 0.28 }, { beat: 29.0, midi: 63, dur: 4.0, vel: 0.30 },
+]
+
+const RAIN_DAY_PIANO_SCORE: readonly PianoEvent[] = [
+  // Phrase 1: Em9 slow chords under delicate high raindrop ripples
+  { beat: 0.0, midi: 40, dur: 3.8, vel: 0.44 }, { beat: 0.0, midi: 47, dur: 3.4, vel: 0.32 },
+  { beat: 0.5, midi: 71, dur: 1.6, vel: 0.30 },
+  { beat: 1.0, midi: 76, dur: 1.6, vel: 0.32 },
+  { beat: 1.5, midi: 78, dur: 1.8, vel: 0.34 },
+  { beat: 2.25, midi: 79, dur: 1.8, vel: 0.30 },
+  { beat: 2.85, midi: 78, dur: 1.6, vel: 0.26 },
+  { beat: 4.0, midi: 40, dur: 3.6, vel: 0.42 }, { beat: 4.0, midi: 52, dur: 3.2, vel: 0.30 },
+  { beat: 4.5, midi: 76, dur: 1.6, vel: 0.32 },
+  { beat: 5.1, midi: 74, dur: 1.6, vel: 0.30 },
+  { beat: 5.75, midi: 71, dur: 1.8, vel: 0.28 },
+  { beat: 6.5, midi: 66, dur: 2.2, vel: 0.34 },
+
+  // Phrase 2: Cmaj7#11 -> F/E Phrygian sigh
+  { beat: 8.0, midi: 36, dur: 3.8, vel: 0.44 }, { beat: 8.0, midi: 43, dur: 3.4, vel: 0.32 },
+  { beat: 8.5, midi: 78, dur: 1.6, vel: 0.34 },
+  { beat: 9.0, midi: 76, dur: 1.6, vel: 0.30 },
+  { beat: 9.6, midi: 72, dur: 1.8, vel: 0.28 },
+  { beat: 10.25, midi: 71, dur: 2.0, vel: 0.30 },
+  { beat: 12.0, midi: 40, dur: 3.8, vel: 0.44 }, { beat: 12.0, midi: 53, dur: 3.4, vel: 0.34 },
+  { beat: 12.6, midi: 69, dur: 1.8, vel: 0.32 },
+  { beat: 13.25, midi: 72, dur: 1.8, vel: 0.34 },
+  { beat: 14.0, midi: 71, dur: 2.2, vel: 0.32 },
+  { beat: 14.75, midi: 65, dur: 2.2, vel: 0.28 },
+
+  // Phrase 3: Am9 -> B7b9
+  { beat: 16.5, midi: 45, dur: 3.6, vel: 0.44 }, { beat: 16.5, midi: 52, dur: 3.2, vel: 0.32 },
+  { beat: 17.0, midi: 71, dur: 1.6, vel: 0.30 },
+  { beat: 17.5, midi: 72, dur: 1.6, vel: 0.34 },
+  { beat: 18.1, midi: 76, dur: 1.8, vel: 0.36 },
+  { beat: 18.15, midi: 83, dur: 2.4, vel: 0.20, evenOnly: true },
+  { beat: 19.0, midi: 75, dur: 2.0, vel: 0.34 },
+  { beat: 20.5, midi: 35, dur: 3.6, vel: 0.44 }, { beat: 20.5, midi: 45, dur: 3.2, vel: 0.32 },
+  { beat: 21.0, midi: 72, dur: 1.6, vel: 0.34 },
+  { beat: 21.6, midi: 71, dur: 1.8, vel: 0.32 },
+  { beat: 22.4, midi: 66, dur: 2.2, vel: 0.30 },
+  { beat: 23.2, midi: 63, dur: 2.4, vel: 0.30 },
+
+  // Phrase 4: Em9 fading patter -> damp parlor cadence
+  { beat: 25.0, midi: 40, dur: 4.2, vel: 0.44 }, { beat: 25.0, midi: 47, dur: 3.8, vel: 0.32 },
+  { beat: 25.6, midi: 79, dur: 1.6, vel: 0.30 },
+  { beat: 26.2, midi: 78, dur: 1.6, vel: 0.28 },
+  { beat: 27.0, midi: 71, dur: 1.8, vel: 0.26 },
+  { beat: 28.0, midi: 66, dur: 2.2, vel: 0.28 },
+  { beat: 29.2, midi: 52, dur: 3.6, vel: 0.34 }, { beat: 29.2, midi: 59, dur: 3.6, vel: 0.30 }, { beat: 29.2, midi: 66, dur: 3.8, vel: 0.30 },
+]
+
+const RAIN_NIGHT_PIANO_SCORE: readonly PianoEvent[] = [
+  // Phrase 1: Deep F#m bass + glassy minor-2nd raindrop cluster (C#5-D5)
+  { beat: 0.0, midi: 42, dur: 4.4, vel: 0.42 }, { beat: 0.0, midi: 49, dur: 4.0, vel: 0.30 },
+  { beat: 0.9, midi: 73, dur: 2.2, vel: 0.32 },
+  { beat: 1.5, midi: 74, dur: 2.4, vel: 0.34 },
+  { beat: 2.4, midi: 69, dur: 2.6, vel: 0.30 },
+  { beat: 4.8, midi: 78, dur: 2.4, vel: 0.28 },
+  { beat: 5.5, midi: 76, dur: 2.6, vel: 0.26 },
+
+  // Phrase 2: Dmaj7 -> Neapolitan G/F# glass chill
+  { beat: 8.0, midi: 38, dur: 4.2, vel: 0.40 }, { beat: 8.0, midi: 45, dur: 3.8, vel: 0.30 },
+  { beat: 8.8, midi: 78, dur: 2.0, vel: 0.34 },
+  { beat: 9.6, midi: 76, dur: 2.2, vel: 0.30 },
+  { beat: 10.6, midi: 73, dur: 2.6, vel: 0.30 },
+  { beat: 12.8, midi: 42, dur: 4.2, vel: 0.42 }, { beat: 12.8, midi: 55, dur: 3.8, vel: 0.32 },
+  { beat: 13.6, midi: 79, dur: 2.4, vel: 0.36 },
+  { beat: 14.3, midi: 78, dur: 2.6, vel: 0.32 },
+
+  // Phrase 3: Bm9 -> C#7b9
+  { beat: 17.0, midi: 35, dur: 4.0, vel: 0.40 }, { beat: 17.0, midi: 42, dur: 3.6, vel: 0.30 },
+  { beat: 17.8, midi: 73, dur: 2.2, vel: 0.32 },
+  { beat: 18.5, midi: 74, dur: 2.4, vel: 0.34 },
+  { beat: 18.55, midi: 85, dur: 3.0, vel: 0.18, evenOnly: true },
+  { beat: 20.6, midi: 37, dur: 4.0, vel: 0.40 }, { beat: 20.6, midi: 44, dur: 3.6, vel: 0.30 },
+  { beat: 21.4, midi: 74, dur: 2.0, vel: 0.34 },
+  { beat: 22.2, midi: 73, dur: 2.2, vel: 0.32 },
+  { beat: 23.2, midi: 71, dur: 2.6, vel: 0.28 },
+
+  // Phrase 4: F#m pedal + eerie C5 tritone melt -> wet reverb tail
+  { beat: 25.5, midi: 42, dur: 4.8, vel: 0.42 }, { beat: 25.5, midi: 49, dur: 4.4, vel: 0.30 },
+  { beat: 26.4, midi: 72, dur: 2.6, vel: 0.34 },
+  { beat: 27.6, midi: 71, dur: 2.4, vel: 0.30 },
+  { beat: 28.6, midi: 54, dur: 4.2, vel: 0.32 }, { beat: 28.6, midi: 61, dur: 4.2, vel: 0.28 }, { beat: 28.6, midi: 69, dur: 4.0, vel: 0.28 },
+]
+
+const HIGH_TERROR_PIANO_SCORE: readonly PianoEvent[] = [
+  // Bars 1-2: Restless off-kilter D2-A2-Eb2-A2 ostinato + minor-2nd stab (E4+F4)
+  { beat: 0.0, midi: 38, dur: 2.2, vel: 0.54 }, { beat: 0.0, midi: 26, dur: 2.4, vel: 0.42, highOnly: true },
+  { beat: 1.0, midi: 45, dur: 1.6, vel: 0.38 },
+  { beat: 1.5, midi: 64, dur: 1.8, vel: 0.46 }, { beat: 1.5, midi: 65, dur: 1.8, vel: 0.48 },
+  { beat: 2.5, midi: 39, dur: 2.0, vel: 0.52 },
+  { beat: 3.5, midi: 45, dur: 1.6, vel: 0.38 },
+  { beat: 4.0, midi: 69, dur: 1.8, vel: 0.50 },
+  { beat: 5.0, midi: 38, dur: 2.2, vel: 0.54 }, { beat: 5.0, midi: 68, dur: 2.0, vel: 0.50 },
+  { beat: 6.0, midi: 44, dur: 1.8, vel: 0.42 },
+  { beat: 7.0, midi: 45, dur: 1.8, vel: 0.40 }, { beat: 7.0, midi: 69, dur: 1.6, vel: 0.46 },
+
+  // Bars 3-4: G#dim7 / Eb/D lunge + chromatic A-Bb-C#5 chill
+  { beat: 8.0, midi: 39, dur: 2.4, vel: 0.54 }, { beat: 8.0, midi: 27, dur: 2.4, vel: 0.40, highOnly: true },
+  { beat: 9.0, midi: 46, dur: 1.6, vel: 0.40 }, { beat: 9.0, midi: 70, dur: 1.8, vel: 0.52 },
+  { beat: 10.0, midi: 73, dur: 2.0, vel: 0.54 },
+  { beat: 11.0, midi: 37, dur: 2.2, vel: 0.52 }, { beat: 11.0, midi: 43, dur: 1.8, vel: 0.40 },
+  { beat: 12.0, midi: 70, dur: 1.6, vel: 0.48 },
+  { beat: 12.75, midi: 69, dur: 1.6, vel: 0.46 },
+  { beat: 13.5, midi: 38, dur: 2.4, vel: 0.54 }, { beat: 13.5, midi: 45, dur: 1.8, vel: 0.38 },
+  { beat: 14.5, midi: 68, dur: 2.0, vel: 0.50 }, { beat: 14.5, midi: 69, dur: 2.0, vel: 0.44 },
+
+  // Bars 5-6: A7b9 tightening vise -> restless cadence back to beat 0
+  { beat: 16.0, midi: 33, dur: 2.4, vel: 0.54 }, { beat: 16.0, midi: 43, dur: 1.8, vel: 0.40 },
+  { beat: 17.0, midi: 61, dur: 1.8, vel: 0.46 }, { beat: 17.0, midi: 70, dur: 1.8, vel: 0.50 },
+  { beat: 18.0, midi: 40, dur: 1.6, vel: 0.40 },
+  { beat: 18.75, midi: 69, dur: 1.6, vel: 0.48 },
+  { beat: 19.5, midi: 38, dur: 2.4, vel: 0.54 }, { beat: 19.5, midi: 26, dur: 2.4, vel: 0.42, highOnly: true },
+  { beat: 20.5, midi: 44, dur: 1.8, vel: 0.44 }, { beat: 20.5, midi: 65, dur: 1.8, vel: 0.46 },
+  { beat: 21.5, midi: 45, dur: 1.8, vel: 0.42 }, { beat: 21.5, midi: 64, dur: 1.8, vel: 0.44 },
+  { beat: 22.75, midi: 61, dur: 2.0, vel: 0.46 },
+]
+
+const HIGH_TERROR_VIOLIN_SCORE: readonly ViolinEvent[] = [
+  // Creeping A4 -> Bb4 semitone swell behind the D2-Eb2 ostinato
+  { beat: 1.5, midi: 69, slideTo: 70, dur: 5.2, vel: 0.58 },
+  // Icy D5 -> C#5 descending whisper
+  { beat: 8.0, midi: 74, slideTo: 73, dur: 4.8, vel: 0.54 },
+  // Ghostly high G#5 tritone harmonic trembling over the D2 pedal
+  { beat: 14.0, midi: 80, dur: 4.6, vel: 0.44 },
+  // Added unsettling double-stop sigh when Terror >= 12 (Eb5 -> D5)
+  { beat: 14.5, midi: 75, slideTo: 74, dur: 4.2, vel: 0.48, highOnly: true },
+  // Low-register F4 -> E4 closing dread sigh before loop repeats
+  { beat: 19.8, midi: 65, slideTo: 64, dur: 3.6, vel: 0.52 },
+]
+
+function midiToHz(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function pinkNoiseBuffer(audio: AudioContext): AudioBuffer {
+  return getPinkNoiseBuffer(audio);
+}
+
+function playViolinPhrase(
+  audio: AudioContext,
+  bus: GainNode,
+  ev: ViolinEvent,
+  start: number,
+  intensity: number,
+): void {
+  const f0 = midiToHz(ev.midi);
+  const dur = Math.max(1.2, ev.dur);
+  const attack = Math.min(1.35, Math.max(0.85, dur * 0.24));
+  const release = Math.min(1.2, Math.max(0.75, dur * 0.22));
+
+  const oscA = audio.createOscillator();
+  const oscB = audio.createOscillator();
+  oscA.type = "sawtooth";
+  oscB.type = "sawtooth";
+  oscA.frequency.setValueAtTime(f0, start);
+  oscB.frequency.setValueAtTime(f0, start);
+  oscB.detune.setValueAtTime(3.8, start);
+
+  const slideTo = ev.slideTo;
+  if (typeof slideTo === "number") {
+    const f1 = midiToHz(slideTo);
+    const slideStart = start + dur * 0.35;
+    const slideEnd = start + dur * 0.90;
+    oscA.frequency.setValueAtTime(f0, slideStart);
+    oscA.frequency.exponentialRampToValueAtTime(f1, slideEnd);
+    oscB.frequency.setValueAtTime(f0, slideStart);
+    oscB.frequency.exponentialRampToValueAtTime(f1, slideEnd);
+  }
+
+  const vib = audio.createOscillator();
+  vib.type = "sine";
+  vib.frequency.value = 5.1;
+  const vibDepth = audio.createGain();
+  vibDepth.gain.setValueAtTime(0.0001, start);
+  vibDepth.gain.setValueAtTime(0.0001, start + 0.65);
+  vibDepth.gain.linearRampToValueAtTime(7.5 + intensity * 2.5, start + 1.35);
+  vib.connect(vibDepth);
+  vibDepth.connect(oscA.detune);
+  vibDepth.connect(oscB.detune);
+
+  const rosin = audio.createBufferSource();
+  rosin.buffer = pinkNoiseBuffer(audio);
+  rosin.loop = true;
+  const rosinBp = audio.createBiquadFilter();
+  rosinBp.type = "bandpass";
+  rosinBp.frequency.value = 2800;
+  rosinBp.Q.value = 3.0;
+  const rosinGain = audio.createGain();
+  rosinGain.gain.value = 0.018 * ev.vel;
+  rosin.connect(rosinBp);
+  rosinBp.connect(rosinGain);
+
+  const preFormant = audio.createGain();
+  preFormant.gain.value = 0.5;
+  oscA.connect(preFormant);
+  oscB.connect(preFormant);
+  rosinGain.connect(preFormant);
+
+  const ceiling = audio.createBiquadFilter();
+  ceiling.type = "lowpass";
+  ceiling.frequency.value = 3800;
+  ceiling.Q.value = 0.7;
+
+  const ponticello = 0.15 + intensity * 0.14 + (highTerrorIntensity > 0 ? 0.35 * (0.15 + intensity * 0.14) : 0);
+  const formants: readonly [number, number, number][] = [
+    [280, 1.6, 0.45],
+    [520, 2.2, 0.40],
+    [2450, 3.2, ponticello],
+  ];
+  for (const [freq, q, gVal] of formants) {
+    const bp = audio.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = freq;
+    bp.Q.value = q;
+    const fg = audio.createGain();
+    fg.gain.value = gVal;
+    preFormant.connect(bp);
+    bp.connect(fg);
+    fg.connect(ceiling);
+  }
+
+  const env = audio.createGain();
+  const peak = Math.min(0.85, ev.vel * (1 + intensity * 0.25));
+  env.gain.setValueAtTime(0.0001, start);
+  env.gain.linearRampToValueAtTime(peak, start + attack);
+  env.gain.setValueAtTime(peak, Math.max(start + attack, start + dur - release));
+  env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+  ceiling.connect(env);
+  env.connect(bus);
+
+  const stopAt = start + dur + 0.08;
+  oscA.start(start);
+  oscB.start(start);
+  vib.start(start);
+  rosin.start(start);
+  oscA.stop(stopAt);
+  oscB.stop(stopAt);
+  vib.stop(stopAt);
+  rosin.stop(stopAt);
+}
+
+export type MusicMode =
+  | "off"
+  | "title"
+  | "day"
+  | "night"
+  | "rain_day"
+  | "rain_night"
+  | "high_terror";
+
+export interface MusicContext {
+  screen: "title" | "setup" | "create" | "play" | "epilogue";
+  phase?: "dawn" | "day" | "night" | "over";
+  weatherId?: string;
+  terror?: number;
+  ducked?: boolean;
+}
+
+const TITLE_PIANO_NORMAL = 0.12;
+const TITLE_PIANO_DUCKED = 0.075;
+const PLAY_PIANO_NORMAL = 0.095;
+const PLAY_PIANO_DUCKED = 0.060;
+
+let musicCtx: MusicContext = { screen: "title" };
+let highTerrorLatched = false;
+let highTerrorIntensity = 0;
+let activeMode: MusicMode = "off";
+let musicDucked = false;
+
+type MusicSlot = {
+  mode: MusicMode;
+  bus: GainNode;
+  timer: ReturnType<typeof setTimeout> | null;
+  disconnectTimer: ReturnType<typeof setTimeout> | null;
+  loopStart: number;
+  pass: number;
+  nextIdx: number;
+  cfg: ScoreConfig;
+};
+
+let pianoSlot: MusicSlot | null = null;
+let violinBus: GainNode | null = null;
+let violinTimer: ReturnType<typeof setTimeout> | null = null;
+let violinDisconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let violinLoopStart = 0;
+let violinPass = 0;
+let violinNextIdx = 0;
+let violinEnterTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scoreFor(mode: MusicMode): ScoreConfig | null {
+  if (mode === "title") return { beatSec: 1.07, loopBeats: 36.5, cutoffScale: 1.0, reverbWet: 0.35, events: TITLE_PIANO_SCORE };
+  if (mode === "day") return { beatSec: 0.96, loopBeats: 32.0, cutoffScale: 1.15, reverbWet: 0.32, events: DAY_PIANO_SCORE };
+  if (mode === "night") return { beatSec: 1.25, loopBeats: 32.0, cutoffScale: 0.80, reverbWet: 0.40, events: NIGHT_PIANO_SCORE };
+  if (mode === "rain_day") return { beatSec: 0.91, loopBeats: 32.0, cutoffScale: 1.05, reverbWet: 0.36, events: RAIN_DAY_PIANO_SCORE };
+  if (mode === "rain_night") return { beatSec: 1.15, loopBeats: 32.0, cutoffScale: 0.85, reverbWet: 0.43, events: RAIN_NIGHT_PIANO_SCORE };
+  if (mode === "high_terror") return { beatSec: 0.75, beatSecHigh: 0.68, loopBeats: 24.0, cutoffScale: 1.10, reverbWet: 0.38, events: HIGH_TERROR_PIANO_SCORE };
+  return null;
+}
+
+function slotBeatSec(slot: MusicSlot): number {
+  if (slot.mode === "high_terror" && (musicCtx.terror ?? 0) >= 12 && slot.cfg.beatSecHigh) return slot.cfg.beatSecHigh;
+  return slot.cfg.beatSec;
+}
+
+function pianoTarget(mode: MusicMode, ducked: boolean): number {
+  if (mode === "title") return ducked ? TITLE_PIANO_DUCKED : TITLE_PIANO_NORMAL;
+  return ducked ? PLAY_PIANO_DUCKED : PLAY_PIANO_NORMAL;
+}
+
+function violinTarget(ducked: boolean, intensity: number): number {
+  const base = ducked ? 0.032 : 0.052;
+  return base * (1 + intensity * 0.25);
+}
+
+function fadeBus(bus: GainNode, fadeSec: number, disconnectTimer: { current: ReturnType<typeof setTimeout> | null }) {
+  if (!ctx) return;
   try {
     const now = ctx.currentTime;
     bus.gain.cancelScheduledValues(now);
     bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
     bus.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.05, fadeSec));
-    pianoDisconnectTimer = setTimeout(() => { try { bus.disconnect(); } catch { /* already gone */ } pianoDisconnectTimer = null; }, Math.ceil(fadeSec * 1000) + 80);
+    if (disconnectTimer.current) clearTimeout(disconnectTimer.current);
+    disconnectTimer.current = setTimeout(() => {
+      try { bus.disconnect(); } catch { /* already gone */ }
+      disconnectTimer.current = null;
+    }, Math.ceil(fadeSec * 1000) + 80);
   } catch { /* ignore */ }
 }
 
-function scheduleTitlePiano() {
-  if (!titleMusicWanted || !prefs.sound || !ctx || !pianoMasterGain || (typeof document !== "undefined" && document.hidden)) { pianoTimer = null; return; }
-  const horizon = ctx.currentTime + 0.35;
-  while (pianoLoopStart + TITLE_PIANO_SCORE[pianoNextIdx]!.beat * BEAT_SEC <= horizon) {
-    const ev = TITLE_PIANO_SCORE[pianoNextIdx]!;
-    if (!ev.evenOnly || pianoPass % 2 === 1) {
-      const start = Math.max(ctx.currentTime + 0.01, pianoLoopStart + ev.beat * BEAT_SEC + (Math.random() - 0.5) * 0.055);
-      const vel = Math.max(0.18, Math.min(0.72, ev.vel + (Math.random() - 0.5) * 0.05));
-      playPianoNote(ctx, pianoMasterGain, ev.midi, start, ev.dur, vel);
-    }
-    if (++pianoNextIdx >= TITLE_PIANO_SCORE.length) { pianoNextIdx = 0; pianoPass++; pianoLoopStart += LOOP_BEATS * BEAT_SEC; }
-  }
-  pianoTimer = setTimeout(scheduleTitlePiano, 180);
+function stopPianoSlot(fadeSec: number) {
+  const slot = pianoSlot;
+  pianoSlot = null;
+  if (!slot) return;
+  if (slot.timer) { clearTimeout(slot.timer); slot.timer = null; }
+  const hold = { current: slot.disconnectTimer };
+  fadeBus(slot.bus, fadeSec, hold);
+  slot.disconnectTimer = hold.current;
 }
 
-function startTitlePiano(fadeInSec: number) {
-  if (!titleMusicWanted || !prefs.sound || !ctx || ctx.state !== "running" || (typeof document !== "undefined" && document.hidden)) return;
-  if (pianoMasterGain && pianoTimer) return;
-  if (pianoDisconnectTimer) { clearTimeout(pianoDisconnectTimer); pianoDisconnectTimer = null; }
-  const bus = ctx.createGain(), now = ctx.currentTime;
+function stopViolin(fadeSec: number) {
+  if (violinEnterTimer) { clearTimeout(violinEnterTimer); violinEnterTimer = null; }
+  if (violinTimer) { clearTimeout(violinTimer); violinTimer = null; }
+  const bus = violinBus;
+  violinBus = null;
+  if (!bus) return;
+  const hold = { current: violinDisconnectTimer };
+  fadeBus(bus, fadeSec, hold);
+  violinDisconnectTimer = hold.current;
+}
+
+function schedulePianoSlot() {
+  const slot = pianoSlot;
+  if (!slot || !prefs.sound || !prefs.music || !ctx || (typeof document !== "undefined" && document.hidden)) {
+    if (slot) slot.timer = null;
+    return;
+  }
+  const beatSec = slotBeatSec(slot);
+  const horizon = ctx.currentTime + 0.35;
+  const events = slot.cfg.events;
+  const terror = musicCtx.terror ?? 0;
+  while (slot.nextIdx < events.length && slot.loopStart + events[slot.nextIdx]!.beat * beatSec <= horizon) {
+    const ev = events[slot.nextIdx]!;
+    const skipEven = ev.evenOnly && slot.pass % 2 !== 1;
+    const skipHigh = ev.highOnly && terror < 12;
+    if (!skipEven && !skipHigh) {
+      const start = Math.max(ctx.currentTime + 0.01, slot.loopStart + ev.beat * beatSec + (Math.random() - 0.5) * 0.055);
+      const vel = Math.max(0.18, Math.min(0.72, ev.vel + (Math.random() - 0.5) * 0.05));
+      playPianoNote(ctx, slot.bus, ev.midi, start, ev.dur, vel, slot.cfg.cutoffScale);
+    }
+    slot.nextIdx += 1;
+    if (slot.nextIdx >= events.length) {
+      slot.nextIdx = 0;
+      slot.pass += 1;
+      slot.loopStart += slot.cfg.loopBeats * beatSec;
+    }
+  }
+  slot.timer = setTimeout(schedulePianoSlot, 180);
+}
+
+function startPianoSlot(mode: MusicMode, fadeInSec: number) {
+  if (!prefs.sound || !prefs.music || !ctx || ctx.state !== "running" || (typeof document !== "undefined" && document.hidden)) return;
+  const cfg = scoreFor(mode);
+  if (!cfg) return;
+  if (pianoSlot && pianoSlot.mode === mode && pianoSlot.timer) return;
+  const bus = ctx.createGain();
+  const now = ctx.currentTime;
   bus.gain.setValueAtTime(0.0001, now);
-  bus.gain.exponentialRampToValueAtTime(titlePianoTarget(), now + Math.max(0.1, fadeInSec));
-  connectDryWet(ctx, bus, 0.65, 0.35);
-  pianoMasterGain = bus; pianoLoopStart = now + 0.15; pianoPass = 0; pianoNextIdx = 0;
-  scheduleTitlePiano();
+  bus.gain.exponentialRampToValueAtTime(pianoTarget(mode, musicDucked), now + Math.max(0.1, fadeInSec));
+  connectDryWet(ctx, bus, 1 - cfg.reverbWet, cfg.reverbWet);
+  pianoSlot = { mode, bus, timer: null, disconnectTimer: null, loopStart: now + 0.15, pass: 0, nextIdx: 0, cfg };
+  schedulePianoSlot();
+}
+
+function scheduleViolin() {
+  if (!violinBus || !prefs.sound || !prefs.music || !ctx || activeMode !== "high_terror" || (typeof document !== "undefined" && document.hidden)) {
+    violinTimer = null;
+    return;
+  }
+  const beatSec = (musicCtx.terror ?? 0) >= 12 ? 0.68 : 0.75;
+  const horizon = ctx.currentTime + 0.35;
+  const terror = musicCtx.terror ?? 0;
+  while (violinNextIdx < HIGH_TERROR_VIOLIN_SCORE.length && violinLoopStart + HIGH_TERROR_VIOLIN_SCORE[violinNextIdx]!.beat * beatSec <= horizon) {
+    const ev = HIGH_TERROR_VIOLIN_SCORE[violinNextIdx]!;
+    if (!ev.highOnly || terror >= 12) {
+      const start = Math.max(ctx.currentTime + 0.01, violinLoopStart + ev.beat * beatSec);
+      playViolinPhrase(ctx, violinBus, ev, start, highTerrorIntensity);
+    }
+    violinNextIdx += 1;
+    if (violinNextIdx >= HIGH_TERROR_VIOLIN_SCORE.length) {
+      violinNextIdx = 0;
+      violinPass += 1;
+      violinLoopStart += 24.0 * beatSec;
+    }
+  }
+  violinTimer = setTimeout(scheduleViolin, 180);
+}
+
+function startViolin(fadeInSec: number) {
+  if (!prefs.sound || !prefs.music || !ctx || ctx.state !== "running" || (typeof document !== "undefined" && document.hidden)) return;
+  if (violinBus && violinTimer) return;
+  const bus = ctx.createGain();
+  const now = ctx.currentTime;
+  bus.gain.setValueAtTime(0.0001, now);
+  bus.gain.exponentialRampToValueAtTime(violinTarget(musicDucked, highTerrorIntensity), now + Math.max(0.1, fadeInSec));
+  connectDryWet(ctx, bus, 0.45, 0.55);
+  violinBus = bus;
+  violinLoopStart = now + 0.15;
+  violinPass = 0;
+  violinNextIdx = 0;
+  scheduleViolin();
+}
+
+function resolveMusicMode(next: MusicContext): MusicMode {
+  const screen = next.screen;
+  const phase = next.phase;
+  const terror = next.terror ?? 0;
+  if (screen !== "play" || phase === "over") highTerrorLatched = false;
+  if (screen === "play" && phase !== "over") {
+    if (terror >= 8) highTerrorLatched = true;
+    else if (terror <= 6) highTerrorLatched = false;
+  }
+  highTerrorIntensity = terror >= 12 ? Math.min(1, (terror - 11) / 3) : 0;
+  if (screen === "title" || screen === "setup") return "title";
+  if (screen === "epilogue" || phase === "over") return "off";
+  if (screen === "create") return "title";
+  if (screen === "play") {
+    if (highTerrorLatched) return "high_terror";
+    const weatherId = next.weatherId;
+    const isRainy = weatherId === "rain" || weatherId === "drizzle" || weatherId === "storm";
+    if (phase === "night") return isRainy ? "rain_night" : "night";
+    return isRainy ? "rain_day" : "day";
+  }
+  return "off";
+}
+
+function applyMusicMode(fadeOut: number, fadeIn: number) {
+  if (!prefs.sound || !prefs.music) {
+    stopPianoSlot(fadeOut);
+    stopViolin(fadeOut);
+    activeMode = "off";
+    return;
+  }
+  if (!unlocked || !ctx || ctx.state !== "running" || (typeof document !== "undefined" && document.hidden)) return;
+  const mode = resolveMusicMode(musicCtx);
+  if (mode === activeMode && pianoSlot && (mode !== "high_terror" || violinBus)) {
+    if (pianoSlot) {
+      const now = ctx.currentTime;
+      pianoSlot.bus.gain.cancelScheduledValues(now);
+      pianoSlot.bus.gain.setValueAtTime(Math.max(0.0001, pianoSlot.bus.gain.value), now);
+      pianoSlot.bus.gain.exponentialRampToValueAtTime(pianoTarget(mode, musicDucked), now + (musicDucked ? 0.30 : 0.35));
+    }
+    if (violinBus) {
+      const now = ctx.currentTime;
+      violinBus.gain.cancelScheduledValues(now);
+      violinBus.gain.setValueAtTime(Math.max(0.0001, violinBus.gain.value), now);
+      violinBus.gain.exponentialRampToValueAtTime(violinTarget(musicDucked, highTerrorIntensity), now + (musicDucked ? 0.30 : 0.35));
+    }
+    return;
+  }
+  const leavingTerror = activeMode === "high_terror" && mode !== "high_terror";
+  if (pianoSlot && pianoSlot.mode !== mode) stopPianoSlot(mode === "off" ? 2.0 : fadeOut);
+  if (mode === "off") {
+    stopViolin(2.0);
+    activeMode = "off";
+    return;
+  }
+  startPianoSlot(mode, fadeIn);
+  if (mode === "high_terror") {
+    if (!violinBus) {
+      if (violinEnterTimer) clearTimeout(violinEnterTimer);
+      violinEnterTimer = setTimeout(() => {
+        violinEnterTimer = null;
+        if (activeMode === "high_terror") startViolin(2.8);
+      }, 1200);
+    }
+  } else if (leavingTerror || violinBus) {
+    stopViolin(2.4);
+  }
+  activeMode = mode;
+}
+
+export function setMusicContext(next: MusicContext): void {
+  musicCtx = { ...next };
+  musicDucked = Boolean(next.ducked);
+  const terror = next.terror ?? 0;
+  highTerrorIntensity = terror >= 12 ? Math.min(1, (terror - 11) / 3) : 0;
+  const fadeIn = next.screen === "title" || next.screen === "setup" || next.screen === "create" ? 1.2 : 1.8;
+  applyMusicMode(2.0, fadeIn);
 }
 
 export function setTitleMusic(active: boolean): void {
-  titleMusicWanted = active;
-  if (!active) { stopTitlePiano(1.0); return; }
-  if (ctx && ctx.state === "running" && prefs.sound) startTitlePiano(1.2);
+  if (!active) {
+    setMusicContext({ screen: "epilogue", phase: "over", ducked: false });
+    return;
+  }
+  setMusicContext({ screen: "title", ducked: musicDucked });
 }
 
 export function setTitleMusicDucked(ducked: boolean): void {
-  titleMusicDucked = ducked;
-  if (!pianoMasterGain || !ctx) return;
-  const now = ctx.currentTime;
-  pianoMasterGain.gain.cancelScheduledValues(now);
-  pianoMasterGain.gain.setValueAtTime(Math.max(0.0001, pianoMasterGain.gain.value), now);
-  pianoMasterGain.gain.exponentialRampToValueAtTime(titlePianoTarget(), now + (ducked ? 0.30 : 0.35));
+  musicDucked = ducked;
+  musicCtx = { ...musicCtx, ducked };
+  applyMusicMode(0.30, 0.35);
+}
+
+function syncMusicFromPrefs(fadeSec: number) {
+  if (!prefs.sound) {
+    stopPianoSlot(0.15);
+    stopViolin(0.15);
+    activeMode = "off";
+    return;
+  }
+  if (!prefs.music) {
+    stopPianoSlot(0.45);
+    stopViolin(0.45);
+    activeMode = "off";
+    return;
+  }
+  applyMusicMode(fadeSec, 0.9);
 }
 
 function weatherBed(id: string) {
@@ -979,8 +1544,10 @@ function syncAmbience() {
 function onVis() {
   try {
     syncAmbience();
-    if (typeof document !== "undefined" && document.hidden) stopTitlePiano(0.15);
-    else if (titleMusicWanted && prefs.sound && ctx && ctx.state === "running") startTitlePiano(0.8);
+    if (typeof document !== "undefined" && document.hidden) {
+      stopPianoSlot(0.15);
+      stopViolin(0.15);
+    } else if (prefs.sound && prefs.music && ctx && ctx.state === "running") applyMusicMode(0.15, 0.8);
   } catch {
     /* ignore */
   }
@@ -1010,7 +1577,7 @@ export function unlockAudio(): void {
     unlocked = true;
     if (audio.state === "suspended") void audio.resume();
     syncAmbience();
-    if (titleMusicWanted && prefs.sound && typeof document !== "undefined" && !document.hidden) startTitlePiano(1.2);
+    if (prefs.sound && prefs.music && typeof document !== "undefined" && !document.hidden) applyMusicMode(0.15, 1.2);
   } catch {
     /* missing or throwing Web Audio stays silent */
   }
@@ -1033,17 +1600,17 @@ export function bindAudioUnlock() {
   }
 }
 
-export function setAudioPrefs(p: Partial<{ sound: boolean; ambience: boolean }>): void {
+export function setAudioPrefs(p: Partial<AudioPrefs>): void {
   try {
     ensureLoaded();
     prefs = {
       sound: p.sound ?? prefs.sound,
       ambience: p.ambience ?? prefs.ambience,
+      music: p.music ?? prefs.music,
     };
     writePrefs(prefs);
     syncAmbience();
-    if (!prefs.sound) stopTitlePiano(0.15);
-    else if (titleMusicWanted) startTitlePiano(0.9);
+    syncMusicFromPrefs(0.45);
     notify();
   } catch {
     /* ignore */

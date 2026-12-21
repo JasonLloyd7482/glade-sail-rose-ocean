@@ -1817,3 +1817,12 @@ html {
 .lh-step1-hero { width: min(100%, calc((100dvh - 24rem) * 3 / 4)); margin-inline: auto; }
 .lh-step1-portrait { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; object-position: top center; }
 
+/* === v1.409 Deeds HUD & Wave A Art === */
+[data-deeds-pill] { display: inline-flex; min-height: 44px; align-items: center; gap: 0.45rem; }
+[data-deed-pip] { display: inline-block; width: 10px; height: 4px; background: #3a332c; }
+[data-deed-pip][data-unlocked="1"] { background: #c2854b; box-shadow: 0 0 6px rgba(194, 133, 75, 0.55); }
+[data-deeds-popover] { max-width: min(22rem, calc(100vw - 1.5rem)); }
+[data-chronicle-masthead] img { image-rendering: auto; max-width: 540px; width: 100%; height: auto; }
+[data-ending-plate],
+[data-season-plate] { border: 1px solid rgba(194, 133, 75, 0.45); border-radius: 0; aspect-ratio: 16 / 9; overflow: hidden; }
+

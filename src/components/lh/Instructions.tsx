@@ -53,15 +53,15 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Win and loss",
-        text: "You win if you last the Ninth Night, or if the Veil Holds, and Terror is still under 15. You lose the moment Terror reaches 15. Nobody wins.",
+        text: "Close the Case with enough Deeds and Terror under 12 for The Lantern Held. Close it otherwise for The Fog Remembers. If the last night comes with the Case still open, enough table Deeds bring A Quiet Survival; too few bring The Unproven Case. Terror 15 is London Goes Dark. If every investigator falls and no successor takes the coat, The Lamp Passes to No One.",
       },
       {
-        heading: "Victory Points",
-        text: "Victory Points do not keep the city standing. They decide how well you won. If London survives, your total sets a rank. If Terror reaches 15, the points appear only on the Epitaph, and the rank reads Lost with the city.",
+        heading: "Deeds",
+        text: "Deeds do not keep the city standing by themselves. They unlock milestones, pay for Call in a Deed, and decide which ending London writes. If London survives, your total sets a rank. If Terror reaches 15, the Deeds appear only on the Epitaph, and the rank reads Lost with the city.",
       },
       {
         heading: "The Ninth Night",
-        text: "The Ninth Night: nine Days, in three Acts of three. After Night 9, each unanswered World Imperative adds +3 Terror. If Terror stays under 15, London endures.",
+        text: "The Ninth Night: nine Days, in three Acts of three. After Night 9, each unanswered World Imperative adds +3 Terror. If three or more London districts stand in Lockdown, or both Dooms have struck Calamity, Dawn names a Forced Reckoning and that night is the last. If Terror stays under 15, the ending still depends on the Case and your Deeds.",
       },
       {
         heading: "The Veil Holds",
@@ -69,7 +69,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "One board",
-        text: "If you sit alone and London survives, read your Victory Points against this table, exactly. One shared board. One to four investigators. Full lookup tables live in Help.",
+        text: "If you sit alone and London survives, read your Deeds against this table, exactly. One shared board. One to four investigators. Full lookup tables live in Help.",
       },
     ],
   }),
@@ -280,16 +280,20 @@ export const MANUAL_PAGES: ManualPage[] = [
     title: "Winning, Scoring & Playing Smart",
     note: "If the ninth morning comes and Terror is still under 15, Ada's name is in the ledger.",
     rules: [
-      "Last the nine nights with Terror below 15 and London endures. Terror at 15 loses the city.",
+      "Last the nine nights with Terror below 15. Closing the Case is a win; surviving the last night with enough Deeds is A Quiet Survival. Terror at 15 loses the city.",
       VEIL,
       "Either kind of win adds *The veil holds*: +5 in a solo game, +3 when two or more investigators play. Hired companions don't change it.",
       "The win screen counts Survivor, The veil holds, Shillings, and Deeds. The ledger below says what each one counts.",
       EVIDENCE_NOTE,
+      "Deeds milestones unlock at 10, 20, and 30: Whispers in the Vestry (+1 Hour, and +1 on your first Pressure or Commission test each Act), The City Takes Notice (Terror −1, +2s, Market goods −1s, never below 1s), and London Wakes (Terror −1, +1 on Stage 4 Reckoning tests). Once unlocked, a milestone stays unlocked.",
+      "Call in a Deed spends 3 Deeds, once per Act: Terror −1, +2 Hours, or on an unsettled Complicated or Failed roll, elevate or reroll. Unlocked milestone perks stay active even if Deeds drop below 10/20/30.",
+      "A complete Casebook set is worth +3 Deeds. Turning the Omen with a Ward pays +2 Deeds and +1 XP. District Held pays +2 Deeds and +1 Standing. Commissions still pay +4 Deeds in London and +6 overseas.",
+      "In a 2–4 player win, the investigator with the highest final Deeds is named First Chronicler of the Veil. Ties go to lowest Taint, then highest Standing across the five London districts, then seat order. A loss awards no crown.",
       "On A Strange Phenomenon, the Arcane is spent only on a Full or Complicated result. A Fail keeps the Arcane and your Casebook set.",
       "Need Arcane? At the British Museum, choose Read under the lamps in the Reading Room. 2 Hours, no roll: +1 Arcane for 1 Sanity.",
       "Sure Arcane: Read under the lamps at the Reading Room, or Walk the gallery at St Paul's. One of the two per Day, 2 Hours each, 1 Sanity each; the gallery also restores 2 Sanity.",
       "Answer a crisis before its nights run out. Ward the roof you mean to sleep under. Do not test the same stat or skill twice in a row.",
-      "When you deliver a Commission, choose one reward: Take the deeds (+4 VP in London, +6 VP overseas), Take their favour (+2 Standing, +2s), or Claim the relic (1 Relic, +1 VP).",
+      "When you deliver a Commission, choose one reward: Take the deeds (+4 Deeds in London, +6 Deeds overseas), Take their favour (+2 Standing, +2s), or Claim the relic (1 Relic, +1 Deeds).",
       "The long lookup tables live in Help, at the table. The lamp is lit. The day can begin.",
     ],
   },
@@ -302,7 +306,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       "Travel: open Travel, chain a route, and land at the last site. Walking, cab and river legs cost different Hours and fares.",
       "Site Actions: each site has its own action, with its Hours printed on the button. Some offer a choice.",
       "Encounters: Investigate draws an encounter. Pick an approach, read the odds, and roll.",
-      "Evidence: Testimony, Forensic, Arcane and Chart. A complete Casebook set is worth Victory Points.",
+      "Evidence: Testimony, Forensic, Arcane and Chart. A complete Casebook set is worth Deeds.",
       "Dusk: at 2 Hours or fewer the lamplighters pass. Pass the day when you are ready; the first to pass takes the lamp tomorrow and 1 shilling.",
       "A sample first day: travel to a site with a crisis, answer it, investigate once, and keep 1 Hour to reach a safe bed.",
     ],
@@ -393,7 +397,7 @@ export const MANUAL_PAGES: ManualPage[] = [
     rules: [
       "Callings 1–7 (Scholar, Inspector, Surgeon, Vicar, Occultist, Urchin, Reporter) now carry three mourning cabinet-card portraits. Cycle them with ‹ and › during creation or successor setup without losing your custom name. Your chosen portrait persists on the sheet, enlarged modal, save slot, and epilogue.",
       "Callings 1–7 each offer 8 Boons and 8 Banes under the balanced Cabinet rules, plus a once-per-day, 0-Hour Signature Calling Art (tracked as Ready or Spent on your sheet and reset each Dawn) alongside your once-per-Act Rite.",
-      "Beginning Day 2, urgent OVERSEAS WIRE dispatches may arrive in the Morning Chronicle with a two-day deadline. Travel to the named overseas site to answer in person (+2 VP, +1 Chart), or dispatch a Counter-Cable from West India Docks, the Bank of England, or the British Museum (1 Hour, 1 Chart, 1s; +1 VP) before the site worsens and Terror rises.",
+      "Beginning Day 2, urgent OVERSEAS WIRE dispatches may arrive in the Morning Chronicle with a two-day deadline. Travel to the named overseas site to answer in person (+2 Deeds, +1 Chart), or dispatch a Counter-Cable from West India Docks, the Bank of England, or the British Museum (1 Hour, 1 Chart, 1s; +1 Deeds) before the site worsens and Terror rises.",
       "On Day 1, a quiet four-step compass bar highlights your first Chronicle check, move, roll, and Dusk transition without locking any button. Tap Hide guide anytime to dismiss it, or use Reset hints below to bring it back.",
     ],
     sections: [
@@ -407,7 +411,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Overseas Omens & Counter-Cables",
-        text: "Beginning Day 2, urgent OVERSEAS WIRE dispatches may arrive in the Morning Chronicle with a two-day deadline. Travel to the named overseas site to answer in person (+2 VP, +1 Chart), or dispatch a Counter-Cable from West India Docks, the Bank of England, or the British Museum (1 Hour, 1 Chart, 1s; +1 VP) before the site worsens and Terror rises.",
+        text: "Beginning Day 2, urgent OVERSEAS WIRE dispatches may arrive in the Morning Chronicle with a two-day deadline. Travel to the named overseas site to answer in person (+2 Deeds, +1 Chart), or dispatch a Counter-Cable from West India Docks, the Bank of England, or the British Museum (1 Hour, 1 Chart, 1s; +1 Deeds) before the site worsens and Terror rises.",
       },
       {
         heading: "Guided First Day (Optional)",
@@ -462,15 +466,15 @@ export const MANUAL_PAGES: ManualPage[] = [
         text: "Every London Market opens a fixed-price Daily Curio Stall each Dawn, free from district markup. Familiar Face pins display Unread, Sounded out, or their revealed stance, and Pass the day reminds you whenever The Comet of '56 or Bloc Tension affects tonight.",
       },
       {
-        heading: "Parlor Audio, Solo Piano & Smooth Scrolling",
-        text: "The Title screen opens with an 1856 solo felt-piano theme (controlled by Sound: on/off) and organic parchment page-turns. Scroll any booklet page or modal with mouse wheel, trackpad, touch swipe, or Arrow / PageUp / PageDown keys.",
+        heading: "Parlor Audio, Adaptive Piano, High-Terror Violin & Smooth Scrolling",
+        text: "The Title screen opens with an 1856 solo felt-piano theme. In play the score follows Day, Night, Rainy Day, and Rainy Night. At Terror 8 the High Terror piano and a background violin enter; they leave only when Terror falls to 6 or below. Music: on/off sits beside Ambience and silences piano and violin while Sound and Ambience keep working. Sound: on/off still governs every voice. Scroll any booklet page or modal with mouse wheel, trackpad, touch swipe, or Arrow / PageUp / PageDown keys.",
       },
     ],
   }),
   taught({
     id: 18,
     title: "Casebook Creation, Omen Counterplay, Lockdowns & Living Scars",
-    note: "New systems and visual craft added in Edition v1.407 — completing all 63 Portraits and deepening London's daily stakes.",
+    note: "New systems and visual craft added in Edition v1.409 — Deeds milestones, six endings, Wave A plates, and the adaptive score.",
     sections: [
       {
         heading: "All 63 Portraits & 5-Step Casebook Creation",
@@ -478,19 +482,23 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Turn the Omen",
-        text: "Placing a Ward at the Omen's named site turns the Omen aside at Night for +1 VP and +1 XP at Dawn. At an unwarded Omen site, choosing Keep watch grants +1 on your first test there next Day and holds the site if the Night Roll is Quiet.",
+        text: "Placing a Ward at the Omen's named site turns the Omen aside at Night for +2 Deeds and +1 XP. At an unwarded Omen site, choosing Keep watch grants +1 on your first test there next Day and holds the site if the Night Roll is Quiet.",
       },
       {
         heading: "District Tipping Points (Held & Lockdown)",
-        text: "Restoring a previously worsened London district so every visible site is Normal or Sanctified earns +1 Standing there and +1 VP (once per Act). If 3+ visible sites in a district are Blighted, Infested, or Corrupted at Dawn, that district enters Lockdown (Walks in/out cost +1 Hour, Market goods cost +1s; Cabs and River bypass it) until a site is steadied.",
+        text: "Restoring a previously worsened London district so every visible site is Normal or Sanctified earns +1 Standing there and +2 Deeds (once per Act). If 3+ visible sites in a district are Blighted, Infested, or Corrupted at Dawn, that district enters Lockdown (Walks in/out cost +1 Hour, Market goods cost +1s; Cabs and River bypass it) until a site is steadied.",
       },
       {
         heading: "Two New Seasons",
-        text: "The Thames Freeze (River +1h, but a 1h/0s frozen Foreshore foot crossing and +1 on your first Investigation each Day) and The Parliament Dissolution (Society & Institution sites start Tense with +1 Peril on Hostiles, but Mayfair/City Standing pays +2s and Commission VP picks pay +1 extra VP).",
+        text: "The Thames Freeze (River +1h, but a 1h/0s frozen Foreshore foot crossing and +1 on your first Investigation each Day) and The Parliament Dissolution (Society & Institution sites start Tense with +1 Peril on Hostiles, but Mayfair/City Standing pays +2s and Commission Deeds picks pay +1 extra Deeds).",
       },
       {
         heading: "Living Ink Scars & City Whispers",
         text: "The London map now bears live ink marks for active wards, Omen halos, manifested horrors, banished scorches, riots, and fallen investigators; Familiar Faces remember your deeds; the Morning Chronicle carries City Whispers; and at Terror 10+ your Journal begins to doubt its own words.",
+      },
+      {
+        heading: "Deeds, Endings, Wave A Art & Adaptive Score",
+        text: "Edition v1.409: Deeds milestones at 10, 20, and 30; Call in a Deed (−3 Deeds, once per Act) with permanent milestone perks; six endings and Forced Reckoning; Wave A ending, season, and Chronicle masthead plates; and the adaptive Day/Night/Rain/High-Terror score with Music: on/off.",
       },
     ],
   }),
@@ -655,7 +663,7 @@ function Frame({ page }: { page: ManualPage }) {
 function RankTable() {
   return (
     <aside data-quick="" data-rank-table="" className="lh-quick">
-      <p>Victory Points set your rank if London survives.</p>
+      <p>Deeds set your rank if London survives.</p>
       <p>
         fewer than 40 — <em>Survived, but the fog remembers you</em>
       </p>
@@ -697,7 +705,7 @@ function PageBody({ page }: { page: ManualPage }) {
       ) : null}
       {page.id === 8 ? (
         <aside data-vp-ledger="" className="lh-ledger">
-          <p className="font-display text-sm tracking-wide">VP Ledger</p>
+          <p className="font-display text-sm tracking-wide">Deeds Ledger</p>
           <p>
             <b>Survivor.</b> Health and Sanity still high when the city is counted.
           </p>

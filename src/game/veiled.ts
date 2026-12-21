@@ -26,7 +26,7 @@ export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "H4" | "G1" | "G2" | "G3
       name: "The Bargemen's Choir",
       vignette: "Half the lightermen on the foreshore have stopped speaking above a whisper; they answer a bell beneath the piers.",
       headline: "LIGHTERMEN FALL SILENT ALONG LIMEHOUSE REACH.",
-      rule: "Placing a Ward in Docks & Limehouse also grants +1 VP and +1 Sanity; Night rolls of 1–4 in Docks inflict −1 Sanity.",
+      rule: "Placing a Ward in Docks & Limehouse also grants +1 Deeds and +1 Sanity; Night rolls of 1–4 in Docks inflict −1 Sanity.",
     },
     {
       id: "H1-crown",
@@ -78,7 +78,7 @@ export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "H4" | "G1" | "G2" | "G3
       name: "The Seventh Landing",
       vignette: "Cellar stairs in Whitechapel are counting one step deeper after midnight than they did at noon.",
       headline: "BRICKLAYERS REFUSE CELLAR REPAIRS OFF COMMERCIAL STREET.",
-      rule: "Walking inside Whitechapel ignores fog/rain extra hours and discovering a hidden site awards +2 VP, while failures at ruin/necropolis sites cost −1 extra Health.",
+      rule: "Walking inside Whitechapel ignores fog/rain extra hours and discovering a hidden site awards +2 Deeds, while failures at ruin/necropolis sites cost −1 extra Health.",
     },
     {
       id: "H3-wick",
@@ -112,7 +112,7 @@ export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "H4" | "G1" | "G2" | "G3
       name: "The False Lighthouses",
       vignette: "Ships in the Channel are answering a lantern that stands where no headland exists.",
       headline: "TRINITY HOUSE WARNS OF UNCHARTED BEACON OFF THE GOODWINS.",
-      rule: "Delivering any Commission awards +1 bonus VP, while Night d20 rolls suffer −1 to the face (minimum 1).",
+      rule: "Delivering any Commission awards +1 bonus Deeds, while Night d20 rolls suffer −1 to the face (minimum 1).",
     },
   ],
   G2: [
@@ -138,7 +138,7 @@ export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "H4" | "G1" | "G2" | "G3
       name: "The Countermanded Signal",
       vignette: "Someone in London sent the order to hold position—and signed it with a seal still in use.",
       headline: "FORGED ADMIRALTY SEAL FOUND ON THAMES PACKET DISPATCH.",
-      rule: "Answering a Pressure awards +1 bonus Standing and +1 VP, while unwarded Omen sites worsen by an extra notch if already Tense.",
+      rule: "Answering a Pressure awards +1 bonus Standing and +1 Deeds, while unwarded Omen sites worsen by an extra notch if already Tense.",
     },
   ],
   G3: [
@@ -182,7 +182,7 @@ export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "H4" | "G1" | "G2" | "G3
       name: "The Phantom Reader",
       vignette: "Seat G-14 is warm even at dawn, and the call-slips carry names of the living.",
       headline: "MUSEUM LEDGER LISTS LIVING CITIZENS UNDER 'DECEASED DONORS'.",
-      rule: "Placing a Ward at the British Museum or St Paul's grants +1 VP and +1 Sanity; failing an INT or LOR test at Terror 6+ inflicts −1 Sanity.",
+      rule: "Placing a Ward at the British Museum or St Paul's grants +1 Deeds and +1 Sanity; failing an INT or LOR test at Terror 6+ inflicts −1 Sanity.",
     },
     {
       id: "H4-ticket",
@@ -216,7 +216,7 @@ export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "H4" | "G1" | "G2" | "G3
       name: "Quarantine Bribes",
       vignette: "Harbour officials are taking gold sovereigns to look away from Levant cargoes.",
       headline: "LEVANT STEAMERS CLEARED WITHOUT QUARANTINE AT WEST INDIA DOCKS.",
-      rule: "Answering an Overseas Omen awards +2s and +1 bonus VP, while Travel to overseas ports costs +1s.",
+      rule: "Answering an Overseas Omen awards +2s and +1 bonus Deeds, while Travel to overseas ports costs +1s.",
     },
   ],
 };

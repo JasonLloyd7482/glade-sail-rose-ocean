@@ -97,9 +97,15 @@ import {
   cityWhisper,
   isDistrictLockedDown,
   travelLabelFor,
+  canCallDeed,
+  callDeed,
+  endingForecast,
+  tableDeeds,
+  unlockedDeedTiers,
+  DEED_MILESTONES,
   type FightStance,
 } from "@/game/engine";
-import { AREA_NAME, isLondon, LONDON, REGIONS, SKILL_NAME, STATE_LABEL, STAT_NAME, TYPE_LABEL } from "@/game/labels";
+import { AREA_NAME, isLondon, LONDON, REGIONS, SEASON_PLATE_ID, SKILL_NAME, STATE_LABEL, STAT_NAME, TYPE_LABEL, WAVE_A_PLATE_ALT } from "@/game/labels";
 import { SeatDebug } from "@/components/lh/SeatDebug";
 import { WithEvidence, readLedger, shillings } from "@/components/lh/EvidenceNote";
 import { Instructions } from "@/components/lh/Instructions";
@@ -107,7 +113,7 @@ import { LondonMap, type MapFocus } from "@/components/lh/LondonMap";
 import { ANTAGONISTS, HOLDINGS, MANIFESTS, SITE_BY_ID, SITES } from "@/game/world";
 import { COMMISSION_BY_ID, IMP_BY_ID, PRESSURES, PRESSURE_BY_ID } from "@/game/cards";
 import { SoundToggles } from "@/components/lh/SoundToggles";
-import { playSfx, reducedMotion, setAmbienceContext } from "@/game/sound";
+import { playSfx, reducedMotion, setAmbienceContext, setMusicContext } from "@/game/sound";
 import { dismissHint, hintById, hintDismissed, hintsSnapshot, subscribeHints } from "@/game/hints";
 import { GlossarySheet, TermPill } from "@/components/lh/GlossarySheet";
 import type { GlossaryTermId } from "@/game/glossary";
@@ -159,8 +165,8 @@ function actionHourCost(detail: string) {
 
 function commissionPayoutLine(season?: string) {
   return season === "dissolution"
-    ? "On delivery, choose: +5 VP (+7 overseas) (+1 Parliament Dissolution) · +2 Standing & +2s · or 1 Relic & +1 VP."
-    : "On delivery, choose: +4 VP (+6 overseas) · +2 Standing & +2s · or 1 Relic & +1 VP.";
+    ? "On delivery, choose: +5 Deeds (+7 overseas) (+1 Parliament Dissolution) · +2 Standing & +2s · or 1 Relic & +1 Deeds."
+    : "On delivery, choose: +4 Deeds (+6 overseas) · +2 Standing & +2s · or 1 Relic & +1 Deeds.";
 }
 
 function extractDeltaChips(notes: string[]): string[] {
@@ -185,7 +191,7 @@ function extractDeltaChips(notes: string[]): string[] {
       else push(`${sign}${n} ${label}`);
       continue;
     }
-    const signed = note.match(/[+−-]\d+\s*(?:Evidence|Sanity|Health|VP|Standing|Reagents?|XP|Terror)|[+−-]\d+s\b/gi) ?? [];
+    const signed = note.match(/[+−-]\d+\s*(?:Evidence|Sanity|Health|VP|Deeds|Standing|Reagents?|XP|Terror)|[+−-]\d+s\b/gi) ?? [];
     for (const token of signed) push(token.replace(/-/g, "−").replace(/\s+/g, " ").trim());
   }
   return chips;
@@ -359,7 +365,7 @@ function outcomeWord(o: "full" | "complicated" | "failure") {
 }
 
 function isVpNotice(text: string) {
-  return text.split("\n").some((line) => /^VP \d+ → \d+$/.test(line.trim()));
+  return text.split("\n").some((line) => /^(?:VP|Deeds) \d+ → \d+$/.test(line.trim()));
 }
 
 function useNarrowPhone() {
@@ -380,7 +386,7 @@ function scrollEl() {
 
 function VpStack({ text, onNoted }: { text: string; onNoted: () => void }) {
   const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
-  const causes = lines.filter((line) => !/^VP \d+ → \d+$/.test(line));
+  const causes = lines.filter((line) => !/^(?:VP|Deeds) \d+ → \d+$/.test(line));
   const hold = 5000 + 1000 * Math.max(0, causes.length - 1);
   const ref = useRef<HTMLDivElement>(null);
   const paused = useRef(false);
@@ -585,7 +591,7 @@ function VpStack({ text, onNoted }: { text: string; onNoted: () => void }) {
       }}
     >
       {lines.map((line) =>
-        /^VP \d+ → \d+$/.test(line) ? (
+        /^(?:VP|Deeds) \d+ → \d+$/.test(line) ? (
           <p key={line} className="lh-vp-net">
             {readLedger(line)}
           </p>
@@ -630,6 +636,8 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   const [assist, setAssist] = useState(false);
   const [quit, setQuit] = useState(false);
   const [manual, setManual] = useState(false);
+  const [deedsOpen, setDeedsOpen] = useState(false);
+  const deedsRef = useRef<HTMLDivElement | null>(null);
   const [glossary, setGlossary] = useState<GlossaryTermId | null>(null);
   const [boardChips, setBoardChips] = useState<string[]>([]);
   const [mapPulse, setMapPulse] = useState<{ siteId: string; kind: "ward" | "breach" } | null>(null);
@@ -687,7 +695,30 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   useEffect(() => {
     const here = game.players[game.active];
     setAmbienceContext({ weatherId: game.weather.id, terror: game.terror, district: SITE_BY_ID[here?.site ?? ""]?.area ?? "whitechapel" });
-  }, [game.weather.id, game.terror, game.active, game.players]);
+    setMusicContext({
+      screen: "play",
+      phase: game.phase,
+      weatherId: game.weather.id,
+      terror: game.terror,
+      ducked: Boolean(manual || game.modal?.kind === "roll" || game.modal?.kind === "night" || game.modal?.kind === "help"),
+    });
+  }, [game.weather.id, game.terror, game.active, game.players, game.phase, game.modal?.kind, manual]);
+
+  useEffect(() => {
+    if (!deedsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDeedsOpen(false);
+    };
+    const onTap = (e: MouseEvent) => {
+      if (deedsRef.current && !deedsRef.current.contains(e.target as Node)) setDeedsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onTap);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onTap);
+    };
+  }, [deedsOpen]);
 
   useEffect(() => {
     const onTerm = (e: Event) => {
@@ -909,6 +940,54 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               <h1 data-play-heading="" className="font-display text-2xl text-parchment">{season ? season.month : `London Horror v${version}`}</h1>
               {season ? <p data-dateline="" className="text-sm text-parchment-dim">London · {season.month} · Day {game.day} · Act {game.act}</p> : null}
             </div>
+            <div className="relative" ref={deedsRef}>
+              <button
+                type="button"
+                data-deeds-pill=""
+                aria-expanded={deedsOpen}
+                className="inline-flex min-h-11 items-center gap-2 border border-copper/70 px-3 font-display text-sm text-parchment"
+                onClick={() => setDeedsOpen((v) => !v)}
+              >
+                <span>Deeds {p.vp}</span>
+                <span className="inline-flex items-center gap-1" aria-hidden="true">
+                  {([1, 2, 3] as const).map((n) => (
+                    <span key={n} data-deed-pip={String(n)} data-unlocked={unlockedDeedTiers(p)[n - 1] ? "1" : "0"} />
+                  ))}
+                </span>
+              </button>
+              {deedsOpen ? (
+                <div data-deeds-popover="" className="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-1.5rem))] border border-copper bg-[#171411] p-3 text-sm text-parchment shadow-lg">
+                  <p className="font-display text-xs tracking-[0.16em] text-copper">DEEDS</p>
+                  <p className="mt-1">Personal Deeds {p.vp}{game.playerCount >= 2 ? ` · Table ${tableDeeds(game)}` : ""}</p>
+                  <ul className="mt-2 space-y-1">
+                    {DEED_MILESTONES.map((m) => (
+                      <li key={m.flag}>{p.flags.includes(m.flag) ? "✓" : "·"} {m.threshold} {m.name}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 italic text-parchment-dim">{endingForecast(game)}</p>
+                  <p className="mt-3 font-display text-xs tracking-[0.16em] text-copper">Call in a Deed (−3 Deeds, once per Act)</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="min-h-11 border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40"
+                      disabled={!canCallDeed(game, p).ok || game.phase !== "day" || game.terror <= 0}
+                      onClick={() => { playSfx("brass"); go((g) => callDeed(g, "terror")); }}
+                    >
+                      Terror −1
+                    </button>
+                    <button
+                      type="button"
+                      className="min-h-11 border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40"
+                      disabled={!canCallDeed(game, p).ok || game.phase !== "day"}
+                      onClick={() => { playSfx("brass"); go((g) => callDeed(g, "hours")); }}
+                    >
+                      +2 Hours
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs text-parchment-dim">Unlocked milestone perks stay active even if Deeds drop below 10/20/30.</p>
+                </div>
+              ) : null}
+            </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={`min-h-11 px-3 font-display text-sm ${map === "london" ? "bg-copper text-ink" : "border border-line text-parchment"}`} onClick={() => setMap("london")}>
                 London
@@ -1129,11 +1208,11 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 <p className="text-sm leading-snug text-parchment-dim">{game.overseasOmen.reason}</p>
                 {game.phase === "day" && !game.modal && p.site === game.overseasOmen.siteId ? (
                   <button type="button" className="mt-2 min-h-11 w-full border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40" disabled={p.hours < 1 || hasSetAsideEncounter(game)} title={hasSetAsideEncounter(game) ? "Finish the encounter first." : undefined} onClick={() => { playSfx("confirm"); go(answerOverseasOmenInPerson); }}>
-                    Answer Overseas Omen (1h · +2 VP, +1 Chart)
+                    Answer Overseas Omen (1h · +2 Deeds, +1 Chart)
                   </button>
                 ) : game.phase === "day" && !game.modal && COUNTER_CABLE_SITES.has(p.site) ? (
                   <button type="button" className="mt-2 min-h-11 w-full border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40" disabled={p.hours < 1 || p.evidence.C < 1 || p.shillings < (p.traits.includes("rp-wire") ? 0 : 1) || hasSetAsideEncounter(game)} title={hasSetAsideEncounter(game) ? "Finish the encounter first." : undefined} onClick={() => { playSfx("confirm"); go(dispatchOverseasCounterCable); }}>
-                    Dispatch Counter-Cable (1h, 1 Chart, {p.traits.includes("rp-wire") ? 0 : 1}s · +1 VP)
+                    Dispatch Counter-Cable (1h, 1 Chart, {p.traits.includes("rp-wire") ? 0 : 1}s · +1 Deeds)
                   </button>
                 ) : (
                   <p className="mt-2 text-sm leading-snug text-parchment-dim">Travel to {SITE_BY_ID[game.overseasOmen.siteId]?.name ?? game.overseasOmen.siteId}, or dispatch a Counter-Cable from West India Docks, Bank of England, or British Museum.</p>
@@ -1828,6 +1907,15 @@ function Modals({
               {view.outcome === "failure" && rerollReady(game) ? (
                 <Ghost onClick={() => { seenView.current = ""; setAcceptedBeatKey(""); playSfx("dice"); go(reroll); }}>Reroll, once</Ghost>
               ) : null}
+              {m.kind === "roll" && m.view && !m.view.settled && (m.view.outcome === "complicated" || m.view.outcome === "failure") && canCallDeed(game, p).ok ? (
+                <button
+                  type="button"
+                  className="min-h-11 border border-copper px-3 font-display text-sm text-parchment"
+                  onClick={() => { playSfx("brass"); go((g) => callDeed(g, "roll")); }}
+                >
+                  {m.view.outcome === "complicated" ? "Call in a Deed (−3): Elevate to Full Success" : "Call in a Deed (−3): Reroll Fail"}
+                </button>
+              ) : null}
             </div>
           </>
         ) : (
@@ -2153,7 +2241,22 @@ function Modals({
     const whisper = cityWhisper(game);
     return (
       <Shell title="The Morning Chronicle">
+        <div className="mb-3 border-b border-ink/25 pb-2" data-chronicle-masthead="">
+          <img
+            src="/plates/chronicle-masthead.png"
+            alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
+            className="mx-auto block h-auto w-full max-w-[540px] select-none"
+          />
+        </div>
+        {game.day === 1 && game.season && SEASON_PLATE_ID[game.season] ? (
+          <figure data-season-plate={SEASON_PLATE_ID[game.season]} className="mb-3 overflow-hidden border border-copper/40">
+            <img src={`/plates/${SEASON_PLATE_ID[game.season]}.jpg`} alt={WAVE_A_PLATE_ALT[SEASON_PLATE_ID[game.season]!] ?? ""} className="max-h-40 w-full object-cover sm:max-h-48" />
+          </figure>
+        ) : null}
         <p data-dateline="" className="font-display text-xs tracking-[0.22em] text-copper">London{season ? ` · ${season.month}` : ""} · Day {game.day} · Act {game.act}</p>
+        {game.act >= 3 || game.terror >= 10 || game.flags.includes("forced-reckoning") ? (
+          <p className="border border-copper/50 p-2 text-sm">{endingForecast(game)}</p>
+        ) : null}
         {day1GoalOpen(game) ? (
           <div className="border border-copper p-2">
             <p className="font-display text-xs tracking-[0.22em] text-copper">FIRST DAY</p>
@@ -2505,7 +2608,22 @@ function Modals({
     const whisper = cityWhisper(game);
     return (
       <Shell title="The Morning Chronicle" onClose={() => go(closePaper)}>
+        <div className="mb-3 border-b border-ink/25 pb-2" data-chronicle-masthead="">
+          <img
+            src="/plates/chronicle-masthead.png"
+            alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
+            className="mx-auto block h-auto w-full max-w-[540px] select-none"
+          />
+        </div>
+        {game.day === 1 && game.season && SEASON_PLATE_ID[game.season] ? (
+          <figure data-season-plate={SEASON_PLATE_ID[game.season]} className="mb-3 overflow-hidden border border-copper/40">
+            <img src={`/plates/${SEASON_PLATE_ID[game.season]}.jpg`} alt={WAVE_A_PLATE_ALT[SEASON_PLATE_ID[game.season]!] ?? ""} className="max-h-40 w-full object-cover sm:max-h-48" />
+          </figure>
+        ) : null}
         <p data-dateline="" className="font-display text-xs tracking-[0.22em] text-copper">London{season ? ` · ${season.month}` : ""} · Day {game.day} · Act {game.act}</p>
+        {game.act >= 3 || game.terror >= 10 || game.flags.includes("forced-reckoning") ? (
+          <p className="border border-copper/50 p-2 text-sm">{endingForecast(game)}</p>
+        ) : null}
         {day1GoalOpen(game) ? (
           <div className="border border-copper p-2">
             <p className="font-display text-xs tracking-[0.22em] text-copper">FIRST DAY</p>
@@ -2610,7 +2728,7 @@ function Modals({
         <p>You have a handful of hours. Each action spends some. The first investigator to pass takes the lamp tomorrow, and a shilling. When the hours are gone, one button passes the day. Mastery unlocks at Skill 6. Charm bonuses do not stack: only the highest flat Charm bonus counts, and Show the roll says so.</p>
         <p>Landing at the end of a journey draws the street's attention. A test you roll is a d12 plus Peril, against your stat and skill. Beat the total for a Full Success. Match it, or fall short by one, and the success is Complicated. A natural 1 is never a clean failure. A natural 12 means the die itself shows 12 before any bonuses or Peril — it always fails, and at Terror 10 or more (or under a weakness) it lets the city slip. On disadvantage the higher face is the one that counts. On advantage, the lower.</p>
         <p>Each night the city rolls a d20. On 1–2, Terror +1. On 3, Terror +1 and you may glimpse a Dream Vision. On 4, a site where someone is sleeping worsens one step. On 5–20, a quiet night. After three nights in a row with no Terror rise from this roll, the next one rolls two d20s and keeps the lower. If a World Imperative stage was completed today, the roll is skipped.</p>
-        <p><WithEvidence text="Cleanse costs 2 Reagents and 3 hours. It improves this site one step, and a full success gives +1 VP. If it fails, you lose 2 Sanity and the Reagents. Great Cleansing costs 3 Reagents, 1 Arcane Evidence and 3 hours. It turns a Corrupted or Infested site Sanctified for 3 VP and +1 Standing. If it fails, you lose 3 Sanity, gain 1 Taint and lose the Reagents. Ward costs 1 Reagent and 1 hour. Rituals at a Sacred site cost 1 Reagent less (never below 1) unless the site is Corrupted. Buy Reagents at a Market for 2 shillings. While the Area is Hopeful, Market Reagents cost 1 shilling. A site that prints a cheaper stall (for example West India Docks at 1 shilling) keeps that printed price." /></p>
+        <p><WithEvidence text="Cleanse costs 2 Reagents and 3 hours. It improves this site one step, and a full success gives +1 Deeds. If it fails, you lose 2 Sanity and the Reagents. Great Cleansing costs 3 Reagents, 1 Arcane Evidence and 3 hours. It turns a Corrupted or Infested site Sanctified for 3 Deeds and +1 Standing. If it fails, you lose 3 Sanity, gain 1 Taint and lose the Reagents. Ward costs 1 Reagent and 1 hour. Rituals at a Sacred site cost 1 Reagent less (never below 1) unless the site is Corrupted. Buy Reagents at a Market for 2 shillings. While the Area is Hopeful, Market Reagents cost 1 shilling. A site that prints a cheaper stall (for example West India Docks at 1 shilling) keeps that printed price." /></p>
         <p>Encounters must be faced. A skilled sneak (Stealth 4+) can slip away from one a day, but never from a Manifestation.</p>
         <p>A breach opens when a corrupted place is struck again. The list shows 2–4 sites; you pick one. In London that is the same district, or a walk to the next one. Abroad it stays in the same city, plus at most one rail, expedition, or street that has a story reason. It does not cross the ocean. A Breach with nowhere to spread is its own card, names the site and the cause, and adds +1 Terror. A ward stops a spread.</p>
         <p>Finishing a world's turning point or reckoning is one way Terror falls. Answering a crisis, or a cleansing, are the others. A cleansing only works where the place is already wounded, and cannot be repeated at that place the same day. Every live crisis has its own Answer, including the Fog-Wraith. Closing a chooser only closes that window. It does not leave the table.</p>

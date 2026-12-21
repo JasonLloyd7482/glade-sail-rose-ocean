@@ -386,7 +386,7 @@ export interface Player {
   shillings: number;
   banked: number;
   loan: number;
-  /** VP lost if this loan is unpaid. Saves from before v1.322 omit it and owe 4. */
+  /** Deeds lost if this loan is unpaid. Saves from before v1.322 omit it and owe 4. */
   loanDue?: number;
   /** Borrowed shillings still in the purse. They never count toward the vault deed. */
   floated?: number;
@@ -586,6 +586,14 @@ export interface ScoreRow {
   vp: number;
 }
 
+export type EndTierId =
+  | "lantern-held"
+  | "fog-remembers"
+  | "quiet-survival"
+  | "london-goes-dark"
+  | "lamp-passes"
+  | "unproven-case";
+
 export interface Game {
   version: 1;
   displayVersion: string;
@@ -655,6 +663,12 @@ export interface Game {
     veil: boolean;
     reason: string;
     scores: { playerId: string; rows: ScoreRow[]; total: number; rank: string }[];
+    /** v1.409 optional ending metadata; omitted on pre-v1.409 saves. */
+    tier?: EndTierId;
+    title?: string;
+    kicker?: string;
+    plateId?: "ending-triumph" | "ending-pyrrhic" | "ending-breach" | "ending-fallen";
+    crownPlayerId?: string;
   };
   flags: string[];
   /** Today's Morning Chronicle, kept so it can be reread. Older saves omit it. */

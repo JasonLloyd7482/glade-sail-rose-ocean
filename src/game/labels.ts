@@ -1,4 +1,21 @@
-import type { SkillId, Stat, SiteStateName, SiteType } from "./types";
+import type { Game, SkillId, Stat, SiteStateName, SiteType } from "./types";
+
+export const WAVE_A_PLATE_ALT: Record<string, string> = {
+  "ending-triumph": "Pale golden-sepia dawn breaks over St Paul's Cathedral and the Thames Embankment as river fog lifts and a warm brass lantern glows steadily on a stone parapet.",
+  "ending-pyrrhic": "A rain-streaked Victorian study window overlooks foggy London rooftops at grey dawn, beside a blank open leather casebook, a smoking candle, and a dark-wax sealed letter.",
+  "ending-breach": "A deserted 1856 London cobbled street is swallowed by a looming wall of ink-black fog between shuttered townhouses, every gaslamp dead save one pale distant light.",
+  "ending-fallen": "An empty Victorian parlor armchair holds a draped dark wool greatcoat and bowler hat beside an extinguished brass lantern and a stopped open pocket watch.",
+  "season-gasworks": "A soot-choked Whitechapel cobbled lane stretches into iron-grey dusk beneath a row of unlit Victorian gaslamps as a lone distant figure walks with a dim hand lantern.",
+  "season-freeze": "Jagged slabs of dark ice lock the frozen Thames beneath the stone arches of London Bridge while motionless dark-coated Victorian figures stand far out on the ice facing the fog.",
+  "season-parliament": "The gothic silhouette of the Houses of Parliament and Westminster Bridge rises from swirling Thames mist at dusk, every window pitch black save one pale candle in a high turret.",
+  "chronicle-masthead": "A soot-ink Victorian woodcut engraving of the 1856 London skyline across the Thames, showing Westminster spires, stone bridge arches, sailing barges, and St Paul's dome.",
+};
+
+export const SEASON_PLATE_ID: Partial<Record<NonNullable<Game["season"]>, "season-gasworks" | "season-freeze" | "season-parliament">> = {
+  gas: "season-gasworks",
+  freeze: "season-freeze",
+  dissolution: "season-parliament",
+};
 
 export const STATS: Stat[] = ["STR", "CHA", "LOR", "PER", "INT", "WIL"];
 

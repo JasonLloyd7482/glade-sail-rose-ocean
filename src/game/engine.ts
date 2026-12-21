@@ -26,6 +26,7 @@ import type {
   Toll,
   FaceId,
   FaceStance,
+  EndTierId,
 } from "./types";
 import { encounterLine } from "./outcomes";
 import { ANTAGONISTS, EDGES, HOLDINGS, ITEMS, MANIFESTS, RELICS, res, SITES, SITE_BY_ID, WEATHER } from "./world";
@@ -922,7 +923,7 @@ function useCallingArtNow(g0: Game): Game {
     } else if (!p.flags.includes(`art-vp:reporter:${g.act}`)) {
       p.flags.push(`art-vp:reporter:${g.act}`);
       addDeeds(g, p, 1, "Stop the Press");
-      g.notice = "Stop the Press. +2s and +1 VP.";
+      g.notice = "Stop the Press. +2s and +1 Deeds.";
     } else g.notice = "Stop the Press. +2s.";
   } else if (def.callingId === "officer") {
     p.flags.push(`art-buff:officer:${g.day}`);
@@ -1022,6 +1023,7 @@ function useCallingArtNow(g0: Game): Game {
   }
   log(g, g.notice ?? def.name);
   page(p, g.day, g.notice ?? def.name);
+  syncDeedMilestones(g);
   return g;
 }
 export function debugResetCallingArt(g0: Game): Game {
@@ -1046,7 +1048,7 @@ function answerOverseasOmenInPersonNow(g0: Game): Game {
   if (!oo || p.site !== oo.siteId || p.hours < 1) return g0;
   spendHours(g, p, 1);
   settleOverseasOmen(g, p, "person");
-  const line = `I answer the Overseas Omen at ${siteOf(oo.siteId).name}. +2 VP, +1 Chart.`;
+  const line = `I answer the Overseas Omen at ${siteOf(oo.siteId).name}. +2 Deeds, +1 Chart.`;
   journal(g, p, line);
   g.notice = line;
   return endAction(g);
@@ -1069,7 +1071,7 @@ function dispatchOverseasCounterCableNow(g0: Game): Game {
   gainEv(g, p, "C", -1);
   if (cost) loseMoney(p, cost);
   settleOverseasOmen(g, p, "cable");
-  const line = `I dispatch a Counter-Cable for the Overseas Omen. +1 VP.`;
+  const line = `I dispatch a Counter-Cable for the Overseas Omen. +1 Deeds.`;
   journal(g, p, line);
   g.notice = line;
   return endAction(g);
@@ -1308,7 +1310,7 @@ function settleReward(g: Game, id: string): Game {
     const extra = g.season === "dissolution" ? 1 : 0;
     const n = (isLondon(areaOf(p.site)) ? 4 : 6) + extra;
     reward = addDeeds(g, p, n, "Take the deeds");
-    g.notice = extra ? `${c.name}: Take the deeds, +${n} VP (+1 Parliament Dissolution).` : `${c.name}: Take the deeds, +${n} VP.`;
+    g.notice = extra ? `${c.name}: Take the deeds, +${n} Deeds (+1 Parliament Dissolution).` : `${c.name}: Take the deeds, +${n} Deeds.`;
   } else if (id === "reward-favour") {
     addStanding(g, p, areaOf(p.site), 2, true);
     const area = areaOf(p.site);
@@ -1323,11 +1325,12 @@ function settleReward(g: Game, id: string): Game {
     const relicId = drawRelic(g, p);
     reward = addDeeds(g, p, 1, "Claim the relic");
     const relicName = relicId ? RELICS.find((r) => r.id === relicId)?.name : "";
-    g.notice = relicName ? `${c.name}: Claim the relic, ${relicName}, +1 VP.` : `${c.name}: Claim the relic, +1 VP.`;
+    g.notice = relicName ? `${c.name}: Claim the relic, ${relicName}, +1 Deeds.` : `${c.name}: Claim the relic, +1 Deeds.`;
   }
   log(g, `Delivered: ${c.name}. ${reward}`);
   journal(g, p, `Delivered: ${c.name}.`);
   g.modal = null;
+  syncDeedMilestones(g);
   if (cid === "C21" && offerFinalStand(g)) return g;
   return endAction(g);
 }
@@ -1456,7 +1459,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.408",
+    displayVersion: "1.409",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -1982,7 +1985,7 @@ const COMET_LINE = "Season: The Comet of '56. A pale tail hangs over Greenwich; 
 const CHOLERA_OPEN = "August, 1856. The Cholera Fog. Broad Street pumps are chained, and the parish water tastes of lime and fear.";
 const COMET_OPEN = "June, 1856. The Comet of '56. A pale tail hangs over Greenwich, and the night sky will not stay quiet.";
 const FREEZE_LINE = "Season: The Thames Freeze. Icebound ferries add +1 Hour to River legs, but frozen crossings open a 1h, 0s foot crossing between Thames Foreshore and Southwark or Docks & Limehouse. Cold Clarity grants +1 on your first Investigation test each Day.";
-const DISSOLUTION_LINE = "Season: The Parliament Dissolution. Society and Institution sites begin the run Tense (+1 Peril on Hostile cards there). In return, election patronage pays +2s whenever you gain Standing in Mayfair or The City, and choosing the VP reward on a completed Commission pays +1 extra VP.";
+const DISSOLUTION_LINE = "Season: The Parliament Dissolution. Society and Institution sites begin the run Tense (+1 Peril on Hostile cards there). In return, election patronage pays +2s whenever you gain Standing in Mayfair or The City, and choosing the Deeds reward on a completed Commission pays +1 extra Deeds.";
 const FREEZE_OPEN = "January, 1856. The Thames Freeze. The river has locked from London Bridge to Wapping, and the pack-ice makes every ferry crawl.";
 const DISSOLUTION_OPEN = "May, 1856. The Parliament Dissolution. Writs are out across Westminster, and every parlour is taut as wire.";
 const OPENING_LINES = [SPRING_LINE, CORDON_LINE, BANKS_LINE, FROST_LINE, GAS_LINE, CHOLERA_OPEN, COMET_OPEN, FREEZE_OPEN, DISSOLUTION_OPEN];
@@ -2112,7 +2115,7 @@ export function seasonCard(season: Game["season"]) {
     return {
       name: "Season: A Run on the Banks",
       month: "March 1856",
-      rule: "The City is Fearful. The Bank will lend you 9s, which you repay as 12s. A loan left unpaid costs 6 VP.",
+      rule: "The City is Fearful. The Bank will lend you 9s, which you repay as 12s. A loan left unpaid costs 6 Deeds.",
       dawn: BANKS_DAWN,
       stamp: "A Run on the Banks",
       state: "Fearful",
@@ -2178,11 +2181,11 @@ export function seasonCard(season: Game["season"]) {
     return {
       name: "Season: The Parliament Dissolution",
       month: "May 1856",
-      rule: "Society and Institution sites begin the run Tense (+1 Peril on Hostile cards there). In return, election patronage pays +2s whenever you gain Standing in Mayfair or The City, and choosing the VP reward on a completed Commission pays +1 extra VP (+5 London / +7 overseas).",
+      rule: "Society and Institution sites begin the run Tense (+1 Peril on Hostile cards there). In return, election patronage pays +2s whenever you gain Standing in Mayfair or The City, and choosing the Deeds reward on a completed Commission pays +1 extra Deeds (+5 London / +7 overseas).",
       dawn: "Writs are out across Westminster and the clubs are packed with nervous men. Every parlour is taut as wire, yet patrons are spending freely.",
       stamp: "The Parliament Dissolution",
       state: "Dissolved",
-      stateRule: "Dissolved Parliament: Society & Institution sites start Tense (+1 Peril on Hostile cards); Standing in Mayfair/City pays +2s; Commission VP pick +1 VP.",
+      stateRule: "Dissolved Parliament: Society & Institution sites start Tense (+1 Peril on Hostile cards); Standing in Mayfair/City pays +2s; Commission Deeds pick +1 Deeds.",
     };
   }
   return null;
@@ -2408,7 +2411,7 @@ function breaksCasebook(p: Player, c?: Cost) {
   if (!c || !((c.T ?? 0) || (c.F ?? 0) || (c.A ?? 0) || (c.C ?? 0))) return false;
   return caseSets(p) > 0 && setsAfterCost(p, c) < caseSets(p);
 }
-const CASE_WARN = "Spending this breaks your complete Casebook set (−5 VP).";
+const CASE_WARN = "Spending this breaks your complete Casebook set (−3 Deeds).";
 function evidenceKind(key: "T" | "F" | "A" | "C") {
   if (key === "T") return "Testimony";
   if (key === "F") return "Forensic";
@@ -2450,7 +2453,7 @@ function gainEv(g: Game, p: Player, key: "T" | "F" | "A" | "C", n: number) {
       log(g, `${p.name}: The Margins Answer Back. −1 Sanity.`);
     }
     const gained = caseSets(p) - beforeSets;
-    for (let i = 0; i < gained; i++) noteCause(p, "casebooks", 5, "+5 VP: your Casebook set is complete");
+    for (let i = 0; i < gained; i++) noteCause(p, "casebooks", 3, "+3 Deeds: your Casebook set is complete");
     if (n > 0 && g.day === 1 && p.alive && !g.flags.includes("day1-goal-done")) {
       g.flags.push("day1-goal-done");
       p.xp += 1;
@@ -2462,8 +2465,8 @@ function gainEv(g: Game, p: Player, key: "T" | "F" | "A" | "C", n: number) {
     if (lost > 0) {
       const kind = evidenceKind(key);
       for (let i = 0; i < lost; i++) {
-        noteCause(p, "casebooks", -5, "−5 VP: your Casebook set is no longer complete");
-        log(g, `You spent the last ${kind}, and the Casebook fell open. A complete set is worth more than any single answer: −5.`);
+        noteCause(p, "casebooks", -3, "−3 Deeds: your Casebook set is no longer complete");
+        log(g, `You spent the last ${kind}, and the Casebook fell open. A complete set is worth more than any single answer: −3 Deeds.`);
       }
     }
   }
@@ -2954,7 +2957,9 @@ function doomNow(g: Game): Game | null {
   g.nightQ = [];
   const steps = terrorChronicle(g);
   const why = doomWhy(g);
-  return finish(g, true, ["Terror reached 15. London is lost.", steps, why].filter(Boolean).join(" "));
+  const fallen = checkFallenLine(g);
+  if (fallen) return fallen;
+  return finishWithTier(g, "london-goes-dark", ["Terror reached 15. London is lost.", steps, why].filter(Boolean).join(" "));
 }
 function terrorChronicle(g: Game): string {
   const bits: string[] = [];
@@ -3022,7 +3027,7 @@ function noteAside(p: Player, text: string) {
 function autoCause(key: string, delta: number) {
   const n = Math.abs(delta);
   const sign = delta > 0 ? "+" : "−";
-  if (key === "shillings") return `${sign}${n} VP: shillings`;
+  if (key === "shillings") return `${sign}${n} Deeds: shillings`;
   const name: Record<string, string> = {
     survivor: "Survivor",
     standing: "Still standing",
@@ -3040,7 +3045,7 @@ function autoCause(key: string, delta: number) {
     casebooks: "Casebooks",
     seals: "Seals",
   };
-  return `${sign}${n} VP: ${name[key] ?? key}`;
+  return `${sign}${n} Deeds: ${name[key] ?? key}`;
 }
 function enterVp(g: Game) {
   const base: Record<string, Record<string, number>> = {};
@@ -3076,7 +3081,7 @@ function leaveVp(g: Game): Game {
     const oldTotal = Object.values(base).reduce((n, v) => n + v, 0);
     const newTotal = Object.values(now).reduce((n, v) => n + v, 0);
     if (oldTotal === newTotal || !texts.length) continue;
-    texts.push(`VP ${oldTotal} → ${newTotal}`);
+    texts.push(`Deeds ${oldTotal} → ${newTotal}`);
     for (const line of texts) log(g, line);
     blocks.push(texts.join("\n"));
   }
@@ -3089,7 +3094,7 @@ function leaveVp(g: Game): Game {
     if (start && current.startsWith(start)) added = current.slice(start.length).replace(/^\n/, "");
     else added = current;
   }
-  const priorVp = !!start && start.split("\n").some((line) => /^VP \d+ → \d+$/.test(line.trim()));
+  const priorVp = !!start && start.split("\n").some((line) => /^(?:VP|Deeds) \d+ → \d+$/.test(line.trim()));
   const head = start && !priorVp ? `${start}\n` : "";
   const tail = added ? `\n${added}` : "";
   g.notice = `${head}${block}${tail}`.replace(/\n{2,}/g, "\n");
@@ -3121,7 +3126,7 @@ function grantDeeds(g: Game, p: Player, parts: { n: number; line: string }[]): s
 }
 function addDeeds(g: Game, p: Player, n: number, why: string): string {
   if (!n) return "";
-  const line = n > 0 ? `+${n} VP: ${why}` : `−${Math.abs(n)} VP: ${why}`;
+  const line = n > 0 ? `+${n} Deeds: ${why}` : `−${Math.abs(n)} Deeds: ${why}`;
   return grantDeeds(g, p, [{ n, line }]);
 }
 function captureBoard(g: Game) {
@@ -3933,6 +3938,14 @@ function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, c
     score += 1;
     forYou.push("TODAY'S LEAD +1");
   }
+  if (deedPressureBonus(g, p, ctx)) {
+    score += 1;
+    forYou.push("Whispers in the Vestry +1");
+  }
+  if (p.flags.includes("deed-tier:3") && ctx.type === "imp" && ctx.stageIndex >= 3) {
+    score += 1;
+    forYou.push("London Wakes +1");
+  }
   if (p.flags.includes("quiet-next")) {
     score += 1;
     forYou.push("Street rumour: +1");
@@ -4030,10 +4043,10 @@ export function rollAnatomy(
   return { score: prep.score, peril: prep.peril, bands, adv: prep.adv, dis: prep.dis };
 }
 
-const PHEN_TAIL = "Full: +3 VP, a Seal, and a look at what comes next. Complicated: +2 VP and −1 Health, no Seal. Either one answers it. Fail: −2 Health, and it stays.";
-const PHEN_LAST = "This stakes your last Arcane: a Full or Complicated result breaks your complete Casebook set (−5 VP).";
+const PHEN_TAIL = "Full: +3 Deeds, a Seal, and a look at what comes next. Complicated: +2 Deeds and −1 Health, no Seal. Either one answers it. Fail: −2 Health, and it stays.";
+const PHEN_LAST = "This stakes your last Arcane: a Full or Complicated result breaks your complete Casebook set (−5 Deeds).";
 const PHEN_SOME = "This stakes 1 Arcane, spent only on a Full or Complicated result.";
-const PHEN_WARN = "A Full or Complicated result spends your last Arcane and breaks your complete Casebook set (−5 VP). A Fail keeps both, but costs 2 Health.";
+const PHEN_WARN = "A Full or Complicated result spends your last Arcane and breaks your complete Casebook set (−5 Deeds). A Fail keeps both, but costs 2 Health.";
 function isPhenomenon(modal: { kind?: string; title?: string; ctx?: { type?: string } } | null | undefined) {
   return !!modal && modal.kind === "roll" && modal.ctx?.type === "pressure" && modal.title === "A Strange Phenomenon";
 }
@@ -4428,7 +4441,7 @@ function applyPhenomenon(g: Game, p: Player, outcome: "full" | "complicated" | "
     addDeeds(g, p, 2, "A Strange Phenomenon is answered.");
     const stood = addStanding(g, p, pr.area, 1).replace(/\.$/, "");
     if (stood.startsWith("Standing in ")) noteAside(p, stood);
-    journal(g, p, "A Strange Phenomenon: answered, not cleanly. −1 Arcane, −1 Health, +2 VP, +1 Standing. No Seal.");
+    journal(g, p, "A Strange Phenomenon: answered, not cleanly. −1 Arcane, −1 Health, +2 Deeds, +1 Standing. No Seal.");
     g.pressures = g.pressures.filter((x) => x.uid !== pr.uid);
     noteReliefUsed(g, "P8");
     return {
@@ -4443,12 +4456,12 @@ function applyPhenomenon(g: Game, p: Player, outcome: "full" | "complicated" | "
   if (imp) {
     imp.seals[p.id] = (imp.seals[p.id] ?? 0) + 1;
     const thread = IMP_BY_ID[imp.id]?.name ?? "the thread";
-    noteCause(p, "seals", 1, `+1 VP: a Seal on ${thread}`);
+    noteCause(p, "seals", 1, `+1 Deeds: a Seal on ${thread}`);
   }
   journal(g, p, `A Strange Phenomenon is answered. ${look}`);
   g.pressures = g.pressures.filter((x) => x.uid !== pr.uid);
   noteReliefUsed(g, "P8");
-  return { notes: ["−1 Arcane", look], prose: `Full: it is answered. +3 VP, a Seal, and a look at what comes next. ${look}` };
+  return { notes: ["−1 Arcane", look], prose: `Full: it is answered. +3 Deeds, a Seal, and a look at what comes next. ${look}` };
 }
 
 function medicineHealLine(p: Player, approach: Approach, outcome: "full" | "complicated" | "failure", day?: number): string | null {
@@ -4769,6 +4782,9 @@ function acceptNow(g0: Game): Game {
   modal.approaches = dressApproaches(g, modal.approaches, modal.category);
   const approach = modal.approaches.find((a) => a.id === modal.view!.approachId)!;
   let outcome = modal.view.outcome;
+  if (p.flags.includes("deed-tier:1") && !p.flags.includes(`deed-act-bonus:${g.act}`) && deedPressureOrCommission(g, p, modal.ctx)) {
+    p.flags.push(`deed-act-bonus:${g.act}`);
+  }
   const holdsLetter = p.items.some((i) => i.id === "letter" && i.uses > 0);
   if (!holdsLetter && p.flags.includes("letter") && outcome === "complicated" && siteOf(p.site).type === "society") {
     p.flags = p.flags.filter((f) => f !== "letter");
@@ -4813,7 +4829,7 @@ function acceptNow(g0: Game): Game {
         title: "Casebook",
         text: CASE_WARN,
         options: [
-          { id: "case-spend", label: "Spend it", detail: "The set breaks. −5 VP." },
+          { id: "case-spend", label: "Spend it", detail: "The set breaks. −5 Deeds." },
           { id: "case-back", label: "Back out", detail: "Keep the set. The choice is still open." },
         ],
       };
@@ -4944,6 +4960,7 @@ function acceptNow(g0: Game): Game {
     g.modal = { kind: "final" };
     return g;
   }
+  syncDeedMilestones(g);
   return g;
 }
 
@@ -5272,8 +5289,8 @@ function completeImp(g: Game, p: Player, impId: string, partId: string | undefin
   const clockFrom = rt.clock;
   const thread = def.name;
   grantDeeds(g, p, [
-    ...(stage.vp ? [{ n: stage.vp, line: `+${stage.vp} VP: ${stage.title}` }] : []),
-    { n: 0, line: `+1 VP: a Seal on ${thread}` },
+    ...(stage.vp ? [{ n: stage.vp, line: `+${stage.vp} Deeds: ${stage.title}` }] : []),
+    { n: 0, line: `+1 Deeds: a Seal on ${thread}` },
   ]);
   rt.seals[p.id] = (rt.seals[p.id] ?? 0) + 1;
   addStanding(g, p, areaOf(p.site), 1);
@@ -5331,7 +5348,7 @@ function resolvePressure(g: Game, p: Player, uid: string, ok: boolean, skipDraw 
       if (imp) {
         imp.seals[p.id] = (imp.seals[p.id] ?? 0) + 1;
         const thread = IMP_BY_ID[imp.id]?.name ?? "the thread";
-        noteCause(p, "seals", 1, `+1 VP: a Seal on ${thread}`);
+        noteCause(p, "seals", 1, `+1 Deeds: a Seal on ${thread}`);
       }
     }
     const stood = siteOf(p.site).name;
@@ -5439,7 +5456,7 @@ function applyEffs(g: Game, p: Player, effs: Eff[]): string[] {
         sanity: "Sanity",
         xp: "XP",
         vp: "deeds",
-        pvp: "personal VP",
+        pvp: "personal Deeds",
         taint: "Taint",
         hours: "Hours",
       };
@@ -6407,6 +6424,7 @@ function endAction(g: Game): Game {
   if (g.result) return g;
   const ended = doomNow(g);
   if (ended) return ended;
+  syncDeedMilestones(g);
   noteCabinetDay(g);
   const nxt = nextAlive(g, g.active);
   if (nxt === null) return dusk(g);
@@ -6474,12 +6492,13 @@ function rewardOmenWard(g: Game, siteId: string): string {
     g.players[g.active] ??
     g.players.find((pl) => pl.alive);
   if (recipient && recipient.alive) {
-    recipient.vp += 1;
+    recipient.vp += 2;
     recipient.xp += 1;
   }
   g.flags = g.flags.filter((f) => !f.startsWith(`ward-by:${siteId}:`));
-  const line = `The chalk ward at ${siteName} turned the Omen aside (+1 VP, +1 XP).`;
+  const line = `The chalk ward at ${siteName} turned the Omen aside (+2 Deeds, +1 XP).`;
   g.nightLog.push({ title: "Turn the Omen", text: line });
+  syncDeedMilestones(g);
   return line;
 }
 
@@ -6656,7 +6675,7 @@ function dusk(g: Game): Game {
       log(g, `${pl.name}: Waiting for Applause. Ending the day with 0 Testimony costs 1 Sanity.`);
     }
   }
-  if (g.day < 9 && g.imperatives.every((i) => i.stage >= 4)) return finish(g, false, "London endures. You have won. Both dooms are answered. The veil holds.");
+  if (g.day < 9 && g.imperatives.every((i) => i.stage >= 4)) return finishWithTier(g, resolveEndingTier(g, "case-closed"));
   captureBoard(g);
   g.phase = "night";
   g.nightBase = g.terror;
@@ -6678,7 +6697,7 @@ function dusk(g: Game): Game {
     { t: "corrupt" },
   ];
   if (g.day === 3 || g.day === 6 || g.day === 9) g.nightQ.push({ t: "act" });
-  if (g.day === 9) g.nightQ.push({ t: "ninth" });
+  if (g.day >= 9 || isForcedReckoningNight(g)) g.nightQ.push({ t: "ninth" });
   g.nightQ.push({ t: "done" });
   g.modal = { kind: "night" };
   g.breached = [];
@@ -7088,6 +7107,8 @@ function advanceNightNow(g0: Game, depth = 0): Game {
           continue;
         }
         calamityUsed = true;
+        const cf = `calamity-hit:${imp.id}`;
+        if (!g.flags.includes(cf)) g.flags.push(cf);
         const rose = addTerror(g, 2, `${def.name}: calamity.`);
         imp.clock = 3;
         const ant = g.antagonists.find((a) => a.id === def.antagonist);
@@ -7556,11 +7577,13 @@ export function nightTelegram(g: Game): TelegramLine[] {
       return line;
     });
   const lost = g.players.filter((p) => p.heir && !p.alive);
-  const closer = g.terror >= 10
-    ? "London no longer pretends to sleep; the streets are waiting for what comes next."
-    : g.terror >= 5
-      ? "The fog sits heavier on the eaves, and the city has begun to listen."
-      : "The gas-lamps still hold the dark back, for tonight.";
+  const closer = hasLondonWoken(g)
+    ? "The gas-lamps burn higher tonight; from Whitehall to the river, London is no longer watching alone."
+    : g.terror >= 10
+      ? "London no longer pretends to sleep; the streets are waiting for what comes next."
+      : g.terror >= 5
+        ? "The fog sits heavier on the eaves, and the city has begun to listen."
+        : "The gas-lamps still hold the dark back, for tonight.";
   const ended = [...ordered, { heading: "The city", text: closer }];
   if (!lost.length) return ended;
   const names = lost.map((p) => p.name).join(", ");
@@ -7954,6 +7977,7 @@ export function repairLoaded(g0: Game): Game {
   const g = clone(g0);
   repairSuccessorDraft(g);
   if (g.draft) repairCreationDraft(g);
+  syncDeedMilestones(g, { quietLegacy: true });
   if (g.overseasOmen === undefined) g.overseasOmen = null;
   if (!g.overseasOmenHistory) g.overseasOmenHistory = [];
   if (g.lastLead === undefined) g.lastLead = undefined;
@@ -8152,7 +8176,7 @@ function debugEndVoyageNow(g0: Game): Game {
   const g = clone(g0);
   if (g.screen !== "play" || !g.players.length || g.result) return g0;
   g.notice = null;
-  const ended = finish(g, false, "London endures. You have won.");
+  const ended = finishWithTier(g, resolveEndingTier(g, "case-closed"));
   if (ended.result) ended.result.veil = true;
   return ended;
 }
@@ -8339,9 +8363,14 @@ function finishNight(g: Game): Game {
   const why = doomWhy(g);
   if (why || g.terror >= 15) {
     const steps = terrorChronicle(g);
-    return finish(g, true, ["Terror reached 15. London is lost.", steps, why].filter(Boolean).join(" "));
+    return finishWithTier(g, "london-goes-dark", ["Terror reached 15. London is lost.", steps, why].filter(Boolean).join(" "));
   }
-  if (g.day >= 9) return finish(g, false, "London endures. You have won.");
+  if (g.day >= 9 || isForcedReckoningNight(g)) {
+    const fallen = checkFallenLine(g);
+    if (fallen) return fallen;
+    if (g.imperatives.every((i) => i.stage >= 4)) return finishWithTier(g, resolveEndingTier(g, "case-closed"));
+    return finishWithTier(g, resolveEndingTier(g, "reckoning"));
+  }
   g.day += 1;
   g.act = g.day <= 3 ? 1 : g.day <= 6 ? 2 : 3;
   maybeRevealVeiledTruth(g);
@@ -8350,9 +8379,12 @@ function finishNight(g: Game): Game {
   const later = doomWhy(g);
   if (later || g.terror >= 15) {
     const steps = terrorChronicle(g);
-    return finish(g, true, ["Terror reached 15. London is lost.", steps, later].filter(Boolean).join(" "));
+    return finishWithTier(g, "london-goes-dark", ["Terror reached 15. London is lost.", steps, later].filter(Boolean).join(" "));
   }
   stampDawn(g, lines);
+  const fallen = checkFallenLine(g);
+  if (fallen) return fallen;
+  syncDeedMilestones(g);
   return g;
 }
 
@@ -8371,12 +8403,12 @@ function rumourLine(day: number) {
   return `Rumour: ${lines[Math.max(0, Math.min(lines.length - 1, day - 1))]!}`;
 }
 function answerOf(id: string) {
-  if (id === "P1") return "Answer: spend the hour in that district, and Terror steps back. Reward: 3 VP.";
-  if (id === "P3") return "Answer: pay 4s. Reward: a relic and 2 VP.";
-  if (id === "P6") return "Answer: ward or cleanse this site. Reward: 3 VP.";
-  if (id === "P8") return "Answer: investigate here. A full success and 1 Arcane will do. Reward: 3 VP and a Seal.";
-  if (id === "P12") return "Answer: banish the Fog-Wraith. Reward: 4 VP and a pouch of Chalk & Salt.";
-  if (id === "P2") return "Answer: Strength or stealth, challenging. Reward: 3 VP. Bond rises if they are yours.";
+  if (id === "P1") return "Answer: spend the hour in that district, and Terror steps back. Reward: 3 Deeds.";
+  if (id === "P3") return "Answer: pay 4s. Reward: a relic and 2 Deeds.";
+  if (id === "P6") return "Answer: ward or cleanse this site. Reward: 3 Deeds.";
+  if (id === "P8") return "Answer: investigate here. A full success and 1 Arcane will do. Reward: 3 Deeds and a Seal.";
+  if (id === "P12") return "Answer: banish the Fog-Wraith. Reward: 4 Deeds and a pouch of Chalk & Salt.";
+  if (id === "P2") return "Answer: Strength or stealth, challenging. Reward: 3 Deeds. Bond rises if they are yours.";
   const def = PRESSURES.find((p) => p.id === id);
   return def ? `Answer: ${def.text} Reward: ${def.reward}` : "Answer it before the nights run out.";
 }
@@ -8677,6 +8709,9 @@ function applyDawn(g: Game): string[] {
     if (high) lines.push(high);
   }
   evaluateDistrictTippingPoints(g, lines);
+  syncDeedMilestones(g, { dawnLines: lines });
+  checkForcedReckoningDawn(g, lines);
+  if (hasLondonWoken(g)) lines.push("LONDON WAKES — Citizens keep their own lamps trimmed; the watch is no longer yours alone.");
   pruneWatchFlags(g);
   const whisper = cityWhisper(g);
   if (whisper) lines.push(`CITY WHISPERS — ${whisper}`);
@@ -8697,9 +8732,9 @@ function evaluateDistrictTippingPoints(g: Game, dawnLines: string[]) {
       for (const pl of g.players) {
         if (!pl.alive) continue;
         addStanding(g, pl, area, 1);
-        pl.vp += 1;
+        pl.vp += 2;
       }
-      const line = `District Held: ${AREA_NAME[area]} stands clear once more (+1 Standing in ${AREA_NAME[area]}, +1 VP).`;
+      const line = `District Held: ${AREA_NAME[area]} stands clear once more (+1 Standing in ${AREA_NAME[area]}, +2 Deeds).`;
       dawnLines.push(line);
       log(g, line);
     }
@@ -8717,6 +8752,7 @@ function evaluateDistrictTippingPoints(g: Game, dawnLines: string[]) {
       log(g, line);
     }
   }
+  syncDeedMilestones(g, { dawnLines });
 }
 
 function pruneWatchFlags(g: Game) {
@@ -9917,6 +9953,7 @@ export function itemPrice(g: Game, id: string): number {
   if (p.traits.includes("cp-locker") && siteOf(p.site).type === "port") cost = Math.max(1, cost - 1);
   if (p.flags.includes("art-aristocrat-credit")) cost = Math.max(0, cost - 1);
   if (isDistrictLockedDown(g, areaOf(p.site))) cost += 1;
+  if (p.flags.includes("deed-tier:2")) cost = Math.max(1, cost - 1);
   return cost;
 }
 
@@ -9969,8 +10006,8 @@ export function describeEffs(effs: Eff[]): string {
     health: "Health",
     sanity: "Sanity",
     xp: "XP",
-    vp: "VP",
-    pvp: "personal VP",
+    vp: "Deeds",
+    pvp: "personal Deeds",
     taint: "Taint",
     hours: "Hours",
   };
@@ -10026,7 +10063,7 @@ export function listedStakes(g: Game, p: Player, a: Approach): string {
   if (a.full.some((e) => e.op === "loan")) {
     if (a.blocked) return "";
     const t = loanTerms(g);
-    return `Repay ${t.owed}s or lose ${t.due} VP`;
+    return `Repay ${t.owed}s or lose ${t.due} Deeds`;
   }
   const roll = g.modal?.kind === "roll" ? g.modal : null;
   if (roll && isPhenomenon(roll)) return "";
@@ -10363,7 +10400,7 @@ function deliverNow(g0: Game, id: string): Game {
       title: "Casebook",
       text: CASE_WARN,
       options: [
-        { id: "case-deliver", label: "Spend it", detail: "The set breaks. −5 VP." },
+        { id: "case-deliver", label: "Spend it", detail: "The set breaks. −5 Deeds." },
         { id: "case-back", label: "Back out", detail: "Keep the set." },
       ],
     };
@@ -10397,9 +10434,9 @@ function deliverNow(g0: Game, id: string): Game {
     title: c.name,
     text: c.text,
     options: [
-      { id: "reward-deeds", label: "Take the deeds", detail: g.season === "dissolution" ? (overseas ? "+7 VP (+1 Parliament Dissolution)" : "+5 VP (+1 Parliament Dissolution)") : overseas ? "+6 VP" : "+4 VP" },
+      { id: "reward-deeds", label: "Take the deeds", detail: g.season === "dissolution" ? (overseas ? "+7 Deeds (+1 Parliament Dissolution)" : "+5 Deeds (+1 Parliament Dissolution)") : overseas ? "+6 Deeds" : "+4 Deeds" },
       { id: "reward-favour", label: "Take their favour (+2 Standing, +2s)", detail: "+2 Standing here, clears 1 Infamy here, +2s" },
-      { id: "reward-relic", label: "Claim the relic", detail: "1 Relic, +1 VP" },
+      { id: "reward-relic", label: "Claim the relic", detail: "1 Relic, +1 Deeds" },
     ],
   };
   return g;
@@ -10645,7 +10682,7 @@ function finalStandNow(g0: Game, choice: string): Game {
   const parts: { n: number; line: string }[] = [];
   if (choice === "truth") {
     gainEv(g, p, "T", 1);
-    parts.push({ n: 2, line: "+2 VP: Speak a truth, while there is still a voice to speak it." });
+    parts.push({ n: 2, line: "+2 Deeds: Speak a truth, while there is still a voice to speak it." });
   } else if (choice === "horror" && g.sites[p.site]?.manifestation) {
     const man = manifest(g);
     const trophy = man?.trophy ?? 2;
@@ -10653,7 +10690,7 @@ function finalStandNow(g0: Game, choice: string): Game {
     if (isLondon(areaOf(p.site))) p.londonBanished += 1;
     if (areaOf(p.site) === "docks" && !p.flags.includes("docks-banish")) p.flags.push("docks-banish");
     markMayfairBanish(p);
-    parts.push({ n: trophy, line: `+${trophy} VP: ${man?.name ?? "The horror"} is banished with the last of the strength.` });
+    parts.push({ n: trophy, line: `+${trophy} Deeds: ${man?.name ?? "The horror"} is banished with the last of the strength.` });
   } else if (choice === "thread") {
     const prof = PROF_BY_ID[p.professionId]!;
     const stage = prof.personal.stages[p.personalStage];
@@ -10663,7 +10700,7 @@ function finalStandNow(g0: Game, choice: string): Game {
       p.revealed = true;
     }
   }
-  parts.push({ n: -5, line: "−5 VP: the final stand" });
+  parts.push({ n: -5, line: "−5 Deeds: the final stand" });
   grantDeeds(g, p, parts);
   addTerror(g, 1, `${p.name} is lost.`);
   markSiteScar(g, p.site, "scarred");
@@ -10684,6 +10721,8 @@ function finalStandNow(g0: Game, choice: string): Game {
   p.heir = true;
   p.passed = true;
   if (g.result) return g;
+  const fallen = checkFallenLine(g);
+  if (fallen) return fallen;
   if (g.phase === "night") {
     if (offerFinalStand(g)) return g;
     if (!g.nightQ.length) return readyTelegram(g);
@@ -10739,6 +10778,9 @@ function finishHeir(g: Game, d: Draft): Game {
   neu.visited = [neu.site, ...dead.visited.filter((s) => s !== neu.site)];
   neu.portRegions = dead.portRegions;
   neu.chartRegions = dead.chartRegions;
+  for (const flag of ["deed-tier:1", "deed-tier:2", "deed-tier:3", `deed-called:act${g.act}`, `deed-act-bonus:${g.act}`]) {
+    if (dead.flags.includes(flag) && !neu.flags.includes(flag)) neu.flags.push(flag);
+  }
   g.players[g.createIndex] = neu;
   g.flags = g.flags.filter((f) => f !== "heir" && !f.startsWith("heir-offer:"));
   g.screen = "play";
@@ -10781,19 +10823,399 @@ export function reveal(g0: Game): Game {
   return g;
 }
 
-function finish(g: Game, defeat: boolean, reason: string): Game {
+function deedPressureOrCommission(g: Game, p: Player, ctx: RollCtx): boolean {
+  if (ctx.type === "pressure") return true;
+  const modal = g.modal;
+  return ctx.type === "encounter" && modal?.kind === "roll" && Boolean(modal.cardId && p.commissions.includes(modal.cardId));
+}
+
+function deedPressureBonus(g: Game, p: Player, ctx: RollCtx): boolean {
+  return p.flags.includes("deed-tier:1") && !p.flags.includes(`deed-act-bonus:${g.act}`) && deedPressureOrCommission(g, p, ctx);
+}
+
+export interface DeedThresholdSet {
+  personal: readonly [10, 20, 30];
+  survivalTable: number;
+  trueVictoryTable: number;
+  scale: number;
+}
+
+export function deedThresholds(seatCount: number): DeedThresholdSet {
+  const n = Math.max(1, Math.min(4, Math.floor(seatCount || 1)));
+  const scale = n === 1 ? 1.0 : n === 2 ? 1.65 : n === 3 ? 2.25 : 2.8;
+  return {
+    personal: [10, 20, 30] as const,
+    survivalTable: Math.round(20 * scale),
+    trueVictoryTable: Math.round(30 * scale),
+    scale,
+  };
+}
+
+export function tableDeeds(g: Game): number {
+  return g.players.reduce((sum, pl) => {
+    if (!pl.alive && !pl.heir) return sum;
+    return sum + Math.max(0, pl.vp);
+  }, 0);
+}
+
+export function unlockedDeedTiers(p: Pick<Player, "flags">): [boolean, boolean, boolean] {
+  return [
+    p.flags.includes("deed-tier:1"),
+    p.flags.includes("deed-tier:2"),
+    p.flags.includes("deed-tier:3"),
+  ];
+}
+
+export function hasLondonWoken(g: Game): boolean {
+  return g.players.some((pl) => pl.alive && pl.flags.includes("deed-tier:3"));
+}
+
+export const DEED_MILESTONES = [
+  {
+    tier: 1 as const,
+    threshold: 10,
+    flag: "deed-tier:1",
+    beatFlag: "deed-beat:1",
+    name: "Whispers in the Vestry",
+    perk: "+1 Hour today · +1 on your first Pressure or Commission test each Act",
+    chronicle:
+      "An unnamed correspondent's notes reached Scotland Yard before dawn; the inspector on duty did not throw them in the fire.",
+  },
+  {
+    tier: 2 as const,
+    threshold: 20,
+    flag: "deed-tier:2",
+    beatFlag: "deed-beat:2",
+    name: "The City Takes Notice",
+    perk: "Terror −1 & +2s now · District Market goods −1s (min 1s) all run",
+    chronicle:
+      "Watchmen along the Thames have begun carrying chalk in their pockets without asking why.",
+  },
+  {
+    tier: 3 as const,
+    threshold: 30,
+    flag: "deed-tier:3",
+    beatFlag: "deed-beat:3",
+    name: "London Wakes",
+    perk: "Terror −1 now · +1 on all Stage 4 Reckoning tests · Defiant Dawn & Night tone",
+    chronicle:
+      "Lights burned all night in Whitehall, St Paul's, and the Observatory — the city is no longer leaving the watch to one pair of eyes.",
+  },
+] as const;
+
+export function syncDeedMilestones(
+  g: Game,
+  opts?: { quietLegacy?: boolean; dawnLines?: string[] },
+): void {
+  const quiet = Boolean(opts?.quietLegacy);
+  for (const pl of g.players) {
+    if (!pl.alive) continue;
+    for (const m of DEED_MILESTONES) {
+      if (pl.vp < m.threshold || pl.flags.includes(m.flag)) continue;
+      pl.flags.push(m.flag);
+      if (quiet) {
+        if (!g.flags.includes(m.beatFlag)) g.flags.push(m.beatFlag);
+        continue;
+      }
+      if (m.tier === 1) {
+        pl.hours += 1;
+      } else if (m.tier === 2) {
+        g.terror = Math.max(0, g.terror - 1);
+        pl.shillings += 2;
+      } else if (m.tier === 3) {
+        g.terror = Math.max(0, g.terror - 1);
+      }
+      if (!g.flags.includes(m.beatFlag)) {
+        g.flags.push(m.beatFlag);
+        if (opts?.dawnLines) {
+          opts.dawnLines.push(`FRONT PAGE — ${m.chronicle}`);
+        } else if (g.dawnPaper && g.dawnPaper.day === g.day) {
+          g.dawnPaper.lines.push(`FRONT PAGE — ${m.chronicle}`);
+        }
+      }
+      const msg = `Milestone reached — ${m.name} (${m.threshold} Deeds): ${m.perk}.`;
+      log(g, `${pl.name}: ${msg}`);
+      journal(g, pl, msg);
+      if (!g.notice) g.notice = msg;
+    }
+  }
+}
+
+export type CallDeedMode = "terror" | "hours" | "roll";
+
+export function canCallDeed(g: Game, p = P(g)): { ok: boolean; reason?: string } {
+  if (!p || !p.alive) return { ok: false, reason: "Investigator is not active." };
+  if (g.phase === "over" || g.result) return { ok: false, reason: "The run has ended." };
+  if (p.flags.includes(`deed-called:act${g.act}`)) return { ok: false, reason: `Already called in a Deed during Act ${g.act}.` };
+  if (p.vp < 3) return { ok: false, reason: `Needs 3 Deeds (you have ${p.vp}).` };
+  return { ok: true };
+}
+
+export function callDeed(g0: Game, mode: CallDeedMode): Game {
+  const g = clone(g0);
+  const p = P(g);
+  if (!canCallDeed(g, p).ok) return g0;
+  if (mode === "terror") {
+    if (g.phase !== "day" || g.terror <= 0) return g0;
+  } else if (mode === "hours") {
+    if (g.phase !== "day") return g0;
+  } else if (mode === "roll") {
+    const m = g.modal;
+    if (!m || m.kind !== "roll" || !m.view || m.view.settled || (m.view.outcome !== "complicated" && m.view.outcome !== "failure")) return g0;
+  } else {
+    return g0;
+  }
+  p.vp = Math.max(0, p.vp - 3);
+  p.flags.push(`deed-called:act${g.act}`);
+  if (mode === "terror") {
+    const before = g.terror;
+    g.terror = Math.max(0, g.terror - 1);
+    const line = `Called in a Deed (−3 Deeds): Terror ${before} → ${g.terror}. Unlocked milestones remain active.`;
+    log(g, line);
+    journal(g, p, line);
+    g.notice = line;
+    return g;
+  }
+  if (mode === "hours") {
+    p.hours += 2;
+    const line = `Called in a Deed (−3 Deeds): +2 Hours (now ${p.hours}h). Unlocked milestones remain active.`;
+    log(g, line);
+    journal(g, p, line);
+    g.notice = line;
+    return g;
+  }
+  const modal = g.modal;
+  if (!modal || modal.kind !== "roll" || !modal.view) return g0;
+  if (modal.view.outcome === "complicated") {
+    modal.view.outcome = "full";
+    modal.view.notes = [...modal.view.notes, "Called in a Deed (−3 Deeds): Complicated elevated to Full Success. Unlocked milestones remain active."];
+    if (modal.view.formula) modal.view.formula = modal.view.formula.replace(/Complicated Success/g, "Full Success");
+    modal.view.prose = "The complicated success is called in as a full success.";
+    log(g, `${p.name}: Called in a Deed (−3 Deeds): Complicated elevated to Full Success. Unlocked milestones remain active.`);
+    journal(g, p, "Called in a Deed (−3 Deeds): Complicated elevated to Full Success. Unlocked milestones remain active.");
+    return g;
+  }
+  const picked = modal.picked ?? modal.view.approachId;
+  const stance = modal.stance ?? "hold";
+  p.flags.push("rerolling");
+  modal.view = undefined;
+  modal.picked = undefined;
+  const next = cast(g, picked, false, stance);
+  if (next.modal?.kind === "roll" && next.modal.view) {
+    next.modal.view.notes = [...(next.modal.view.notes ?? []), "Called in a Deed (−3 Deeds): Fail rerolled. Unlocked milestones remain active."];
+  }
+  log(next, `${p.name}: Called in a Deed (−3 Deeds): Fail rerolled. Unlocked milestones remain active.`);
+  journal(next, P(next), "Called in a Deed (−3 Deeds): Fail rerolled. Unlocked milestones remain active.");
+  return next;
+}
+
+export function isForcedReckoningNight(g: Game): boolean {
+  return g.flags.includes(`forced-reckoning-day:${g.day}`);
+}
+
+export function checkForcedReckoningDawn(g: Game, dawnLines: string[]): void {
+  if (g.day >= 9 || g.flags.includes("forced-reckoning")) return;
+  const lockedCount = LONDON_DISTRICTS.filter((a) => isDistrictLockedDown(g, a)).length;
+  const bothCalamities =
+    g.imperatives.length > 0 &&
+    g.imperatives.every((imp) => g.flags.includes(`calamity-hit:${imp.id}`));
+  if (lockedCount < 3 && !bothCalamities) return;
+  g.flags.push("forced-reckoning");
+  g.flags.push(`forced-reckoning-day:${g.day}`);
+  const line =
+    lockedCount >= 3
+      ? "FINAL RECKONING — Three quarters of London stand in Lockdown. Tonight is the last night to close the Case."
+      : "FINAL RECKONING — Both dooms have struck Calamity. Tonight is the last night to close the Case.";
+  dawnLines.unshift(line);
+  log(g, line);
+}
+
+const ENDING_META: Record<
+  EndTierId,
+  {
+    defeat: boolean;
+    kicker: string;
+    title: string;
+    plateId: "ending-triumph" | "ending-pyrrhic" | "ending-breach" | "ending-fallen";
+    prose: string;
+  }
+> = {
+  "lantern-held": {
+    defeat: false,
+    kicker: "TRUE VICTORY",
+    title: "The Lantern Held",
+    plateId: "ending-triumph",
+    prose:
+      "Both dooms are answered, the record is sealed, and dawn breaks clean over St Paul's. London remembers who kept the watch.",
+  },
+  "fog-remembers": {
+    defeat: false,
+    kicker: "HARD-WON VICTORY",
+    title: "The Fog Remembers",
+    plateId: "ending-pyrrhic",
+    prose:
+      "The case is closed and the veil holds, though the city paid dearly for the night's work. Some doors stay latched only by habit.",
+  },
+  "quiet-survival": {
+    defeat: false,
+    kicker: "PYRRHIC SURVIVAL",
+    title: "A Quiet Survival",
+    plateId: "ending-pyrrhic",
+    prose:
+      "You lived to see the morning, and your deeds kept the worst at bay — yet the case remains unclosed, and London pays the bill in silence.",
+  },
+  "london-goes-dark": {
+    defeat: true,
+    kicker: "THE STARS ARE RIGHT",
+    title: "London Goes Dark",
+    plateId: "ending-breach",
+    prose:
+      "Terror reached 15. Every gaslamp from Whitechapel to Westminster gutters out at once, and the fog comes indoors.",
+  },
+  "lamp-passes": {
+    defeat: true,
+    kicker: "THE LINE ENDS",
+    title: "The Lamp Passes to No One",
+    plateId: "ending-fallen",
+    prose:
+      "The coat hangs cold over the chair, the pocket watch has stopped, and no hand reaches for the brass lantern.",
+  },
+  "unproven-case": {
+    defeat: true,
+    kicker: "RECKONING UNANSWERED",
+    title: "The Unproven Case",
+    plateId: "ending-breach",
+    prose:
+      "The final nightfall closed before the case could be proved. With too few deeds to rally the city, the dark claims the streets unopposed.",
+  },
+};
+
+function crownChronicler(
+  g: Game,
+  scores: { playerId: string; total: number }[],
+): string | undefined {
+  if (g.playerCount < 2 || !scores.length) return undefined;
+  const totalStanding = (pid: string) =>
+    LONDON_DISTRICTS.reduce((sum, area) => sum + (g.standing[area]?.[pid] ?? 0), 0);
+  const ranked = scores
+    .map((s, idx) => {
+      const pl = g.players.find((x) => x.id === s.playerId);
+      return {
+        playerId: s.playerId,
+        total: s.total,
+        taint: pl?.taint ?? 99,
+        standing: totalStanding(s.playerId),
+        idx,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.total - a.total ||
+        a.taint - b.taint ||
+        b.standing - a.standing ||
+        a.idx - b.idx,
+    );
+  return ranked[0]?.playerId;
+}
+
+export function resolveEndingTier(
+  g: Game,
+  trigger: "case-closed" | "reckoning" | "terror" | "fallen",
+): EndTierId {
+  if (trigger === "terror") return "london-goes-dark";
+  if (trigger === "fallen") return "lamp-passes";
+  const td = tableDeeds(g);
+  const { survivalTable, trueVictoryTable } = deedThresholds(g.playerCount);
+  if (trigger === "case-closed") {
+    return td >= trueVictoryTable && g.terror < 12 ? "lantern-held" : "fog-remembers";
+  }
+  return td >= survivalTable ? "quiet-survival" : "unproven-case";
+}
+
+export function finishWithTier(g: Game, tier: EndTierId, extraReason?: string): Game {
   if (g.result) return g;
+  const meta = ENDING_META[tier];
+  const defeat = meta.defeat;
   const scores = g.players.map((p) => {
     const rows = scorePlayer(g, p, defeat, true);
     const total = rows.reduce((n, r) => n + r.vp, 0);
     return { playerId: p.id, rows, total, rank: rankOf(total, defeat, g.playerCount === 1) };
   });
   const tail = epilogueTail(g, defeat);
-  g.result = { defeat, veil: !defeat && g.imperatives.every((i) => i.stage >= 4), reason: tail ? `${reason} ${tail}` : reason, scores };
+  const reasonParts = [meta.prose, extraReason, tail].filter((x): x is string => Boolean(x && x.trim()));
+  const endFlag = `end-tier:${tier}`;
+  if (!g.flags.includes(endFlag)) g.flags.push(endFlag);
+  g.result = {
+    defeat,
+    veil: !defeat && g.imperatives.length > 0 && g.imperatives.every((i) => i.stage >= 4),
+    reason: reasonParts.join(" "),
+    scores,
+    tier,
+    title: meta.title,
+    kicker: meta.kicker,
+    plateId: meta.plateId,
+    crownPlayerId: defeat ? undefined : crownChronicler(g, scores),
+  };
   g.phase = "over";
   g.screen = "epilogue";
   g.modal = null;
   return g;
+}
+
+export function checkFallenLine(g: Game): Game | null {
+  if (g.players.length > 0 && g.players.every((pl) => !pl.alive) && !successorOwed(g)) {
+    return finishWithTier(g, "lamp-passes", "Every lamp in the line has gone out. No successor stepped forward to take up the coat.");
+  }
+  return null;
+}
+
+export function endingForecast(g: Game): string {
+  const td = tableDeeds(g);
+  const { survivalTable, trueVictoryTable } = deedThresholds(g.playerCount);
+  const caseClosed = g.imperatives.every((i) => i.stage >= 4);
+  void caseClosed;
+  if (g.terror >= 12) {
+    return `Forecast: Terror is ${g.terror}/15 — closing the case brings The Fog Remembers; drop Terror below 12 and hold ${trueVictoryTable}+ Deeds for The Lantern Held.`;
+  }
+  if (td >= trueVictoryTable) {
+    return `Forecast: At ${td}/${trueVictoryTable} Deeds (Terror ${g.terror}/15), closing the case secures The Lantern Held (True Victory).`;
+  }
+  if (td >= survivalTable) {
+    const need = trueVictoryTable - td;
+    return `Forecast: At ${td}/${trueVictoryTable} Deeds, closing the case brings The Fog Remembers (${need} more Deed${need === 1 ? "" : "s"} secures The Lantern Held); surviving to Nightfall brings A Quiet Survival.`;
+  }
+  const needSurv = survivalTable - td;
+  return `Forecast: At ${td}/${survivalTable} Deeds, Nightfall without closing the case brings The Unproven Case — earn ${needSurv} more Deed${needSurv === 1 ? "" : "s"} or close the case.`;
+}
+
+export function debugAddDeeds(g0: Game, n: number): Game {
+  const g = clone(g0);
+  const p = g.players[g.active];
+  if (!p) return g0;
+  p.vp += Math.floor(n);
+  syncDeedMilestones(g);
+  return g;
+}
+
+export function debugSetTerror(g0: Game, n: number): Game {
+  const g = clone(g0);
+  g.terror = clamp(Math.floor(n), 0, 15);
+  g.shownTerror = g.terror;
+  return g;
+}
+
+export function debugPreviewEnding(g0: Game, plate: "triumph" | "pyrrhic" | "breach" | "fallen"): Game {
+  const g = clone(g0);
+  if (g.screen !== "play" || !g.players.length || g.result) return g0;
+  const tier: EndTierId =
+    plate === "triumph" ? "lantern-held" : plate === "pyrrhic" ? "quiet-survival" : plate === "breach" ? "london-goes-dark" : "lamp-passes";
+  return finishWithTier(g, tier);
+}
+
+function finish(g: Game, defeat: boolean, reason: string): Game {
+  if (defeat) return finishWithTier(g, "london-goes-dark", reason);
+  if (g.imperatives.every((i) => i.stage >= 4)) return finishWithTier(g, resolveEndingTier(g, "case-closed"), reason);
+  return finishWithTier(g, resolveEndingTier(g, "reckoning"), reason);
 }
 
 function forcedScore(g: Game, id: string) {
@@ -10811,7 +11233,7 @@ function scorePlayer(g: Game, p: Player, defeat: boolean, final = false) {
     };
     add("Deeds already counted", p.vp);
     const inf = Object.values(g.infamy).reduce((n, box) => n + (box[p.id] ?? 0), 0);
-    add("Infamy costs −" + inf + " VP", -inf);
+    add("Infamy costs −" + inf + " Deeds", -inf);
     const doomsAnswered = g.imperatives.length > 0 && g.imperatives.every((i) => i.stage >= 4);
     if (doomsAnswered || (final && !defeat && g.terror < 15)) add("The veil holds", g.playerCount === 1 ? 5 : 3);
     return rows;
@@ -10834,7 +11256,7 @@ function scorePlayer(g: Game, p: Player, defeat: boolean, final = false) {
     }
   }
   const sets = Math.min(p.evidence.T, p.evidence.F, p.evidence.A, p.evidence.C + (p.relics.includes("quipu") ? 1 : 0));
-  add("Casebooks", sets * 5);
+  add("Casebooks", sets * 3);
   const regions = new Set(p.relics.map((id) => RELICS.find((r) => r.id === id)?.region).filter(Boolean));
   const cabinet = [0, 1, 3, 6, 10, 15, 20][Math.min(6, regions.size)] ?? 0;
   add("Cabinet of curiosities", cabinet);
@@ -10857,7 +11279,7 @@ function scorePlayer(g: Game, p: Player, defeat: boolean, final = false) {
   else if (p.alive && sum >= 12) add("Still standing", 1);
   add("Taint", -p.taint);
   const inf = Object.values(g.infamy).reduce((n, box) => n + (box[p.id] ?? 0), 0);
-  add("Infamy costs −" + inf + " VP", -inf);
+  add("Infamy costs −" + inf + " Deeds", -inf);
   add("Unfinished commissions", -2 * p.commissions.length);
   const doomsAnswered = g.imperatives.length > 0 && g.imperatives.every((i) => i.stage >= 4);
   if (doomsAnswered || (final && !defeat && g.terror < 15)) add("The veil holds", g.playerCount === 1 ? 5 : 3);
@@ -10866,7 +11288,7 @@ function scorePlayer(g: Game, p: Player, defeat: boolean, final = false) {
 export function loanPending(p: { loan: number; loanDue?: number }) {
   if (!p.loan) return "";
   const due = (p.loanDue ?? 0) > 0 ? (p.loanDue as number) : 4;
-  return `Loan owed ${p.loan}s · −${due} VP at the end if unpaid`;
+  return `Loan owed ${p.loan}s · −${due} Deeds at the end if unpaid`;
 }
 export function victoryLedger(g: Game, playerId?: string) {
   const p = (playerId ? g.players.find((x) => x.id === playerId) : undefined) ?? g.players[g.active] ?? g.players[0];
@@ -11101,7 +11523,7 @@ function settleFaceRead(g: Game, faceId: FaceId, outcome: "full" | "complicated"
     rec.resolved = true;
     addStanding(g, p, def.area, 1);
     addDeeds(g, p, 1, `${def.short} is Steadfast`);
-    g.notice = `${def.short} is Steadfast. +1 Standing, +1 VP, and their favour now comes cheaper.`;
+    g.notice = `${def.short} is Steadfast. +1 Standing, +1 Deeds, and their favour now comes cheaper.`;
     g.modal = null;
     return endAction(g);
   }
@@ -11111,8 +11533,8 @@ function settleFaceRead(g: Game, faceId: FaceId, outcome: "full" | "complicated"
       title: `${def.name} — Desperate`,
       text: "The debt is written on them. You can settle it, or press for what they know.",
       options: [
-        { id: "face-settle", label: "Settle their debt (2s)", detail: "+2 VP, +1 Standing here, +1 Testimony.", blocked: p.shillings < 2 ? "Needs 2s." : undefined },
-        { id: "face-press", label: "Press them for what they know", detail: "+2 Evidence, +1 VP, −1 Standing here." },
+        { id: "face-settle", label: "Settle their debt (2s)", detail: "+2 Deeds, +1 Standing here, +1 Testimony.", blocked: p.shillings < 2 ? "Needs 2s." : undefined },
+        { id: "face-press", label: "Press them for what they know", detail: "+2 Evidence, +1 Deeds, −1 Standing here." },
       ],
     };
     g.flags = g.flags.filter((f) => !f.startsWith("face-open:"));
@@ -11124,8 +11546,8 @@ function settleFaceRead(g: Game, faceId: FaceId, outcome: "full" | "complicated"
     title: `${def.name} — Compromised`,
     text: "Something has a hold on them. Break it, or expose them to the parish.",
     options: [
-      { id: "face-break", label: "Break the hold (1 Reagent)", detail: "Terror −1, +3 VP.", blocked: p.reagents < 1 ? "Needs 1 Reagent." : undefined },
-      { id: "face-expose", label: "Expose them to the parish", detail: "+2 VP, +1 Standing here. Their favour closes." },
+      { id: "face-break", label: "Break the hold (1 Reagent)", detail: "Terror −1, +3 Deeds.", blocked: p.reagents < 1 ? "Needs 1 Reagent." : undefined },
+      { id: "face-expose", label: "Expose them to the parish", detail: "+2 Deeds, +1 Standing here. Their favour closes." },
     ],
   };
   g.flags = g.flags.filter((f) => !f.startsWith("face-open:"));
@@ -11841,6 +12263,7 @@ export function passDayReminder(g: Game): string | null {
   if (bloc) bits.push(`Bloc Tension active: ${bloc}`);
   const lockedNames = LONDON_DISTRICTS.filter((a) => isDistrictLockedDown(g, a)).map((a) => AREA_NAME[a] ?? a);
   if (lockedNames.length) bits.push(`District Lockdown: ${lockedNames.join(", ")} (Walks +1h, Market +1s)`);
+  if (g.act >= 3 || g.terror >= 10 || g.flags.includes("forced-reckoning")) bits.push(endingForecast(g));
   return bits.length ? bits.join(" · ") : null;
 }
 

@@ -3,13 +3,14 @@ import { getAudioPrefs, playSfx, setAudioPrefs, subscribeAudio } from "@/game/so
 
 function snap() {
   const p = getAudioPrefs();
-  return `${p.sound ? 1 : 0}${p.ambience ? 1 : 0}`;
+  return `${p.sound ? 1 : 0}${p.ambience ? 1 : 0}${p.music ? 1 : 0}`;
 }
 
 export function SoundToggles() {
-  const packed = useSyncExternalStore(subscribeAudio, snap, () => "10");
+  const packed = useSyncExternalStore(subscribeAudio, snap, () => "101");
   const sound = packed[0] === "1";
   const ambience = packed[1] === "1";
+  const music = packed[2] === "1";
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button
@@ -26,19 +27,34 @@ export function SoundToggles() {
         {sound ? "Sound: on" : "Sound: off"}
       </button>
       {sound ? (
-        <button
-          type="button"
-          aria-label="Ambience"
-          aria-pressed={ambience}
-          className="min-h-11 border border-line px-3 font-display text-sm text-parchment"
-          onClick={() => {
-            const next = !ambience;
-            setAudioPrefs({ ambience: next });
-            if (next) playSfx("brass");
-          }}
-        >
-          {ambience ? "Ambience: on" : "Ambience: off"}
-        </button>
+        <>
+          <button
+            type="button"
+            aria-label="Ambience"
+            aria-pressed={ambience}
+            className="min-h-11 border border-line px-3 font-display text-sm text-parchment"
+            onClick={() => {
+              const next = !ambience;
+              setAudioPrefs({ ambience: next });
+              if (next) playSfx("brass");
+            }}
+          >
+            {ambience ? "Ambience: on" : "Ambience: off"}
+          </button>
+          <button
+            type="button"
+            aria-label="Music"
+            aria-pressed={music}
+            className="min-h-11 border border-line px-3 font-display text-sm text-parchment"
+            onClick={() => {
+              const next = !music;
+              setAudioPrefs({ music: next });
+              if (next) playSfx("brass");
+            }}
+          >
+            {music ? "Music: on" : "Music: off"}
+          </button>
+        </>
       ) : null}
     </div>
   );

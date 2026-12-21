@@ -50,7 +50,7 @@ export const GLOSSARY: Record<GlossaryTermId, GlossaryEntry> = {
   commission: {
     id: "commission",
     term: "Commission",
-    text: "A patron's errand carried in your Casebook (up to 2 in hand). Deliver it to choose +4 VP (+6 overseas), +2 Standing & +2s, or 1 Relic & +1 VP.",
+    text: "A patron's errand carried in your Casebook (up to 2 in hand). Deliver it to choose +4 Deeds (+6 overseas), +2 Standing & +2s, or 1 Relic & +1 Deeds.",
   },
   pressure: {
     id: "pressure",

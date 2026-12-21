@@ -38,7 +38,7 @@ import {
   normalizeDraftStep,
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
-import { AREA_NAME, SKILL_NAME, STAT_NAME } from "@/game/labels";
+import { AREA_NAME, SEASON_PLATE_ID, SKILL_NAME, STAT_NAME, WAVE_A_PLATE_ALT } from "@/game/labels";
 import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT_VARIANTS, CALLING_CIRCLES, CLEANEST_STARTERS, bandWord, cabinetNote, cabinetReady, callingArtFor, callingStars, circleOf, focusLocked, isCabinet, normalizePortraitVariant, pastEffect, portraitAltFor, portraitFor, trainOffer, traitDisableReason, type CallingCircle } from "@/game/people";
 import { shuffle } from "@/game/rng";
 import { SITE_BY_ID } from "@/game/world";
@@ -47,13 +47,13 @@ import { Play } from "@/components/lh/Play";
 import { SeatDebug, claimSeat, healSeatRoster, pageSeatId } from "@/components/lh/SeatDebug";
 import { Instructions } from "@/components/lh/Instructions";
 import { SoundToggles } from "@/components/lh/SoundToggles";
-import { bindAudioUnlock, playSfx, setTitleMusic, setTitleMusicDucked } from "@/game/sound";
+import { bindAudioUnlock, playSfx, setMusicContext } from "@/game/sound";
 import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
 
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.408";
+const VER = "1.409";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -375,7 +375,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -556,14 +556,21 @@ export function GameApp() {
   }, []);
 
   useEffect(() => {
-    const onTitle = view === "title";
-    setTitleMusic(onTitle);
-    setTitleMusicDucked(onTitle && manual);
-    return () => {
-      setTitleMusic(false);
-      setTitleMusicDucked(false);
-    };
-  }, [view, manual]);
+    if (view === "table" && game.screen === "play") return;
+    const screen =
+      view === "title" || view === "slots" ? "title"
+      : view === "setup" ? "setup"
+      : game.screen === "create" ? "create"
+      : game.screen === "epilogue" || game.result ? "epilogue"
+      : "title";
+    setMusicContext({
+      screen,
+      phase: game.phase,
+      weatherId: game.weather?.id,
+      terror: game.terror,
+      ducked: manual,
+    });
+  }, [view, manual, game.screen, game.phase, game.weather?.id, game.terror, game.result]);
 
   useEffect(() => {
     if (!liveBoot) return;
@@ -1173,13 +1180,22 @@ export function GameApp() {
 
   if (game.screen === "epilogue" && game.result) {
     const res = game.result;
+    const plateId = res.plateId ?? (res.defeat ? "ending-breach" : res.veil ? "ending-triumph" : "ending-pyrrhic");
+    const seasonPlate = game.season ? SEASON_PLATE_ID[game.season] : undefined;
     return (
       <main className="min-h-screen px-3 py-8">
         <div className="mx-auto max-w-2xl">
-          <p className="font-display text-xs tracking-[0.32em] text-copper">{res.defeat ? "THE STARS ARE RIGHT" : res.veil ? "THE VEIL HOLDS" : "THE NINTH NIGHT"}</p>
-          <h1 className="mt-2 font-display text-4xl text-parchment">{res.defeat ? "Terror reached 15. London is lost." : "London endures. You have won."}</h1>
-          {res.reason.replace(res.defeat ? "Terror reached 15. London is lost." : "London endures. You have won.", "").trim() ? (
-            <p className="mt-3 italic text-parchment-dim">{res.reason.replace(res.defeat ? "Terror reached 15. London is lost." : "London endures. You have won.", "").trim()}</p>
+          <figure data-ending-plate={plateId} className="mb-5 overflow-hidden border border-copper/40 bg-ink">
+            <img
+              src={`/plates/${plateId}.jpg`}
+              alt={WAVE_A_PLATE_ALT[plateId] ?? ""}
+              className="block aspect-[16/9] w-full object-cover"
+            />
+          </figure>
+          <p className="font-display text-xs tracking-[0.32em] text-copper">{res.kicker ?? (res.defeat ? "THE STARS ARE RIGHT" : res.veil ? "THE VEIL HOLDS" : "THE NINTH NIGHT")}</p>
+          <h1 className="mt-2 font-display text-4xl text-parchment">{res.title ?? (res.defeat ? "London Goes Dark" : "The Lantern Held")}</h1>
+          {res.reason.trim() ? (
+            <p className="mt-3 italic text-parchment-dim">{res.reason.trim()}</p>
           ) : null}
           <div className="mt-6 space-y-4">
             {res.scores
@@ -1193,11 +1209,14 @@ export function GameApp() {
                       <img src={portraitFor(pl.professionId, pl.portraitVariant)} alt={portraitAltFor(pl.professionId, pl.portraitVariant)} className="mb-3 aspect-[3/4] h-28 w-20 object-cover object-top" />
                     ) : null}
                     <h2 className="font-display text-2xl">{pl?.name}</h2>
-                    <p className="mt-3 font-display text-base tracking-[0.16em]">VICTORY POINTS</p>
+                    {res.crownPlayerId && s.playerId === res.crownPlayerId ? (
+                      <p className="mt-2 inline-block border border-copper px-2 py-1 font-display text-xs tracking-[0.16em] text-copper" aria-label="First Chronicler of the Veil">FIRST CHRONICLER OF THE VEIL</p>
+                    ) : null}
+                    <p className="mt-3 font-display text-base tracking-[0.16em]">DEEDS</p>
                     <ul className="mt-1 text-base leading-snug" data-vp-breakdown="">
                       {s.rows.length === 0 ? (
                         <li className="flex justify-between gap-3">
-                          <span>No victory points</span>
+                          <span>No deeds</span>
                           <span>0</span>
                         </li>
                       ) : null}
@@ -1208,7 +1227,7 @@ export function GameApp() {
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-3 border-t border-copper pt-3 font-display text-xl" data-vp-rule="" data-final-vp={String(s.total)}>{s.total} VP</p>
+                    <p className="mt-3 border-t border-copper pt-3 font-display text-xl" data-vp-rule="" data-final-vp={String(s.total)}>{s.total} Deeds</p>
                     <p className="mt-1 font-display text-3xl italic leading-tight" data-final-rank="">{s.rank}</p>
                   </article>
                 );
@@ -1216,6 +1235,11 @@ export function GameApp() {
           </div>
           <aside data-this-run="" className="mt-6 break-words border border-copper/50 p-4 text-base leading-snug">
             <p className="font-display text-base tracking-[0.22em] text-copper">THIS RUN</p>
+            {seasonPlate ? (
+              <figure data-season-plate={seasonPlate} className="mt-3 overflow-hidden border border-copper/40 bg-ink">
+                <img src={`/plates/${seasonPlate}.jpg`} alt={WAVE_A_PLATE_ALT[seasonPlate] ?? ""} className="block aspect-[16/9] w-full object-cover" />
+              </figure>
+            ) : null}
             <p className="mt-2 text-base text-parchment">{IMP_BY_ID[game.heartId]?.name ?? "A heart in London"}. {IMP_BY_ID[game.globalId]?.name ?? "A doom abroad"}.</p>
             {game.season ? <p data-season-stamp="" className="mt-2 text-base text-parchment">{seasonStamp(game.season)}</p> : null}
             {game.players.map((pl) => {
@@ -2049,6 +2073,11 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
               <h1 className="font-display text-2xl text-parchment">Season & Scenario Context</h1>
               <p className="italic text-[#cbbca4]">What waits beyond the sealed folio</p>
               <div className="mt-3 border border-line p-3">
+                {game.season && SEASON_PLATE_ID[game.season] ? (
+                  <figure data-season-plate={SEASON_PLATE_ID[game.season]} className="mb-3 overflow-hidden border border-copper/40 bg-ink">
+                    <img src={`/plates/${SEASON_PLATE_ID[game.season]}.jpg`} alt={WAVE_A_PLATE_ALT[SEASON_PLATE_ID[game.season]!] ?? ""} className="block aspect-[16/9] w-full object-cover" />
+                  </figure>
+                ) : null}
                 <p className="font-display text-sm text-copper">Season · {season?.month ?? "Spring 1856"} — {season?.stamp ?? "A quiet season"} <span className="text-xs">Mechanics</span></p>
                 <p className="mt-1 text-sm text-parchment-dim">{season?.rule ?? "Spring 1856. London keeps its ordinary weather and ordinary dread."}</p>
               </div>

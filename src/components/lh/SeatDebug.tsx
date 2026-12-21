@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AREA_NAME, debugAddUnknownCard, debugBond, debugCompanion, debugCycleBlocTension, debugCycleVeiled, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugJumpFace, debugLockdownWhitechapel, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugRearm, debugResetBonus, debugResetCallingArt, debugResetFaceCooldown, debugRestoreWhitechapel, debugScore, debugSeason, debugSetSeason, debugSite, debugSpawnHorror, debugStampLivingScars, debugStanding, debugTriggerInheritance, debugTriggerNight, debugTriggerOverseasOmen, debugTriggerVeiled, debugVitals, debugWardOmenSite, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
+import { AREA_NAME, debugAddDeeds, debugAddUnknownCard, debugBond, debugCompanion, debugCycleBlocTension, debugCycleVeiled, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugJumpFace, debugLockdownWhitechapel, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugPreviewEnding, debugRearm, debugResetBonus, debugResetCallingArt, debugResetFaceCooldown, debugRestoreWhitechapel, debugScore, debugSeason, debugSetSeason, debugSetTerror, debugSite, debugSpawnHorror, debugStampLivingScars, debugStanding, debugTriggerInheritance, debugTriggerNight, debugTriggerOverseasOmen, debugTriggerVeiled, debugVitals, debugWardOmenSite, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
 import { FACE_IDS } from "@/game/faces";
 import { ENCOUNTERS, IMP_BY_ID } from "@/game/cards";
 import { COMPANIONS, TRAITS, isCabinet } from "@/game/people";
@@ -344,10 +344,10 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
             </button>
           </div>
           <div className="space-y-2">
-            <p className="font-display text-xs tracking-[0.16em] text-copper">Victory Points</p>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Deeds</p>
             <label className="block text-sm">
               Score
-              <input className={field} inputMode="numeric" aria-label="Victory Points" value={score} onChange={(e) => setScore(e.target.value)} />
+              <input className={field} inputMode="numeric" aria-label="Deeds" value={score} onChange={(e) => setScore(e.target.value)} />
             </label>
             <button
               type="button"
@@ -665,13 +665,35 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <option value="freeze">The Thames Freeze</option>
               <option value="dissolution">The Parliament Dissolution</option>
             </select>
-            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.408 Helpers</p>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.409 Helpers</p>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugAddDeeds(g, 10))}>
+              +10 Deeds
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetTerror(g, 8))}>
+              Terror = 8
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetTerror(g, 12))}>
+              Terror = 12
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetTerror(g, 6))}>
+              Terror = 6
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSeason(g, "gas"))}>
+              Set Season: Gasworks
+            </button>
             <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetSeason(g, "freeze"))}>
               Set Season: Freeze
             </button>
             <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetSeason(g, "dissolution"))}>
               Set Season: Dissolution
             </button>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Preview Ending</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugPreviewEnding(g, "triumph"))}>Triumph</button>
+              <button type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugPreviewEnding(g, "pyrrhic"))}>Pyrrhic</button>
+              <button type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugPreviewEnding(g, "breach"))}>Breach</button>
+              <button type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugPreviewEnding(g, "fallen"))}>Fallen</button>
+            </div>
             <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugLockdownWhitechapel)}>
               Trigger District Lockdown (Whitechapel)
             </button>
