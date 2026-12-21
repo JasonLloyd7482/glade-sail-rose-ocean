@@ -10,9 +10,14 @@ export function shillings(n: number) {
   return `${n} shilling${n === 1 ? "" : "s"}`;
 }
 
+/** Display-only: rewrite legacy scoring words in stored lines. */
+export function deedsWording(text: string) {
+  return text.replace(/\bVP\b/g, "Deeds").replace(/\b1 Deeds\b/g, "1 Deed");
+}
+
 /** Player-facing ledger text. Stored lines may still say 2s; the sheet says shillings. */
 export function readLedger(text: string) {
-  return text.replace(/([+−-]?)(\d+)s\b/g, (_, sign: string, digits: string) => {
+  return deedsWording(text).replace(/([+−-]?)(\d+)s\b/g, (_, sign: string, digits: string) => {
     const n = Number(digits);
     return `${sign === "-" ? "−" : sign}${n} shilling${n === 1 ? "" : "s"}`;
   });

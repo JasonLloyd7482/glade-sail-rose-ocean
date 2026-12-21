@@ -12,7 +12,7 @@ export function SoundToggles() {
   const ambience = packed[1] === "1";
   const music = packed[2] === "1";
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-2">
       <button
         type="button"
         aria-label="Sound"

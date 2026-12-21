@@ -665,7 +665,7 @@ function RankTable() {
     <aside data-quick="" data-rank-table="" className="lh-quick">
       <p>Deeds set your rank if London survives.</p>
       <p>
-        fewer than 40 — <em>Survived, but the fog remembers you</em>
+        fewer than 40 — <em>Survivor</em>
       </p>
       <p>
         40–59 — <strong>Steadfast</strong>

@@ -1159,11 +1159,11 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               return <p>{comp ? `${comp.name} · Bond ${p.companion?.bond} · ${p.companion?.emotion}` : site && moonMark(site, st?.state) && !crowdNow(site, st?.state, p.hours) ? EMPTY_STREET : bare ? "Assisted by no one." : "The street is crowded enough."}</p>;
             })()}
             <div className="mt-2 border-t border-line pt-2" data-vp-ledger="">
-              <p className="font-display text-xs tracking-[0.18em] text-copper">VICTORY · {ledger.total}</p>
-              {ledger.rows.length === 0 ? <p className="text-sm text-parchment-dim">No points scored yet.</p> : null}
+              <p className="font-display text-xs tracking-[0.18em] text-copper">DEEDS · {ledger.total}</p>
+              {ledger.rows.length === 0 ? <p className="text-sm text-parchment-dim">No Deeds scored yet.</p> : null}
               {ledger.rows.map((row) => (
                 <p key={row.label} className="text-sm text-parchment-dim">
-                  {row.label.startsWith("Infamy costs") || /^Unpaid loan −/.test(row.label) ? row.label : `${row.label} ${row.vp > 0 ? `+${row.vp}` : row.vp}`}
+                  {row.label.startsWith("Infamy costs") || /^Unpaid loan −/.test(row.label) ? readLedger(row.label) : `${readLedger(row.label)} ${row.vp > 0 ? `+${row.vp}` : row.vp}`}
                 </p>
               ))}
               {loanPending(p) ? <p data-loan-pending="" className="text-sm text-parchment-dim">{loanPending(p)}</p> : null}
@@ -2241,7 +2241,7 @@ function Modals({
     const whisper = cityWhisper(game);
     return (
       <Shell title="The Morning Chronicle">
-        <div className="mb-3 border-b border-ink/25 pb-2" data-chronicle-masthead="">
+        <div className="lh-chronicle-masthead mb-3 px-3 py-2" data-chronicle-masthead="">
           <img
             src="/plates/chronicle-masthead.png"
             alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
@@ -2266,11 +2266,11 @@ function Modals({
         {whisper ? (
           <>
             <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
-            <p className="italic">{whisper}</p>
+            <p className="italic">{readLedger(whisper)}</p>
           </>
         ) : null}
         {body.map((l) => (
-          <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{l}</p>
+          <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{readLedger(l)}</p>
         ))}
         <Btn onClick={() => go(dismissDawn)}>The day begins</Btn>
       </Shell>
@@ -2608,7 +2608,7 @@ function Modals({
     const whisper = cityWhisper(game);
     return (
       <Shell title="The Morning Chronicle" onClose={() => go(closePaper)}>
-        <div className="mb-3 border-b border-ink/25 pb-2" data-chronicle-masthead="">
+        <div className="lh-chronicle-masthead mb-3 px-3 py-2" data-chronicle-masthead="">
           <img
             src="/plates/chronicle-masthead.png"
             alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
@@ -2633,11 +2633,11 @@ function Modals({
         {whisper ? (
           <>
             <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
-            <p className="italic">{whisper}</p>
+            <p className="italic">{readLedger(whisper)}</p>
           </>
         ) : null}
         {lines.map((l) => (
-          <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{l}</p>
+          <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{readLedger(l)}</p>
         ))}
         <Btn onClick={() => go(closePaper)}>Back to the day</Btn>
       </Shell>

@@ -1459,7 +1459,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.409",
+    displayVersion: "1.410",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -2983,6 +2983,21 @@ function omenRate(g: Game) {
 type VpLine = { playerId: string; key: string; n: number; text: string };
 type VpFrame = { base: Record<string, Record<string, number>>; lines: VpLine[]; notice: string | null };
 const vpStack: VpFrame[] = [];
+const pendingMilestoneNotices: string[] = [];
+
+function flushMilestoneNotices(g: Game): void {
+  if (!pendingMilestoneNotices.length) return;
+  const fresh = pendingMilestoneNotices.splice(0).join("\n");
+  const current = g.notice ?? "";
+  if (current.includes(fresh)) return;
+  // A stale earlier milestone toast still on screen is replaced by the new one(s).
+  const staleMilestoneOnly = current
+    .split("\n")
+    .filter(Boolean)
+    .every((line) => line.startsWith("Milestone reached — "));
+  if (!current || staleMilestoneOnly) g.notice = fresh;
+  else g.notice = `${fresh}\n${current}`;
+}
 
 function vpKey(label: string) {
   if (label.startsWith("Deeds")) return "deeds";
@@ -3085,7 +3100,10 @@ function leaveVp(g: Game): Game {
     for (const line of texts) log(g, line);
     blocks.push(texts.join("\n"));
   }
-  if (!blocks.length) return g;
+  if (!blocks.length) {
+    if (!vpStack.length) flushMilestoneNotices(g);
+    return g;
+  }
   const block = blocks.join("\n");
   const start = frame.notice;
   const current = g.notice;
@@ -3098,6 +3116,7 @@ function leaveVp(g: Game): Game {
   const head = start && !priorVp ? `${start}\n` : "";
   const tail = added ? `\n${added}` : "";
   g.notice = `${head}${block}${tail}`.replace(/\n{2,}/g, "\n");
+  if (!vpStack.length) flushMilestoneNotices(g);
   return g;
 }
 function watch(g0: Game, fn: () => Game): Game {
@@ -10936,9 +10955,10 @@ export function syncDeedMilestones(
       const msg = `Milestone reached — ${m.name} (${m.threshold} Deeds): ${m.perk}.`;
       log(g, `${pl.name}: ${msg}`);
       journal(g, pl, msg);
-      if (!g.notice) g.notice = msg;
+      pendingMilestoneNotices.push(msg);
     }
   }
+  if (!vpStack.length) flushMilestoneNotices(g);
 }
 
 export type CallDeedMode = "terror" | "hours" | "roll";
@@ -11038,6 +11058,7 @@ const ENDING_META: Record<
     title: string;
     plateId: "ending-triumph" | "ending-pyrrhic" | "ending-breach" | "ending-fallen";
     prose: string;
+    tagline: string;
   }
 > = {
   "lantern-held": {
@@ -11047,6 +11068,7 @@ const ENDING_META: Record<
     plateId: "ending-triumph",
     prose:
       "Both dooms are answered, the record is sealed, and dawn breaks clean over St Paul's. London remembers who kept the watch.",
+    tagline: "London rallied in time; the veil holds.",
   },
   "fog-remembers": {
     defeat: false,
@@ -11055,6 +11077,7 @@ const ENDING_META: Record<
     plateId: "ending-pyrrhic",
     prose:
       "The case is closed and the veil holds, though the city paid dearly for the night's work. Some doors stay latched only by habit.",
+    tagline: "The case is closed, but London paid dearly for it.",
   },
   "quiet-survival": {
     defeat: false,
@@ -11063,6 +11086,7 @@ const ENDING_META: Record<
     plateId: "ending-pyrrhic",
     prose:
       "You lived to see the morning, and your deeds kept the worst at bay — yet the case remains unclosed, and London pays the bill in silence.",
+    tagline: "You lived to see the morning, but the case remains unclosed.",
   },
   "london-goes-dark": {
     defeat: true,
@@ -11071,6 +11095,7 @@ const ENDING_META: Record<
     plateId: "ending-breach",
     prose:
       "Terror reached 15. Every gaslamp from Whitechapel to Westminster gutters out at once, and the fog comes indoors.",
+    tagline: "Terror reached its height, and the fog came indoors.",
   },
   "lamp-passes": {
     defeat: true,
@@ -11079,6 +11104,7 @@ const ENDING_META: Record<
     plateId: "ending-fallen",
     prose:
       "The coat hangs cold over the chair, the pocket watch has stopped, and no hand reaches for the brass lantern.",
+    tagline: "No hand reached for the brass lantern.",
   },
   "unproven-case": {
     defeat: true,
@@ -11087,7 +11113,17 @@ const ENDING_META: Record<
     plateId: "ending-breach",
     prose:
       "The final nightfall closed before the case could be proved. With too few deeds to rally the city, the dark claims the streets unopposed.",
+    tagline: "Nightfall came before the case could be proved.",
   },
+};
+
+export const ENDING_TAGLINES: Record<EndTierId, string> = {
+  "lantern-held": ENDING_META["lantern-held"].tagline,
+  "fog-remembers": ENDING_META["fog-remembers"].tagline,
+  "quiet-survival": ENDING_META["quiet-survival"].tagline,
+  "london-goes-dark": ENDING_META["london-goes-dark"].tagline,
+  "lamp-passes": ENDING_META["lamp-passes"].tagline,
+  "unproven-case": ENDING_META["unproven-case"].tagline,
 };
 
 function crownChronicler(
@@ -11154,6 +11190,7 @@ export function finishWithTier(g: Game, tier: EndTierId, extraReason?: string): 
     title: meta.title,
     kicker: meta.kicker,
     plateId: meta.plateId,
+    tagline: meta.tagline,
     crownPlayerId: defeat ? undefined : crownChronicler(g, scores),
   };
   g.phase = "over";
@@ -11204,11 +11241,21 @@ export function debugSetTerror(g0: Game, n: number): Game {
   return g;
 }
 
-export function debugPreviewEnding(g0: Game, plate: "triumph" | "pyrrhic" | "breach" | "fallen"): Game {
+export function debugPreviewEnding(g0: Game, plate: "triumph" | "pyrrhic" | "breach" | "fallen" | "fog" | "unproven"): Game {
   const g = clone(g0);
   if (g.screen !== "play" || !g.players.length || g.result) return g0;
   const tier: EndTierId =
-    plate === "triumph" ? "lantern-held" : plate === "pyrrhic" ? "quiet-survival" : plate === "breach" ? "london-goes-dark" : "lamp-passes";
+    plate === "triumph"
+      ? "lantern-held"
+      : plate === "pyrrhic"
+        ? "quiet-survival"
+        : plate === "breach"
+          ? "london-goes-dark"
+          : plate === "fallen"
+            ? "lamp-passes"
+            : plate === "fog"
+              ? "fog-remembers"
+              : "unproven-case";
   return finishWithTier(g, tier);
 }
 
@@ -11302,7 +11349,7 @@ function rankOf(total: number, defeat: boolean, solo: boolean) {
   if (total >= 80) return "Legend of the Veil";
   if (total >= 60) return "Lantern-Bearer";
   if (total >= 40) return "Steadfast";
-  return "Survived, but the fog remembers you";
+  return "Survivor";
 }
 
 function societyStanding(p: Player) {

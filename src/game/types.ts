@@ -668,6 +668,7 @@ export interface Game {
     title?: string;
     kicker?: string;
     plateId?: "ending-triumph" | "ending-pyrrhic" | "ending-breach" | "ending-fallen";
+    tagline?: string;
     crownPlayerId?: string;
   };
   flags: string[];

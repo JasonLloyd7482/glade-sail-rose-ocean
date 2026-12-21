@@ -1826,3 +1826,19 @@ html {
 [data-ending-plate],
 [data-season-plate] { border: 1px solid rgba(194, 133, 75, 0.45); border-radius: 0; aspect-ratio: 16 / 9; overflow: hidden; }
 
+/* === v1.410 Chronicle masthead parchment band === */
+[data-chronicle-masthead].lh-chronicle-masthead {
+  background: #efe3cd;
+  border-top: 1px solid rgba(31, 26, 22, 0.28);
+  border-bottom: 1px solid rgba(31, 26, 22, 0.28);
+  border-radius: 3px;
+  padding: 0.5rem 0.75rem;
+  overflow: hidden;
+}
+[data-chronicle-masthead].lh-chronicle-masthead img {
+  display: block;
+  max-width: min(540px, 100%);
+  width: 100%;
+  height: auto;
+}
+

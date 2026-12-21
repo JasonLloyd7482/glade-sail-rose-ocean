@@ -665,7 +665,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <option value="freeze">The Thames Freeze</option>
               <option value="dissolution">The Parliament Dissolution</option>
             </select>
-            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.409 Helpers</p>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.410 Helpers</p>
             <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugAddDeeds(g, 10))}>
               +10 Deeds
             </button>
@@ -693,6 +693,8 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <button type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugPreviewEnding(g, "pyrrhic"))}>Pyrrhic</button>
               <button type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugPreviewEnding(g, "breach"))}>Breach</button>
               <button type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugPreviewEnding(g, "fallen"))}>Fallen</button>
+              <button type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugPreviewEnding(g, "fog"))}>Fog Remembers</button>
+              <button type="button" className="min-h-11 border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugPreviewEnding(g, "unproven"))}>Unproven</button>
             </div>
             <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go(debugLockdownWhitechapel)}>
               Trigger District Lockdown (Whitechapel)

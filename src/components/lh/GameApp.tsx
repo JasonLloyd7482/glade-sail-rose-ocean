@@ -36,6 +36,7 @@ import {
   seasonCard,
   chronLines,
   normalizeDraftStep,
+  ENDING_TAGLINES,
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SEASON_PLATE_ID, SKILL_NAME, STAT_NAME, WAVE_A_PLATE_ALT } from "@/game/labels";
@@ -48,12 +49,12 @@ import { SeatDebug, claimSeat, healSeatRoster, pageSeatId } from "@/components/l
 import { Instructions } from "@/components/lh/Instructions";
 import { SoundToggles } from "@/components/lh/SoundToggles";
 import { bindAudioUnlock, playSfx, setMusicContext } from "@/game/sound";
-import { WithEvidence, shillings } from "@/components/lh/EvidenceNote";
+import { WithEvidence, readLedger, shillings } from "@/components/lh/EvidenceNote";
 
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.409";
+const VER = "1.410";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -375,7 +376,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1097,7 +1098,7 @@ export function GameApp() {
                 <button type="button" data-instructions-open="" className="min-h-11 w-full max-w-xs border border-copper px-4 font-display tracking-wide text-parchment" onClick={() => { playSfx("page"); setEraseAsk(null); setManual(true); }}>
                   Instructions
                 </button>
-                <div className="mt-3 flex w-full max-w-xs flex-wrap justify-center gap-2">
+                <div className="mt-3 flex w-full max-w-sm flex-wrap justify-center gap-2" data-title-audio="">
                   <SoundToggles />
                 </div>
                 {[0, 1, 2].map((i) => {
@@ -1181,6 +1182,7 @@ export function GameApp() {
   if (game.screen === "epilogue" && game.result) {
     const res = game.result;
     const plateId = res.plateId ?? (res.defeat ? "ending-breach" : res.veil ? "ending-triumph" : "ending-pyrrhic");
+    const endingTagline = res.tagline ?? (res.tier ? ENDING_TAGLINES[res.tier] : undefined);
     const seasonPlate = game.season ? SEASON_PLATE_ID[game.season] : undefined;
     return (
       <main className="min-h-screen px-3 py-8">
@@ -1194,8 +1196,11 @@ export function GameApp() {
           </figure>
           <p className="font-display text-xs tracking-[0.32em] text-copper">{res.kicker ?? (res.defeat ? "THE STARS ARE RIGHT" : res.veil ? "THE VEIL HOLDS" : "THE NINTH NIGHT")}</p>
           <h1 className="mt-2 font-display text-4xl text-parchment">{res.title ?? (res.defeat ? "London Goes Dark" : "The Lantern Held")}</h1>
+          {endingTagline ? (
+            <p className="mt-2 font-display text-lg text-copper" data-ending-tagline={res.tier ?? ""}>{endingTagline}</p>
+          ) : null}
           {res.reason.trim() ? (
-            <p className="mt-3 italic text-parchment-dim">{res.reason.trim()}</p>
+            <p className="mt-3 italic text-parchment-dim">{readLedger(res.reason.trim())}</p>
           ) : null}
           <div className="mt-6 space-y-4">
             {res.scores
@@ -1222,13 +1227,13 @@ export function GameApp() {
                       ) : null}
                       {s.rows.map((r) => (
                         <li key={r.label} className="flex justify-between gap-3">
-                          <span>{r.label}</span>
+                          <span>{readLedger(r.label)}</span>
                           <span>{r.vp > 0 ? `+${r.vp}` : r.vp < 0 ? `−${Math.abs(r.vp)}` : r.vp}</span>
                         </li>
                       ))}
                     </ul>
                     <p className="mt-3 border-t border-copper pt-3 font-display text-xl" data-vp-rule="" data-final-vp={String(s.total)}>{s.total} Deeds</p>
-                    <p className="mt-1 font-display text-3xl italic leading-tight" data-final-rank="">{s.rank}</p>
+                    <p className="mt-1 font-display text-3xl italic leading-tight" data-final-rank="">{s.rank === "Survived, but the fog remembers you" ? "Survivor" : s.rank}</p>
                   </article>
                 );
               })}
@@ -1261,7 +1266,7 @@ export function GameApp() {
             <aside data-chronicle="" className="mt-6 break-words border border-copper/50 p-4 text-base leading-snug">
               <p className="font-display text-base tracking-[0.22em] text-copper">CHRONICLE</p>
               {chronLines(game).map((line) => (
-                <p key={line} className="mt-2 text-base text-parchment">{line}</p>
+                <p key={line} className="mt-2 text-base text-parchment">{readLedger(line)}</p>
               ))}
             </aside>
           ) : null}
