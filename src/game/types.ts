@@ -674,6 +674,10 @@ export interface Game {
   flags: string[];
   /** Today's Morning Chronicle, kept so it can be reread. Older saves omit it. */
   dawnPaper?: { day: number; lines: string[] };
+  /** v1.413: Morning Chronicle filler article ids already printed this run. */
+  seenChronicleIds?: string[];
+  /** v1.413: filler article ids printed in the edition for a given Day (stable across reloads and re-reads). */
+  chronicleFillers?: { day: number; ids: string[] };
   /** Familiar Faces. Older saves omit this and initialize on first visit. */
   faces?: FacesState;
   /** Living ink scars on London sites. Older saves omit this. */

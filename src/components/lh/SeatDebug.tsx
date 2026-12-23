@@ -672,7 +672,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <option value="equinox">The Equinox Gale</option>
               <option value="ninebells">The Fog of Nine Bells</option>
             </select>
-            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.412 Helpers</p>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.413 Helpers</p>
             <label className="block text-sm">
               Unsettling event
               <select className={field} aria-label="Unsettling event" value={unsettlingId} onChange={(e) => setUnsettlingId(e.target.value)}>

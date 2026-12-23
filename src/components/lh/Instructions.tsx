@@ -572,6 +572,29 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
     ],
   }),
+  taught({
+    id: 21,
+    title: "The Morning Chronicle & Your Investigator's Desk — Edition v1.413",
+    note: "A redesigned newspaper and a clearer play screen added in Edition v1.413.",
+    sections: [
+      {
+        heading: "The Morning Chronicle",
+        text: "Each Dawn, The Morning Chronicle arrives as an 1856 London broadsheet. Its main columns carry the day's news, and LONDON NOTICES & MISCELLANY prints a few short notices of city life that change from morning to morning. Open it again during the Day with Chronicle.",
+      },
+      {
+        heading: "Your Investigator's Desk",
+        text: "Beside the London board, your Investigator's details stay pinned at the top: Portrait, Health, Sanity, Terror, Hours, shillings, Reagents, and Evidence. Below them, three tabs keep every option close: Actions lists what you can do this hour, World & Case shows Weather, Season, the Veiled Truth, and your Deeds, and Table & Log shows who sits at the table and What the City Keeps.",
+      },
+      {
+        heading: "Creating Your Investigator",
+        text: "On each step of creating your investigator, the Continue button waits at the top of the page.",
+      },
+      {
+        heading: "Sound on the Title Screen",
+        text: "If the Title music has not started, click anywhere for music. While it is waiting, clicking Sound: on wakes the music instead of turning Sound off.",
+      },
+    ],
+  }),
 ];
 
 const LOOP = [

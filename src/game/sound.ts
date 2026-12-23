@@ -144,10 +144,19 @@ function ensureCtx(): AudioContext | null {
   if (!C) return null;
   try {
     ctx = new C();
+    try { ctx.addEventListener?.("statechange", () => emit()); } catch { /* ignore */ }
     return ctx;
   } catch {
     ctx = null;
     return null;
+  }
+}
+
+export function isAudioRunning(): boolean {
+  try {
+    return !!ctx && ctx.state === "running";
+  } catch {
+    return false;
   }
 }
 
@@ -1644,12 +1653,34 @@ export function unlockAudio(): void {
       if (prefs.sound && prefs.music && typeof document !== "undefined" && !document.hidden) {
         applyMusicMode(0.15, 1.2);
       }
+      emit();
     };
     if (audio.state === "running") {
       startAll();
     } else if (audio.state === "suspended") {
       void audio.resume().then(startAll).catch(() => {});
     }
+  } catch {
+    /* missing or throwing Web Audio stays silent */
+  }
+}
+
+export function tryAutoplayAudio(): void {
+  try {
+    ensureLoaded();
+    const audio = ensureCtx();
+    if (!audio) return;
+    const startAll = () => {
+      if (audio.state !== "running") return;
+      unlocked = true;
+      syncAmbience();
+      if (prefs.sound && prefs.music && typeof document !== "undefined" && !document.hidden) {
+        applyMusicMode(0.15, 1.2);
+      }
+      emit();
+    };
+    if (audio.state === "running") startAll();
+    else if (audio.state === "suspended") void audio.resume().then(startAll).catch(() => {});
   } catch {
     /* missing or throwing Web Audio stays silent */
   }

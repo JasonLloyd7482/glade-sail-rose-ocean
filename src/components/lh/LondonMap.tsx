@@ -65,7 +65,7 @@ export function LondonMap({
 
   return (
     <CrowdStrips>
-    <div className={`lh-table lh-tilt-3d ${dusk ? "is-dusk" : ""}`} data-london-map="" data-oak="" data-dusk={dusk ? "1" : "0"} data-dread={dread}>
+    <div className={`lh-table ${dusk ? "is-dusk" : ""}`} data-london-map="" data-oak="" data-dusk={dusk ? "1" : "0"} data-dread={dread}>
       <div className="lh-sheet relative">
         <div className="lh-thames-mist" aria-hidden="true" />
         <div className={`lh-weather is-${game.weather.id}`} data-weather-layer={game.weather.id} aria-hidden="true" />
@@ -269,7 +269,7 @@ function District({
               className={`lh-site ${on ? "is-on" : ""} ${here ? "is-here" : ""} ${lamped ? "lh-map-lamp" : ""} ${travelOpen && lamped ? "is-travel" : ""} ${pulsed === "ward" ? "lh-pulse-ward" : ""} ${pulsed === "breach" ? "lh-pulse-breach" : ""} ${travelSpot || threat ? "lh-gaslamp-spot" : ""}`}
               onClick={() => onFocus({ kind: "site", id: s.id })}
             >
-              {here ? <Asset3D src="/assets/3d/investigator-pawn.webp" alt="" asset="investigator-pawn" className="pointer-events-none absolute -top-2 right-1 h-8 w-auto sm:h-10" /> : null}
+              {here ? <Asset3D src="/assets/3d/investigator-pawn.webp" alt="" asset="investigator-pawn" className="lh-pawn-halo pointer-events-none absolute -top-2 right-1 h-8 w-auto sm:h-10" /> : null}
               {rt?.ward ? <i data-ink-scar="ward" aria-hidden="true" className="lh-ink-scar lh-ink-ward" /> : null}
               {worsened ? <i data-ink-scar="worsened" aria-hidden="true" className="lh-ink-scar lh-ink-worsened" /> : null}
               {locked ? <i data-ink-scar="lockdown" aria-hidden="true" className="lh-ink-scar lh-ink-lockdown" /> : null}

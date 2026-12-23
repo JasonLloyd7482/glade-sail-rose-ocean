@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   beginCreation,
   confirmInvestigator,
@@ -34,6 +34,7 @@ import {
   withDamagedSaveNote,
   seasonStamp,
   seasonCard,
+  previewSeason,
   chronLines,
   normalizeDraftStep,
   ENDING_TAGLINES,
@@ -50,14 +51,14 @@ import { Play } from "@/components/lh/Play";
 import { SeatDebug, claimSeat, healSeatRoster, pageSeatId } from "@/components/lh/SeatDebug";
 import { Instructions } from "@/components/lh/Instructions";
 import { SoundToggles } from "@/components/lh/SoundToggles";
-import { bindAudioUnlock, playSfx, setMusicContext } from "@/game/sound";
+import { bindAudioUnlock, getAudioPrefs, isAudioRunning, playSfx, setMusicContext, subscribeAudio, tryAutoplayAudio } from "@/game/sound";
 import { WithEvidence, readLedger, shillings } from "@/components/lh/EvidenceNote";
 import { Asset3D } from "@/components/lh/Asset3D";
 
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.412";
+const VER = "1.413";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -408,7 +409,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -589,6 +590,7 @@ export function GameApp() {
 
   useEffect(() => {
     bindAudioUnlock();
+    tryAutoplayAudio();
   }, []);
 
   useEffect(() => {
@@ -1197,8 +1199,9 @@ export function GameApp() {
                     {keepsake.highlights.map((h) => <p key={h} className="text-parchment-dim">{h}</p>)}
                   </aside>
                 ) : null}
-                <div className="mt-3 flex w-full max-w-sm flex-wrap justify-center gap-2" data-title-audio="">
+                <div className="mt-3 flex w-full max-w-sm flex-col items-center justify-center gap-2" data-title-audio="">
                   <SoundToggles />
+                  <TitleAudioCue />
                 </div>
                 {[0, 1, 2].map((i) => {
                   const rec = slots[i];
@@ -1797,6 +1800,21 @@ function romanOf(v?: 1 | 2 | 3) {
   return ROMAN[normalizePortraitVariant(undefined, v)] ?? "I";
 }
 
+function TitleAudioCue() {
+  const packed = useSyncExternalStore(
+    subscribeAudio,
+    () => {
+      const p = getAudioPrefs();
+      return `${p.sound ? 1 : 0}${p.music ? 1 : 0}${isAudioRunning() ? 1 : 0}`;
+    },
+    () => "110",
+  );
+  if (packed[0] === "1" && packed[1] === "1" && packed[2] !== "1") {
+    return <p data-audio-wake-cue="" className="mt-1 text-center text-xs italic text-[#cbbca4]">Click anywhere for music</p>;
+  }
+  return null;
+}
+
 function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDiscard, onReturnSlots }: { game: Game; go: (fn: (g: Game) => Game) => void; stars: boolean; setStars: (v: boolean) => void; tossing: boolean; onAskCancel: () => void; onKeep: () => void; onDiscard: () => void; onReturnSlots: () => void }) {
   void stars;
   void setStars;
@@ -1855,7 +1873,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
   const fallen = successor ? game.players[game.createIndex] : undefined;
   const seated = !successor && game.players.length >= game.playerCount && Object.keys(game.sites).length === 0;
   const ready = (!!d.professionId && !!d.backId && temperOk) || seated;
-  const season = seasonCard(game.season);
+  const season = seasonCard(game.season ?? previewSeason(game));
   const london = IMP_BY_ID[game.heartId];
   const abroad = IMP_BY_ID[game.globalId];
   const stepIndex = STEPS.findIndex((s) => s.id === step);
@@ -1951,8 +1969,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             );
           })}
         </div>
-        <div className="sticky top-0 z-20 mt-3 flex items-center justify-between border border-[#5b5044] bg-[#141210] px-3 py-2 sm:hidden">
-          <p className="font-display text-sm text-[#efe6d6]">{STEPS[stepIndex]?.roman} / V · {STEPS[stepIndex]?.label}</p>
+        <div className="sticky top-0 z-20 mt-3 flex items-center justify-end border border-[#5b5044] bg-[#141210] px-3 py-2 sm:hidden">
           <div className="flex gap-1" aria-hidden="true">
             {STEPS.map((item, i) => (
               <i key={item.id} className={`inline-block h-2 w-2 rounded-full ${i <= stepIndex ? "bg-copper" : "bg-[#5b5044]"}`} />
@@ -1968,6 +1985,65 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
           )}
         </div>
         {tossing ? <DiscardAsk onNo={onKeep} onYes={onDiscard} /> : null}
+
+        {(() => {
+          const back =
+            step === "past" ? { label: "← Calling & Portrait", to: "calling" as const }
+            : step === "temper" ? { label: "← Name & Past", to: "past" as const }
+            : step === "train" ? { label: "← Boons & Banes", to: "temper" as const }
+            : step === "confirm" ? { label: "← Edit Training", to: "train" as const }
+            : null;
+          const cta =
+            step === "calling" ? "Continue to Name & Past →"
+            : step === "past" ? "Continue to Boons & Banes →"
+            : step === "temper" ? "Continue to Training →"
+            : step === "train" ? "Continue to Casebook Folio →"
+            : successor ? "Take up the coat"
+            : game.players.length + 1 < game.playerCount ? `Seat Investigator ${game.players.length + 1}`
+            : "Begin the First Dawn";
+          const enabled =
+            step === "calling" ? !!d.professionId
+            : step === "past" ? !!d.backId
+            : step === "temper" ? temperOk
+            : step === "train" ? true
+            : ready;
+          const reason = !enabled
+            ? step === "calling" ? "Choose a Calling to continue"
+            : step === "past" ? "Choose a Past to continue"
+            : step === "temper" ? bandHint
+            : "Complete earlier steps"
+            : "";
+          const advance = () => {
+            if (step === "confirm") {
+              playSfx("ink");
+              go(confirmInvestigator);
+              return;
+            }
+            const next = step === "calling" ? "past" : step === "past" ? "temper" : step === "temper" ? "train" : "confirm";
+            go((g) => draftStep(g, next));
+          };
+          return (
+            <div data-cc-top-bar="" className="sticky top-0 z-30 mt-3 border border-copper/50 bg-[#141210]/95 px-3 py-2.5 shadow-md backdrop-blur-sm">
+              <div className="flex flex-col gap-2 sm:flex sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <div className="flex items-center justify-between gap-2 sm:justify-start">
+                  <p className="font-display text-sm text-[#efe6d6]">{STEPS[stepIndex]?.roman} / V · {STEPS[stepIndex]?.label}</p>
+                  {back ? (
+                    <button type="button" className="lh-btn-secondary min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => go((g) => draftStep(g, back.to))}>
+                      {back.label}
+                    </button>
+                  ) : null}
+                </div>
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                  {reason ? <p className="hidden text-xs italic text-[#cbbca4] sm:block">{reason}</p> : null}
+                  <button type="button" data-cc-primary-cta="" disabled={!enabled} className="lh-btn-primary min-h-11 w-full bg-copper px-5 font-display text-sm tracking-wide text-ink disabled:opacity-40 sm:w-auto" onClick={advance}>
+                    {cta}
+                  </button>
+                  {reason ? <p className="text-xs italic text-[#cbbca4] sm:hidden">{reason}</p> : null}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {step === "calling" ? (
           <section className="mt-6 pb-24 lg:pb-0">
@@ -2064,9 +2140,9 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 </div>
               ) : null}
             </div>
-            <div className="sticky bottom-0 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-[#141210] py-3 lg:static">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-[#141210] py-3">
               <p className="text-sm text-[#dfd2be]">{activeProf ? `${activeProf.name} · Portrait ${roman} selected` : "Choose a Calling"}</p>
-              <button type="button" disabled={!d.professionId} className="min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "past"))}>
+              <button type="button" disabled={!d.professionId} className="lh-btn-primary min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "past"))}>
                 Continue to Name & Past →
               </button>
             </div>
@@ -2123,8 +2199,8 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             <div className="lg:sticky lg:top-4">
               {dossier}
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={() => go((g) => draftStep(g, "calling"))}>← Calling & Portrait</button>
-                <button type="button" disabled={!d.backId} className="min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "temper"))}>Continue to Boons & Banes →</button>
+                <button type="button" className="lh-btn-secondary min-h-11 border border-line px-3 font-display text-parchment" onClick={() => go((g) => draftStep(g, "calling"))}>← Calling & Portrait</button>
+                <button type="button" disabled={!d.backId} className="lh-btn-primary min-h-11 bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "temper"))}>Continue to Boons & Banes →</button>
               </div>
             </div>
           </section>
@@ -2132,7 +2208,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
 
         {step === "temper" ? (
           <section className="mt-6">
-            <div className="lh-band-meter sticky top-12 z-10 sm:static">
+            <div className="lh-band-meter static">
               <p className="font-display text-sm">BOONS {boons.length}/2 · {boonBands}  —  BANES {banes.length}/2 · {baneBands}</p>
               <p className={`mt-1 text-sm ${agreed ? "text-copper" : "text-[#cbbca4]"}`}>{bandHint}</p>
             </div>
@@ -2154,18 +2230,18 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
               </div>
               <div className={`${mobileTemperTab === "summary" ? "block" : "hidden"} lg:block`}>
                 {dossier}
-                <button type="button" disabled={!temperOk} className="mt-3 min-h-11 w-full bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "train"))}>
+                <button type="button" disabled={!temperOk} className="lh-btn-primary mt-3 min-h-11 w-full bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "train"))}>
                   Continue to Training →
                 </button>
               </div>
             </div>
             <div data-traits-footer="" className="sticky bottom-0 z-20 mt-4 border-t border-copper/50 bg-[#171411] p-3 sm:hidden">
               {mobileTemperTab === "boons" ? (
-                <button type="button" className="min-h-11 w-full bg-copper px-4 font-display text-ink" onClick={() => setMobileTemperTab("banes")}>Next: Banes</button>
+                <button type="button" className="lh-btn-primary min-h-11 w-full bg-copper px-4 font-display text-ink" onClick={() => setMobileTemperTab("banes")}>Next: Banes</button>
               ) : mobileTemperTab === "banes" ? (
-                <button type="button" className="min-h-11 w-full bg-copper px-4 font-display text-ink" onClick={() => setMobileTemperTab("summary")}>Next: Summary</button>
+                <button type="button" className="lh-btn-primary min-h-11 w-full bg-copper px-4 font-display text-ink" onClick={() => setMobileTemperTab("summary")}>Next: Summary</button>
               ) : (
-                <button type="button" disabled={!temperOk} className="min-h-11 w-full bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "train"))}>Continue</button>
+                <button type="button" disabled={!temperOk} className="lh-btn-primary min-h-11 w-full bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "train"))}>Continue</button>
               )}
             </div>
           </section>
@@ -2197,8 +2273,8 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 })}
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" className="min-h-11 border border-line px-3 font-display text-parchment" onClick={() => go(draftClearTrain)}>Clear training</button>
-                <button type="button" className="min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "confirm"))}>Continue to Casebook Folio →</button>
+                <button type="button" className="lh-btn-secondary min-h-11 border border-line px-3 font-display text-parchment" onClick={() => go(draftClearTrain)}>Clear training</button>
+                <button type="button" className="lh-btn-primary min-h-11 bg-copper px-4 font-display text-ink" onClick={() => go((g) => draftStep(g, "confirm"))}>Continue to Casebook Folio →</button>
               </div>
             </div>
             <div className="lg:sticky lg:top-4">{dossier}</div>
@@ -2287,7 +2363,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 </button>
               </div>
             </div>
-            <div className="sticky bottom-0 border-t border-[#8a7c6a] bg-[#efe5d1] p-3 text-[#1f1a16] lg:hidden">
+            <div className="border-t border-[#8a7c6a] bg-[#efe5d1] p-3 text-[#1f1a16] lg:hidden">
               <div className="flex gap-2">
                 <button type="button" className="lh-parchment-btn px-3 font-display" onClick={() => go((g) => draftStep(g, "train"))}>← Edit Training</button>
                 <button type="button" disabled={!ready} className="lh-parchment-btn-primary flex-1 px-3 font-display disabled:opacity-40" onClick={() => { playSfx("ink"); go(confirmInvestigator); }}>

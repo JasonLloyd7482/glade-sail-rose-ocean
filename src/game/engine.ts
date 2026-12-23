@@ -31,6 +31,7 @@ import type {
 import { encounterLine } from "./outcomes";
 import { ANTAGONISTS, EDGES, HOLDINGS, ITEMS, MANIFESTS, RELICS, res, SITES, SITE_BY_ID, WEATHER } from "./world";
 import { FACE_BY_ID, FACE_IDS, faceAtSite, faceChronicleRumour, initFaces } from "./faces";
+import { CHRONICLE_ARTICLES, type ChronicleArticle } from "./chronicleArticles";
 import { activeVeiledTruth, rollVeiledTruth, veiledTruthById, VEILED_TRUTHS } from "./veiled";
 import { COUNTER_CABLE_SITES, OVERSEAS_OMENS } from "./overseas-omens";
 import {
@@ -189,6 +190,74 @@ function stampDawn(g: Game, lines: string[]) {
   }
   g.modal = { kind: "dawn", lines };
   g.dawnPaper = { day: g.day, lines: [...lines] };
+  stampChronicleFillers(g);
+}
+
+function calendarSeasonOf(g: Game): "spring" | "summer" | "autumn" | "winter" {
+  const s = g.season;
+  if (s === "freeze" || s === "frost") return "winter";
+  if (s === "banks" || s === "cordon" || s === "dissolution") return "spring";
+  if (s === "comet" || s === "cholera") return "summer";
+  return "autumn";
+}
+
+function chronicleWeatherOf(g: Game): "fog" | "rain" | "clear" | "cold" {
+  const id = g.weather?.id;
+  if (id === "fog" || id === "smog") return "fog";
+  if (id === "rain" || id === "drizzle" || id === "storm") return "rain";
+  if (id === "clear") return calendarSeasonOf(g) === "winter" ? "cold" : "clear";
+  return "clear";
+}
+
+function chronicleTerrorBand(terror: number): "low" | "mid" | "high" {
+  if (terror >= 10) return "high";
+  if (terror >= 5) return "mid";
+  return "low";
+}
+
+function chronicleEligible(article: ChronicleArticle, terror: number): boolean {
+  if (article.terrorBand === "mid") return terror >= 5;
+  if (article.terrorBand === "high") return terror >= 10;
+  return true;
+}
+
+function pickChronicleFillers(g: Game, seen: string[]): { ids: string[]; cycled: boolean } {
+  const n = 2 + ((g.day + (g.seed >>> 0)) % 2);
+  const terror = g.terror ?? 0;
+  const eligible = CHRONICLE_ARTICLES.filter((a) => chronicleEligible(a, terror));
+  let pool = eligible.filter((a) => !seen.includes(a.id));
+  let cycled = false;
+  if (pool.length < n) {
+    cycled = true;
+    pool = eligible;
+  }
+  const weather = chronicleWeatherOf(g);
+  const season = calendarSeasonOf(g);
+  const band = chronicleTerrorBand(terror);
+  const key = (g.seed ^ Math.imul(g.day, 2654435761)) >>> 0;
+  const ranked = shuffle(key, pool).arr.slice().sort((a, b) => {
+    const score = (article: ChronicleArticle) =>
+      (article.weather === weather ? 2 : 0) +
+      (article.season === season ? 2 : 0) +
+      (article.terrorBand === band ? 1 : 0);
+    return score(b) - score(a);
+  });
+  return { ids: ranked.slice(0, n).map((a) => a.id), cycled };
+}
+
+export function chronicleFillerIds(g: Game): string[] {
+  if (g.chronicleFillers?.day === g.day && Array.isArray(g.chronicleFillers.ids)) return g.chronicleFillers.ids;
+  return pickChronicleFillers(g, g.seenChronicleIds ?? []).ids;
+}
+
+export function stampChronicleFillers(g: Game): void {
+  if (g.chronicleFillers?.day === g.day) return;
+  const seen = [...(g.seenChronicleIds ?? [])];
+  const picked = pickChronicleFillers(g, seen);
+  if (picked.cycled) g.seenChronicleIds = [];
+  else g.seenChronicleIds = seen;
+  g.chronicleFillers = { day: g.day, ids: picked.ids };
+  g.seenChronicleIds = [...(g.seenChronicleIds ?? []), ...picked.ids];
 }
 
 export function markSiteScar(g: Game, siteId: string, scar: "warded" | "breached" | "scarred") {
@@ -1663,7 +1732,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.412",
+    displayVersion: "1.413",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -2500,6 +2569,38 @@ function drawSeason(g: Game) {
   const rolled = pick(g.seed, seasons);
   g.seed = rolled.seed;
   assignSeason(g, rolled.item);
+}
+
+function fillPreviewDraft(g: Game) {
+  const d = g.draft;
+  if (!d) return;
+  const taken = new Set(g.players.map((p) => p.professionId));
+  if (!d.professionId || !PROF_BY_ID[d.professionId]) {
+    d.professionId = PROFESSIONS.find((p) => !taken.has(p.id))?.id ?? PROFESSIONS[0]!.id;
+  }
+  if (!d.backId || !BACKSTORIES.some((b) => b.id === d.backId)) {
+    d.backId = d.backOptions[0] ?? BACKSTORIES[0]!.id;
+  }
+}
+
+export function previewSeason(g: Game): Game["season"] {
+  if (g.flags.includes("heir") || g.season) return g.season;
+  if (Object.keys(g.sites ?? {}).length > 0) return g.season;
+  const c = clone(g);
+  while (c.players.length < c.playerCount) {
+    if (!c.draft) c.draft = blankDraft(c);
+    fillPreviewDraft(c);
+    if (!c.draft?.professionId || !c.draft.backId) break;
+    c.players.push(makePlayer(c, c.draft, c.players.length));
+    if (c.players.length < c.playerCount) {
+      c.createIndex = c.players.length;
+      c.draft = blankDraft(c);
+      c.draft.step = "calling";
+    }
+  }
+  if (c.players.length < 1) return undefined;
+  boot(c);
+  return c.season;
 }
 
 function freshLoanTerms(g: Game) {

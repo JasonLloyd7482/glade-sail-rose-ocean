@@ -106,6 +106,7 @@ import {
   canCallDeed,
   callDeed,
   endingForecast,
+  chronicleFillerIds,
   tableDeeds,
   unlockedDeedTiers,
   DEED_MILESTONES,
@@ -127,6 +128,7 @@ import { Asset3D } from "@/components/lh/Asset3D";
 import type { GlossaryTermId } from "@/game/glossary";
 import { FACE_BY_ID, faceAtSite, faceBadgeStatus, faceChronicleRumour, faceGreeting, faceTell } from "@/game/faces";
 import { activeVeiledTruth, veiledTruthById } from "@/game/veiled";
+import { CHRONICLE_ARTICLES } from "@/game/chronicleArticles";
 import { BACKSTORIES, COMP_BY_ID, PROFESSIONS, PROF_BY_ID, TRAITS, callingArtFor, pastEffect, portraitAltFor, portraitFor, trainOffer } from "@/game/people";
 import { COUNTER_CABLE_SITES } from "@/game/overseas-omens";
 import type { Approach, Cost, Game, Player, SiteStateName } from "@/game/types";
@@ -680,6 +682,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   const [boardChips, setBoardChips] = useState<string[]>([]);
   const [mapPulse, setMapPulse] = useState<{ siteId: string; kind: "ward" | "breach" } | null>(null);
   const [portrait, setPortrait] = useState(false);
+  const [dockTab, setDockTab] = useState<"actions" | "world" | "table">("actions");
   const [paperOpened, setPaperOpened] = useState(false);
   const portraitBtn = useRef<HTMLButtonElement>(null);
   const restorePortrait = useRef(false);
@@ -998,7 +1001,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
           ))}
         </div>
       ) : null}
-      <div className="lh-play-scroll relative z-10 mx-auto grid max-w-6xl gap-4 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="lh-play-scroll relative z-10 mx-auto grid max-w-7xl gap-4 px-3 py-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(21rem,23.5rem)]">
         <section className="order-1 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -1198,20 +1201,22 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
           )}
         </section>
 
-        <aside className="order-2 flex min-h-0 flex-col gap-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-hidden">
+        <aside className="order-2 flex min-h-0 flex-col gap-3 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-1.5rem)] lg:overflow-hidden">
           {narrow && phoneSlot ? createPortal(vpToast, phoneSlot) : vpToast}
-          <div className="lh-sidebar-scroll min-h-0 space-y-3 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto">
-          <div className="desk p-3 text-parchment">
-            <p className="font-display text-xs tracking-[0.22em] text-copper">INVESTIGATOR</p>
+          <div data-vitals-strip="" className="desk shrink-0 p-3 text-parchment">
             <div className="flex items-start gap-2">
               {portraitFor(p.professionId, p.portraitVariant) ? (
-                <button ref={portraitBtn} type="button" className="lh-cabinet h-14 w-11 shrink-0 overflow-hidden p-0" onClick={() => setPortrait(true)} aria-label="Open the mourning cabinet card">
+                <button ref={portraitBtn} type="button" className="lh-cabinet h-12 w-10 shrink-0 overflow-hidden p-0" onClick={() => setPortrait(true)} aria-label="Open the mourning cabinet card">
                   <img src={portraitFor(p.professionId, p.portraitVariant)} alt={portraitAltFor(p.professionId, p.portraitVariant)} className="h-full w-full object-cover object-top" />
                 </button>
               ) : null}
               <div className="min-w-0">
                 <p className="font-display text-xl leading-tight">{p.name}</p>
                 <p className="text-parchment-dim">{prof?.name}</p>
+                <p className="text-sm leading-snug text-parchment-dim">
+                  {p.atSea ? "At sea" : (site?.name ?? "Nowhere")}
+                  {site ? ` · ${AREA_NAME[site.area]}` : ""}
+                </p>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 border border-copper/40 p-2 text-center">
@@ -1234,25 +1239,70 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 );
               })}
             </div>
-            <p className="mt-3 text-[1.05rem] leading-snug">
-              {p.atSea ? "At sea" : (site?.name ?? "Nowhere")}
-              {site ? ` · ${AREA_NAME[site.area]}` : ""}
-            </p>
             <p>{hoursLine}</p>
             {game.phase === "day" && !hoursLine.includes("The day has not started") ? (
               <HourPips left={p.hours} cap={hoursCap(game, p)} label={`${p.hours} of ${hoursCap(game, p)} Hours left`} />
             ) : null}
-            {game.phase === "day" && game.flags.includes("lamplit") ? (
-              <p data-lamplight="" className="text-sm italic text-parchment-dim">The lamplighters pass along the cobbles — London is After Dark.</p>
+            <p className="mt-1 text-parchment-dim">
+              {shillings(p.shillings)}
+              {p.banked ? ` · vault ${shillings(p.banked)}` : ""} · {p.reagents} Reagent{p.reagents === 1 ? "" : "s"}
+            </p>
+            <p className="text-parchment-dim">
+              <WithEvidence text={`Evidence · Testimony ${p.evidence.T} · Forensic ${p.evidence.F} · Arcane ${p.evidence.A} · Chart ${p.evidence.C}`} />
+            </p>
+            {game.pending && !game.modal ? (
+              <div
+                data-pending-encounter=""
+                className="lh-pending-banner mt-2 flex flex-wrap items-center justify-between gap-3 border border-copper bg-panel-2 p-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-display text-xs tracking-[0.2em] uppercase text-copper">Unfinished Encounter Waiting</p>
+                  <p className="text-sm text-parchment">Resolve this card before Nightfall — it is still waiting at {SITE_BY_ID[p.site]?.name}.</p>
+                </div>
+                <button
+                  type="button"
+                  className="min-h-11 shrink-0 border border-copper bg-copper/20 px-4 font-display text-sm text-parchment hover:bg-copper/30"
+                  onClick={() => go((g) => doAction(g, "return"))}
+                >
+                  Return to encounter
+                </button>
+              </div>
             ) : null}
-            {game.lastLead && !game.lastLead.consumed && p.site === game.lastLead.siteId ? (
-              <p data-last-lead-active={game.lastLead.siteId} className="mt-1 border-l-2 border-copper pl-2 text-sm text-copper">
-                Last Lead ({game.lastLead.fallenName}): +1 on your first Investigate or Confrontation roll here.
-              </p>
+            {game.phase === "dawn" && !game.modal ? (
+              <div className="mt-2"><Btn onClick={() => go(dismissDawn)}>Take up the day</Btn></div>
             ) : null}
-            {game.antagonistTrace && game.antagonistTrace.siteId === p.site ? (
-              <p data-antagonist-trace="" className="mt-1 text-sm italic text-parchment-dim">{game.antagonistTrace.text}</p>
+            {game.phase === "night" && !game.modal ? (
+              <div className="mt-2">
+                {game.flags.includes("telegram-ready") && !game.nightQ.some((c) => c.t === "choice") ? (
+                  <Btn onClick={() => go(readAndRise)}>{successorOwed(game) ? "Read & Rise: name a successor" : "Read & Rise"}</Btn>
+                ) : (
+                  <Btn onClick={() => { playSfx("telegraph"); go(advanceNight); }}>Continue the night</Btn>
+                )}
+              </div>
             ) : null}
+          </div>
+
+          <div role="tablist" data-play-dock-tabs="" className="flex shrink-0 gap-1">
+            {([
+              ["actions", "Actions"],
+              ["world", "World & Case"],
+              ["table", "Table & Log"],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                data-play-dock-tab={id}
+                aria-selected={dockTab === id}
+                className={`min-h-11 flex-1 border font-display text-xs tracking-wide sm:text-sm ${dockTab === id ? "border-copper bg-copper/15 text-parchment" : "border-line bg-[#141210] text-parchment-dim"}`}
+                onClick={() => setDockTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div role="tabpanel" hidden={dockTab !== "actions"} className="lh-sidebar-scroll min-h-0 space-y-3 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto">
             {(() => {
               const openId = STREET_WITNESSES.find((w) => game.flags.includes(`witness-open:${w.id}`))?.id;
               const wit = openId ? STREET_WITNESSES.find((w) => w.id === openId) : undefined;
@@ -1260,7 +1310,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               const prior = game.witnessFlags?.[wit.id];
               const line = !prior ? wit.intro : prior === "helped" ? wit.helped : wit.brushed;
               return (
-                <div data-witness-card="" className="mt-2 border border-copper bg-[#171411] p-3 text-sm text-parchment">
+                <div data-witness-card="" className="border border-copper bg-[#171411] p-3 text-sm text-parchment">
                   <p className="font-display text-xs tracking-[0.16em] text-copper">{wit.name}</p>
                   <p className="mt-1 italic">{line}</p>
                   {!prior ? (
@@ -1275,69 +1325,6 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               );
             })()}
             {!game.modal && activeHint === "hint-dusk" ? <HintCard id="hint-dusk" onDismiss={() => setHintPausedKey(hintContextKey)} /> : null}
-            <p data-world="">{worldLine(game)}</p>
-            {activeVeiledTruth(game) ? (
-              <div data-veiled-truth={activeVeiledTruth(game)!.id} className="mt-2 border border-copper p-2">
-                <p className="font-display text-sm text-copper"><TermPill id="veiled_truth">Veiled Truth</TermPill>: {activeVeiledTruth(game)!.name}</p>
-                <p className="text-sm text-parchment-dim">{activeVeiledTruth(game)!.rule}</p>
-              </div>
-            ) : null}
-            <div className="mt-2 break-words border border-copper/40 p-2" data-weather-card="">
-              <p data-weather="">
-                {weatherName(game.weather.id)} · {game.weather.daysLeft} day{game.weather.daysLeft === 1 ? "" : "s"} left
-              </p>
-              <p data-weather-rule="">{weatherRule(game.weather.id)}</p>
-            </div>
-            {season ? (
-              <div className="mt-2 break-words border border-copper/40 p-2" data-season-card="">
-                <p data-season-name="" className="font-display text-base font-bold text-parchment">{season.name}</p>
-                <p data-season-state="" data-season-state-rule="" className="break-words">{season.stateRule}</p>
-                <p data-season-month="" className="text-sm text-parchment-dim">{season.month}</p>
-                <p data-season-run="" className="mt-1 w-fit max-w-full border border-copper px-1.5 py-px font-display text-xs tracking-[0.14em] text-copper" style={{ fontVariant: "small-caps" }}>This Run Only</p>
-                <p data-season-rule="">{season.rule}</p>
-              </div>
-            ) : null}
-            <p className="text-parchment-dim">
-              {STATE_LABEL[st?.state ?? "normal"]} · {(game.moods[site?.area ?? ""] ?? "tense").replaceAll("_", " ")}
-              {alone ? " · Alone" : ""}
-            </p>
-            {(() => {
-              const bare = held && !comp ? isolated({ ...game, players: game.players.map((o) => (o.id === p.id ? { ...o, companion: null } : o)) }, { ...p, companion: null }) : alone;
-              if (held && !comp && bare) return null;
-              return <p>{comp ? `${comp.name} · Bond ${p.companion?.bond} · ${p.companion?.emotion}` : site && moonMark(site, st?.state) && !crowdNow(site, st?.state, p.hours) ? EMPTY_STREET : bare ? "Assisted by no one." : "The street is crowded enough."}</p>;
-            })()}
-            <div className="mt-2 border-t border-line pt-2" data-vp-ledger="">
-              <p className="font-display text-xs tracking-[0.18em] text-copper">DEEDS · {ledger.total}</p>
-              {ledger.rows.length === 0 ? <p className="text-sm text-parchment-dim">No Deeds scored yet.</p> : null}
-              {ledger.rows.map((row) => (
-                <p key={row.label} className="text-sm text-parchment-dim">
-                  {row.label.startsWith("Infamy costs") || /^Unpaid loan −/.test(row.label) ? readLedger(row.label) : `${readLedger(row.label)} ${row.vp > 0 ? `+${row.vp}` : row.vp}`}
-                </p>
-              ))}
-              {loanPending(p) ? <p data-loan-pending="" className="text-sm text-parchment-dim">{loanPending(p)}</p> : null}
-            </div>
-            <p className="mt-1 text-parchment-dim">
-              {shillings(p.shillings)}
-              {p.banked ? ` · vault ${shillings(p.banked)}` : ""} · {p.reagents} Reagent{p.reagents === 1 ? "" : "s"} · XP {p.xp} · deeds {p.vp}
-              {p.taint ? <> · <TermPill id="taint">Taint</TermPill> {p.taint}</> : null}
-            </p>
-            <p className="text-parchment-dim">
-              <WithEvidence text={`Evidence · Testimony ${p.evidence.T} · Forensic ${p.evidence.F} · Arcane ${p.evidence.A} · Chart ${p.evidence.C}`} />
-            </p>
-            <p className="mt-2 border-t border-line pt-2 text-parchment-dim">
-              {personal ? `Personal · ${personal.title}` : "Personal thread finished."}
-            </p>
-            {game.imperatives.map((imp) => {
-              const def = IMP_BY_ID[imp.id];
-              const stage = def?.stages[imp.stage];
-              return (
-                <p key={imp.id} className="text-parchment-dim">
-                  {def?.name} · {stage?.title ?? "Resolved"} · clock {clockShown(imp.id, imp.clock)}/6
-                </p>
-              );
-            })}
-          </div>
-
           <div className="plate space-y-2 p-3">
             <div className="flex items-center justify-between">
               <p className="font-display text-xs tracking-[0.22em] text-copper">THE HOUR</p>
@@ -1373,24 +1360,6 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 <p className="text-sm leading-snug text-parchment">{todayLead(game)!.line}</p>
               </div>
             ) : null}
-            {game.pending && !game.modal ? (
-              <div
-                data-pending-encounter=""
-                className="lh-pending-banner flex flex-wrap items-center justify-between gap-3 border border-copper bg-panel-2 p-3"
-              >
-                <div className="min-w-0">
-                  <p className="font-display text-xs tracking-[0.2em] uppercase text-copper">Unfinished Encounter Waiting</p>
-                  <p className="text-sm text-parchment">Resolve this card before Nightfall — it is still waiting at {SITE_BY_ID[p.site]?.name}.</p>
-                </div>
-                <button
-                  type="button"
-                  className="min-h-11 shrink-0 border border-copper bg-copper/20 px-4 font-display text-sm text-parchment hover:bg-copper/30"
-                  onClick={() => go((g) => doAction(g, "return"))}
-                >
-                  Return to encounter
-                </button>
-              </div>
-            ) : null}
             {game.phase === "day" && !game.modal ? (
               <div className="grid gap-2">
                 {callingArtState(game, p) ? (
@@ -1408,7 +1377,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                       playSfx("confirm");
                       go(useCallingArt);
                     }}
-                    className="min-h-11 w-full border border-copper bg-panel-2 px-3 py-2 text-left disabled:opacity-35"
+                    className="lh-btn-secondary min-h-11 w-full border border-copper bg-panel-2 px-3 py-2 text-left disabled:opacity-35"
                   >
                     <span className="flex items-start justify-between gap-2">
                       <span className="font-display text-parchment">{callingArtState(game, p)!.def.name}</span>
@@ -1428,7 +1397,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                         playSfx(a.id === "face" ? "face" : "brass");
                         go((g) => doAction(g, a.id));
                       }}
-                      className={`min-h-11 w-full px-3 py-2 text-left disabled:opacity-35 ${a.id === "return" ? "border border-copper bg-panel-2" : primary ? "bg-copper" : "border border-line bg-panel-2"}`}
+                      className={`lh-btn-secondary min-h-11 w-full px-3 py-2 text-left disabled:opacity-35 ${a.id === "return" ? "border border-copper bg-panel-2" : primary ? "bg-copper" : "border border-line bg-panel-2"}`}
                     >
                       <span className="flex items-start justify-between gap-2">
                         <span className={`font-display ${a.id === "return" ? "text-copper" : primary ? "text-ink" : "text-parchment"}`}>{a.enabled || !a.detail ? a.label : `${a.label} (${/Repay the \d+s first\.$/.test(a.detail) ? a.detail : a.detail.replace(/\.$/, "")})`}</span>
@@ -1458,16 +1427,6 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 })}
               </div>
             ) : null}
-            {game.phase === "dawn" && !game.modal ? (
-              <Btn onClick={() => go(dismissDawn)}>Take up the day</Btn>
-            ) : null}
-            {game.phase === "night" && !game.modal ? (
-              game.flags.includes("telegram-ready") && !game.nightQ.some((c) => c.t === "choice") ? (
-                <Btn onClick={() => go(readAndRise)}>{successorOwed(game) ? "Read & Rise: name a successor" : "Read & Rise"}</Btn>
-              ) : (
-                <Btn onClick={() => { playSfx("telegraph"); go(advanceNight); }}>Continue the night</Btn>
-              )
-            ) : null}
             <div className="flex flex-wrap gap-2 pt-1">
               <Ghost onClick={() => { playSfx("page"); go((g) => doAction(g, "sheet")); }}>Sheet</Ghost>
               <Ghost onClick={() => { playSfx("page"); go((g) => doAction(g, "journal")); }}>Journal</Ghost>
@@ -1476,7 +1435,80 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               {game.phase === "day" ? <Ghost onClick={() => { playSfx("page"); go(openPaper); }}>Chronicle</Ghost> : null}
             </div>
           </div>
+          </div>
 
+          <div role="tabpanel" hidden={dockTab !== "world"} className="desk min-h-0 space-y-2 p-3 text-parchment lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto">
+            <p data-world="">{worldLine(game)}</p>
+            {activeVeiledTruth(game) ? (
+              <div data-veiled-truth={activeVeiledTruth(game)!.id} className="mt-2 border border-copper p-2">
+                <p className="font-display text-sm text-copper"><TermPill id="veiled_truth">Veiled Truth</TermPill>: {activeVeiledTruth(game)!.name}</p>
+                <p className="text-sm text-parchment-dim">{activeVeiledTruth(game)!.rule}</p>
+              </div>
+            ) : null}
+            {game.phase === "day" && game.flags.includes("lamplit") ? (
+              <p data-lamplight="" className="text-sm italic text-parchment-dim">The lamplighters pass along the cobbles — London is After Dark.</p>
+            ) : null}
+            {game.lastLead && !game.lastLead.consumed && p.site === game.lastLead.siteId ? (
+              <p data-last-lead-active={game.lastLead.siteId} className="mt-1 border-l-2 border-copper pl-2 text-sm text-copper">
+                Last Lead ({game.lastLead.fallenName}): +1 on your first Investigate or Confrontation roll here.
+              </p>
+            ) : null}
+            {game.antagonistTrace && game.antagonistTrace.siteId === p.site ? (
+              <p data-antagonist-trace="" className="mt-1 text-sm italic text-parchment-dim">{game.antagonistTrace.text}</p>
+            ) : null}
+            <div className="mt-2 break-words border border-copper/40 p-2" data-weather-card="">
+              <p data-weather="">
+                {weatherName(game.weather.id)} · {game.weather.daysLeft} day{game.weather.daysLeft === 1 ? "" : "s"} left
+              </p>
+              <p data-weather-rule="">{weatherRule(game.weather.id)}</p>
+            </div>
+            {season ? (
+              <div className="mt-2 break-words border border-copper/40 p-2" data-season-card="">
+                <p data-season-name="" className="font-display text-base font-bold text-parchment">{season.name}</p>
+                <p data-season-state="" data-season-state-rule="" className="break-words">{season.stateRule}</p>
+                <p data-season-month="" className="text-sm text-parchment-dim">{season.month}</p>
+                <p data-season-run="" className="mt-1 w-fit max-w-full border border-copper px-1.5 py-px font-display text-xs tracking-[0.14em] text-copper" style={{ fontVariant: "small-caps" }}>This Run Only</p>
+                <p data-season-rule="">{season.rule}</p>
+              </div>
+            ) : null}
+            <p className="text-parchment-dim">
+              {STATE_LABEL[st?.state ?? "normal"]} · {(game.moods[site?.area ?? ""] ?? "tense").replaceAll("_", " ")}
+              {alone ? " · Alone" : ""}
+            </p>
+            {(() => {
+              const bare = held && !comp ? isolated({ ...game, players: game.players.map((o) => (o.id === p.id ? { ...o, companion: null } : o)) }, { ...p, companion: null }) : alone;
+              if (held && !comp && bare) return null;
+              return <p>{comp ? `${comp.name} · Bond ${p.companion?.bond} · ${p.companion?.emotion}` : site && moonMark(site, st?.state) && !crowdNow(site, st?.state, p.hours) ? EMPTY_STREET : bare ? "Assisted by no one." : "The street is crowded enough."}</p>;
+            })()}
+            <div className="mt-2 border-t border-line pt-2" data-vp-ledger="">
+              <p className="font-display text-xs tracking-[0.18em] text-copper">DEEDS · {ledger.total}</p>
+              {ledger.rows.length === 0 ? <p className="text-sm text-parchment-dim">No Deeds scored yet.</p> : null}
+              {ledger.rows.map((row) => (
+                <p key={row.label} className="text-sm text-parchment-dim">
+                  {row.label.startsWith("Infamy costs") || /^Unpaid loan −/.test(row.label) ? readLedger(row.label) : `${readLedger(row.label)} ${row.vp > 0 ? `+${row.vp}` : row.vp}`}
+                </p>
+              ))}
+              {loanPending(p) ? <p data-loan-pending="" className="text-sm text-parchment-dim">{loanPending(p)}</p> : null}
+            </div>
+            <p className="text-parchment-dim">
+              XP {p.xp} · deeds {p.vp}
+              {p.taint ? <> · <TermPill id="taint">Taint</TermPill> {p.taint}</> : null}
+            </p>
+            <p className="mt-2 border-t border-line pt-2 text-parchment-dim">
+              {personal ? `Personal · ${personal.title}` : "Personal thread finished."}
+            </p>
+            {game.imperatives.map((imp) => {
+              const def = IMP_BY_ID[imp.id];
+              const stage = def?.stages[imp.stage];
+              return (
+                <p key={imp.id} className="text-parchment-dim">
+                  {def?.name} · {stage?.title ?? "Resolved"} · clock {clockShown(imp.id, imp.clock)}/6
+                </p>
+              );
+            })}
+          </div>
+
+          <div role="tabpanel" hidden={dockTab !== "table"} className="min-h-0 space-y-3 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto">
           <div className="plate p-3">
             <p className="font-display text-xs tracking-[0.22em] text-copper">AT THE TABLE</p>
             <ul className="mt-2 space-y-1">
@@ -1512,7 +1544,11 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 ))}
               </ul>
             </div>
-          ) : null}
+          ) : (
+            <div className="plate p-3">
+              <p className="font-display text-xs tracking-[0.22em] text-copper">WHAT THE CITY KEEPS</p>
+            </div>
+          )}
           </div>
         </aside>
       </div>
@@ -1605,7 +1641,7 @@ function ritualBlock(game: Game, p: Player, kind: "ward" | "cleanse" | "great"):
 
 function Btn({ children, onClick, disabled }: { children: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className="min-h-11 bg-copper px-3 py-2 text-left font-display text-sm tracking-wide text-ink disabled:opacity-40">
+    <button type="button" disabled={disabled} onClick={onClick} className="lh-btn-primary min-h-11 bg-copper px-3 py-2 text-left font-display text-sm tracking-wide text-ink disabled:opacity-40">
       {children}
     </button>
   );
@@ -1613,7 +1649,7 @@ function Btn({ children, onClick, disabled }: { children: string; onClick: () =>
 
 function Ghost({ children, onClick }: { children: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="min-h-11 border border-line px-3 py-2 font-display text-sm text-parchment">
+    <button type="button" onClick={onClick} className="lh-btn-secondary min-h-11 border border-line px-3 py-2 font-display text-sm text-parchment">
       {children}
     </button>
   );
@@ -1712,6 +1748,128 @@ function EncounterPlate({ id }: { id: string }) {
 }
 
 const ShellNoticeContext = createContext<{ text: string; onNoted: () => void } | null>(null);
+
+function italicShipName(text: string) {
+  const parts = text.split(/(\*[^*]+\*)/g);
+  return parts.map((part, i) =>
+    part.startsWith("*") && part.endsWith("*") && part.length > 2 ? <em key={i}>{part.slice(1, -1)}</em> : part,
+  );
+}
+
+function ChronicleBroadsheet({
+  game,
+  mode,
+  onPrimary,
+  onClose,
+}: {
+  game: Game;
+  mode: "dawn" | "paper";
+  onPrimary: () => void;
+  onClose?: () => void;
+}) {
+  const notice = useContext(ShellNoticeContext);
+  const season = seasonCard(game.season);
+  const lines = paperLines(game).filter((l) => l !== "The Morning Chronicle." && !l.startsWith("CITY WHISPERS"));
+  const whisper = cityWhisper(game);
+  const fillers = chronicleFillerIds(game)
+    .map((id) => CHRONICLE_ARTICLES.find((a) => a.id === id))
+    .filter((a): a is (typeof CHRONICLE_ARTICLES)[number] => !!a);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-lamp/80 p-3 sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="The Morning Chronicle"
+        data-chronicle-broadsheet=""
+        className="lh-broadsheet-modal flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden text-[#1f1a16]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="relative shrink-0 px-4 pt-3">
+          {mode === "paper" ? (
+            <button type="button" className="absolute right-3 top-3 min-h-11 border border-[#1f1a16] px-3 font-display text-sm text-[#1f1a16]" onClick={onClose}>
+              Close
+            </button>
+          ) : null}
+          <div className="lh-broadsheet-masthead" data-chronicle-masthead="">
+            <img
+              src="/plates/chronicle-masthead.png"
+              alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
+              className="mx-auto block h-auto w-full max-w-[460px] select-none"
+            />
+            <p className="mt-1 text-center font-display text-2xl tracking-[0.16em] text-[#1f1a16] sm:text-3xl">THE MORNING CHRONICLE</p>
+          </div>
+        </div>
+        <div
+          data-dateline=""
+          className="flex shrink-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-[rgba(31,26,22,0.45)] px-4 py-2 font-display text-xs tracking-[0.18em] text-[#1f1a16]"
+          style={{ fontVariant: "small-caps" }}
+        >
+          <span>No. {game.day}</span>
+          <span>LONDON · {season ? season.month.toUpperCase() : "AUTUMN 1856"} · ACT {game.act}</span>
+          <span>PRICE ONE PENNY</span>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          {notice ? (
+            <div className="mb-3 border border-[#1f1a16]/60 p-3">
+              <p className="whitespace-pre-line text-[#1f1a16]">{readLedger(notice.text)}</p>
+              <button type="button" className="mt-2 min-h-11 border border-[#1f1a16] px-3 font-display text-sm text-[#1f1a16]" onClick={notice.onNoted}>
+                Noted
+              </button>
+            </div>
+          ) : null}
+          {game.day === 1 && game.season && SEASON_PLATE_ID[game.season] ? (
+            <figure data-season-plate={SEASON_PLATE_ID[game.season]} className="mb-3 border border-[rgba(31,26,22,0.45)] bg-[#f5ecd9] p-1">
+              <img src={`/plates/${SEASON_PLATE_ID[game.season]}.jpg`} alt={WAVE_A_PLATE_ALT[SEASON_PLATE_ID[game.season]!] ?? ""} className="max-h-40 w-full object-cover sm:max-h-48" />
+            </figure>
+          ) : null}
+          <div className="grid gap-5 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+            <div className="space-y-2 text-[#1f1a16]">
+              {game.act >= 3 || game.terror >= 10 || game.flags.includes("forced-reckoning") ? (
+                <p className="border border-[#1f1a16]/60 bg-[#e4d5b6]/70 p-2.5 text-sm text-[#1f1a16]">{endingForecast(game)}</p>
+              ) : null}
+              {day1GoalOpen(game) ? (
+                <div className="border-[3px] border-double border-[#1f1a16] p-2">
+                  <p className="font-display text-xs tracking-[0.22em] text-[#1f1a16]">FIRST DAY</p>
+                  <p className="text-[#1f1a16]">Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
+                </div>
+              ) : null}
+              {whisper ? (
+                <>
+                  <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-[#1f1a16]" style={{ fontVariant: "small-caps" }}>CITY WHISPERS</p>
+                  <p className="lh-broadsheet-dropcap italic text-[#1f1a16]">{readLedger(whisper)}</p>
+                </>
+              ) : null}
+              {lines.map((l, i) => (
+                <p
+                  key={l}
+                  className={`${!whisper && i === 0 ? "lh-broadsheet-dropcap" : ""} ${i > 0 || whisper ? "border-t border-[#1f1a16]/15 pt-2" : ""} text-[#1f1a16]`}
+                  {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}
+                >
+                  {readLedger(l)}
+                </p>
+              ))}
+            </div>
+            <div data-chronicle-miscellany="" className="border-t-[3px] border-double border-[#1f1a16] pt-3 sm:border-l sm:border-t-0 sm:border-[#1f1a16]/25 sm:border-l-[#1f1a16]/25 sm:pl-5 sm:pt-0">
+              <p className="font-display text-xs tracking-[0.16em] text-[#1f1a16]" style={{ fontVariant: "small-caps" }}>LONDON NOTICES & MISCELLANY</p>
+              <div className="mt-1 border-b border-[#1f1a16]/40" />
+              {fillers.map((article) => (
+                <article key={article.id} data-chronicle-filler={article.id} className="border-t border-[#1f1a16]/25 pt-3">
+                  <h3 className="font-display text-xs font-bold uppercase tracking-[0.12em] text-[#1f1a16]">{article.headline}</h3>
+                  <p className="mt-1 text-[0.92rem] leading-snug text-[#2c241d]">{italicShipName(article.body)}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="flex shrink-0 justify-end border-t border-[#1f1a16]/30 bg-[#e7d8bc] px-4 py-3">
+          <button type="button" className="lh-parchment-btn-primary min-h-11 w-full px-4 font-display sm:w-auto" onClick={onPrimary}>
+            {mode === "dawn" ? "The day begins" : "Back to the day"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Shell({ title, onClose, children, footer, plate }: { title: string; onClose?: () => void; children: ReactNode; footer?: ReactNode; plate?: ReactNode }) {
   const notice = useContext(ShellNoticeContext);
@@ -2404,44 +2562,7 @@ function Modals({
   }
 
   if (m.kind === "dawn") {
-    const body = paperLines(game).filter((l) => l !== "The Morning Chronicle." && !l.startsWith("CITY WHISPERS"));
-    const whisper = cityWhisper(game);
-    return (
-      <Shell title="The Morning Chronicle">
-        <div className="lh-chronicle-masthead mb-3 px-3 py-2" data-chronicle-masthead="">
-          <img
-            src="/plates/chronicle-masthead.png"
-            alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
-            className="mx-auto block h-auto w-full max-w-[540px] select-none"
-          />
-        </div>
-        {game.day === 1 && game.season && SEASON_PLATE_ID[game.season] ? (
-          <figure data-season-plate={SEASON_PLATE_ID[game.season]} className="mb-3 overflow-hidden border border-copper/40">
-            <img src={`/plates/${SEASON_PLATE_ID[game.season]}.jpg`} alt={WAVE_A_PLATE_ALT[SEASON_PLATE_ID[game.season]!] ?? ""} className="max-h-40 w-full object-cover sm:max-h-48" />
-          </figure>
-        ) : null}
-        <p data-dateline="" className="font-display text-xs tracking-[0.22em] text-copper">London{season ? ` · ${season.month}` : ""} · Day {game.day} · Act {game.act}</p>
-        {game.act >= 3 || game.terror >= 10 || game.flags.includes("forced-reckoning") ? (
-          <p className="border border-copper/50 p-2 text-sm">{endingForecast(game)}</p>
-        ) : null}
-        {day1GoalOpen(game) ? (
-          <div className="border border-copper p-2">
-            <p className="font-display text-xs tracking-[0.22em] text-copper">FIRST DAY</p>
-            <p>Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
-          </div>
-        ) : null}
-        {whisper ? (
-          <>
-            <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
-            <p className="italic">{readLedger(whisper)}</p>
-          </>
-        ) : null}
-        {body.map((l) => (
-          <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{readLedger(l)}</p>
-        ))}
-        <Btn onClick={() => go(dismissDawn)}>The day begins</Btn>
-      </Shell>
-    );
+    return <ChronicleBroadsheet game={game} mode="dawn" onPrimary={() => go(dismissDawn)} />;
   }
 
   if (m.kind === "night") {
@@ -2779,44 +2900,7 @@ function Modals({
   }
 
   if (m.kind === "paper") {
-    const lines = paperLines(game).filter((l) => l !== "The Morning Chronicle." && !l.startsWith("CITY WHISPERS"));
-    const whisper = cityWhisper(game);
-    return (
-      <Shell title="The Morning Chronicle" onClose={() => go(closePaper)}>
-        <div className="lh-chronicle-masthead mb-3 px-3 py-2" data-chronicle-masthead="">
-          <img
-            src="/plates/chronicle-masthead.png"
-            alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
-            className="mx-auto block h-auto w-full max-w-[540px] select-none"
-          />
-        </div>
-        {game.day === 1 && game.season && SEASON_PLATE_ID[game.season] ? (
-          <figure data-season-plate={SEASON_PLATE_ID[game.season]} className="mb-3 overflow-hidden border border-copper/40">
-            <img src={`/plates/${SEASON_PLATE_ID[game.season]}.jpg`} alt={WAVE_A_PLATE_ALT[SEASON_PLATE_ID[game.season]!] ?? ""} className="max-h-40 w-full object-cover sm:max-h-48" />
-          </figure>
-        ) : null}
-        <p data-dateline="" className="font-display text-xs tracking-[0.22em] text-copper">London{season ? ` · ${season.month}` : ""} · Day {game.day} · Act {game.act}</p>
-        {game.act >= 3 || game.terror >= 10 || game.flags.includes("forced-reckoning") ? (
-          <p className="border border-copper/50 p-2 text-sm">{endingForecast(game)}</p>
-        ) : null}
-        {day1GoalOpen(game) ? (
-          <div className="border border-copper p-2">
-            <p className="font-display text-xs tracking-[0.22em] text-copper">FIRST DAY</p>
-            <p>Travel to a site, take on what waits there, and gather your first Evidence before nightfall.</p>
-          </div>
-        ) : null}
-        {whisper ? (
-          <>
-            <p data-city-whisper="1" className="font-display text-xs tracking-[0.18em] text-copper">CITY WHISPERS</p>
-            <p className="italic">{readLedger(whisper)}</p>
-          </>
-        ) : null}
-        {lines.map((l) => (
-          <p key={l} {...(l.includes("BLOC TENSION") ? { "data-bloc-tension": "" } : {})}>{readLedger(l)}</p>
-        ))}
-        <Btn onClick={() => go(closePaper)}>Back to the day</Btn>
-      </Shell>
-    );
+    return <ChronicleBroadsheet game={game} mode="paper" onPrimary={() => go(closePaper)} onClose={() => go(closePaper)} />;
   }
 
   if (m.kind === "journal") {
