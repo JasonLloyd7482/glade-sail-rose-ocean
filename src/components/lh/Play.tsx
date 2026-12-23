@@ -123,6 +123,7 @@ import { SoundToggles } from "@/components/lh/SoundToggles";
 import { playSfx, reducedMotion, setAmbienceContext, setMusicContext } from "@/game/sound";
 import { dismissHint, hintById, hintDismissed, hintsSnapshot, subscribeHints } from "@/game/hints";
 import { GlossarySheet, TermPill } from "@/components/lh/GlossarySheet";
+import { Asset3D } from "@/components/lh/Asset3D";
 import type { GlossaryTermId } from "@/game/glossary";
 import { FACE_BY_ID, faceAtSite, faceBadgeStatus, faceChronicleRumour, faceGreeting, faceTell } from "@/game/faces";
 import { activeVeiledTruth, veiledTruthById } from "@/game/veiled";
@@ -204,6 +205,18 @@ function extractDeltaChips(notes: string[]): string[] {
   return chips;
 }
 
+function renderJournalText(text: string, terror: number) {
+  if (terror < 10) return text;
+  const parts = text.split(/\b(fog|lamp|bell|shadow|night|blood|name|clock|river|veil|dark|crow|whisper)\b/gi);
+  return parts.map((part, idx) =>
+    /^(fog|lamp|bell|shadow|night|blood|name|clock|river|veil|dark|crow|whisper)$/i.test(part) ? (
+      <span key={idx} data-terror-strike="" className="lh-terror-strike">{part}</span>
+    ) : (
+      part
+    ),
+  );
+}
+
 function HauntedJournalText({ text, terror }: { text: string; terror: number }) {
   const segs = formatJournalEntry(text, terror);
   return (
@@ -211,15 +224,32 @@ function HauntedJournalText({ text, terror }: { text: string; terror: number }) 
       {segs.map((seg, idx) =>
         seg.kind === "del" ? (
           <span key={idx}>
-            <del className="lh-journal-strike" data-terror-strike="1">{seg.struck}</del>{" "}
+            <del className="lh-journal-strike" data-terror-strike="">{seg.struck}</del>{" "}
             <em className="lh-journal-edit">{seg.replacement}</em>
           </span>
         ) : (
-          <PassiveLine key={idx} text={seg.text} />
+          <span key={idx}>{renderJournalText(seg.text, terror)}</span>
         ),
       )}
     </>
   );
+}
+
+function guidedDay1Key() {
+  try {
+    const seat = new URLSearchParams(window.location.search).get("seat") || "";
+    return seat ? `londonhorror.guidedDay1.hidden.${seat.toLowerCase()}` : "londonhorror.guidedDay1.hidden";
+  } catch {
+    return "londonhorror.guidedDay1.hidden";
+  }
+}
+
+function guidedDay1Hidden() {
+  try {
+    return localStorage.getItem(guidedDay1Key()) === "1";
+  } catch {
+    return false;
+  }
 }
 
 function HourPips({ left, cap, label }: { left: number; cap: number; label: string }) {
@@ -929,6 +959,18 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
           </div>
         </div>
       ) : null}
+      {game.day === 1 && (game.phase === "dawn" || game.phase === "day") && !guidedDay1Hidden() ? (
+        <div data-guided-day1="" className="relative z-30 mx-auto max-w-6xl px-3 pt-3">
+          <div className="plate border border-copper p-3">
+            <p className="text-sm leading-snug text-parchment">First Day in London: Check your Opening Commission in the Casebook, tap Deeds to inspect milestones, and open Caseboard for street rumours & threats.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className="min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => setDeedsOpen(true)}>Deeds</button>
+              <button type="button" className="min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => setCaseboardOpen(true)}>Caseboard</button>
+              <button type="button" data-guided-day1-hide="" className="min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => { try { localStorage.setItem(guidedDay1Key(), "1"); } catch { /* ignore */ } setHintPausedKey(hintContextKey); }}>Hide guide</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {game.day === 1 && !game.modal && !hintDismissed("hint-guided-day") && guidedFirstDayStep(game, p, paperOpened) ? (
         <div data-guided-day="" className="relative z-30 mx-auto max-w-6xl px-3 pt-3">
           <div className="plate border border-copper p-3">
@@ -972,7 +1014,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 className="inline-flex min-h-11 items-center gap-2 border border-copper/70 px-3 font-display text-sm text-parchment"
                 onClick={() => setDeedsOpen((v) => !v)}
               >
-                <span>Deeds {p.vp}</span>
+                <span><TermPill id="deeds">Deeds</TermPill> {p.vp}</span>
                 <span className="inline-flex items-center gap-1" aria-hidden="true">
                   {([1, 2, 3] as const).map((n) => (
                     <span key={n} data-deed-pip={String(n)} data-unlocked={unlockedDeedTiers(p)[n - 1] ? "1" : "0"} />
@@ -981,7 +1023,10 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               </button>
               {deedsOpen ? (
                 <div data-deeds-popover="" className="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-1.5rem))] border border-copper bg-[#171411] p-3 text-sm text-parchment shadow-lg">
-                  <p className="font-display text-xs tracking-[0.16em] text-copper">DEEDS</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-display text-xs tracking-[0.16em] text-copper">DEEDS</p>
+                    <button type="button" data-deeds-close="" aria-label="Close Deeds" className="min-h-8 min-w-8 border border-line font-display text-sm text-parchment" onClick={() => setDeedsOpen(false)}>×</button>
+                  </div>
                   <p className="mt-1 text-xs text-parchment-dim">Earn Deeds from Opening Commissions, Pressures, Horrors, and Unsettling Events.</p>
                   <p className="mt-1">Personal Deeds {p.vp}{game.playerCount >= 2 ? ` · Table ${tableDeeds(game)}` : ""}</p>
                   <ul className="mt-2 space-y-1">
@@ -993,7 +1038,10 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                     ))}
                   </ul>
                   <p className="mt-2 italic text-parchment-dim">{endingForecast(game)}</p>
-                  <p className="mt-3 font-display text-xs tracking-[0.16em] text-copper">Call in a Deed (−3 Deeds, once per Act)</p>
+                  <p className="mt-3 flex items-center gap-2 font-display text-xs tracking-[0.16em] text-copper">
+                    <Asset3D src="/assets/3d/wax-seal.webp" alt="Dark-wax seal" asset="wax-seal" className="h-10 w-10 sm:h-12 sm:w-12" />
+                    Call in a Deed (−3 Deeds, once per Act)
+                  </p>
                   <p data-call-deed-status="" className="mt-1 text-xs text-parchment-dim">
                     {canCallDeed(game, p).ok ? "Ready this Act — unlocked milestone perks stay active." : `${canCallDeed(game, p).reason ?? "Locked."} Unlocked milestone perks stay active.`}
                   </p>
@@ -1056,7 +1104,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               ))}
               <p>Deeds to 30 (London Wakes): {Math.max(0, 30 - p.vp)}</p>
               <p className="italic text-parchment-dim">{endingForecast(game)}</p>
-              <p className="mt-2 font-display text-xs tracking-[0.16em] text-copper">Threat Clocks & Lockdown Risk</p>
+              <p className="mt-2 font-display text-xs tracking-[0.16em] text-copper">Threat Clocks & <TermPill id="lockdown">Lockdown</TermPill> Risk</p>
               {game.imperatives.map((imp) => (
                 <p key={`${imp.id}-clock`}>{IMP_BY_ID[imp.id]?.name ?? imp.id}: {imp.clock}/6</p>
               ))}
@@ -1076,7 +1124,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 <p key={f.id}>{FACE_BY_ID[f.id]?.name ?? f.id} · {f.stance}</p>
               )) : <p className="text-parchment-dim">None revealed yet.</p>}
               <p className="mt-2 font-display text-xs tracking-[0.16em] text-copper">Recent Unsettling Events</p>
-              {ledgerOf(game).history.slice(-5).map((h) => (
+              {[...new Map(ledgerOf(game).history.map((h) => [`${h.day}:${h.id}`, h])).values()].slice(-5).map((h) => (
                 <p key={`${h.day}-${h.id}`}>Day {h.day} — {h.title}</p>
               ))}
             </aside>
@@ -1230,7 +1278,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             <p data-world="">{worldLine(game)}</p>
             {activeVeiledTruth(game) ? (
               <div data-veiled-truth={activeVeiledTruth(game)!.id} className="mt-2 border border-copper p-2">
-                <p className="font-display text-sm text-copper">Veiled Truth: {activeVeiledTruth(game)!.name}</p>
+                <p className="font-display text-sm text-copper"><TermPill id="veiled_truth">Veiled Truth</TermPill>: {activeVeiledTruth(game)!.name}</p>
                 <p className="text-sm text-parchment-dim">{activeVeiledTruth(game)!.rule}</p>
               </div>
             ) : null}
@@ -1239,7 +1287,6 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 {weatherName(game.weather.id)} · {game.weather.daysLeft} day{game.weather.daysLeft === 1 ? "" : "s"} left
               </p>
               <p data-weather-rule="">{weatherRule(game.weather.id)}</p>
-              <p data-weather-hook="" className="text-sm text-parchment-dim">{weatherRule(game.weather.id)}</p>
             </div>
             {season ? (
               <div className="mt-2 break-words border border-copper/40 p-2" data-season-card="">
@@ -1272,7 +1319,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             <p className="mt-1 text-parchment-dim">
               {shillings(p.shillings)}
               {p.banked ? ` · vault ${shillings(p.banked)}` : ""} · {p.reagents} Reagent{p.reagents === 1 ? "" : "s"} · XP {p.xp} · deeds {p.vp}
-              {p.taint ? ` · taint ${p.taint}` : ""}
+              {p.taint ? <> · <TermPill id="taint">Taint</TermPill> {p.taint}</> : null}
             </p>
             <p className="text-parchment-dim">
               <WithEvidence text={`Evidence · Testimony ${p.evidence.T} · Forensic ${p.evidence.F} · Arcane ${p.evidence.A} · Chart ${p.evidence.C}`} />
@@ -1642,6 +1689,7 @@ const PLATE_ALT: Record<string, string> = {
 
 function EncounterPlate({ id }: { id: string }) {
   const alt = PLATE_ALT[id];
+  const [ready, setReady] = useState(false);
   if (!alt) return null;
   return (
     <figure
@@ -1655,7 +1703,9 @@ function EncounterPlate({ id }: { id: string }) {
         height={675}
         loading="lazy"
         decoding="async"
-        className="block h-full w-full object-cover"
+        className={`lh-plate-fade block h-full w-full object-cover ${ready ? "opacity-100" : "opacity-0"} transition-opacity duration-300`}
+        onLoad={() => setReady(true)}
+        ref={(el) => { if (el?.complete) setReady(true); }}
       />
     </figure>
   );
@@ -1967,13 +2017,14 @@ function Modals({
             {view && acceptedBeatKey !== beatKey ? (
             <div
               data-outcome-beat={view.formula?.startsWith("No roll") ? "none" : view.outcome}
-              className={`lh-outcome-beat ${outcomeBeatClass(view)}`}
+              data-result-beat={view.formula?.startsWith("No roll") ? undefined : view.outcome === "failure" ? "fail" : view.outcome}
+              className={`lh-outcome-beat ${outcomeBeatClass(view)} ${view.outcome === "full" ? "border border-copper/80" : view.outcome === "complicated" ? "lh-beat-complicated" : view.outcome === "failure" ? "lh-beat-fail" : ""}`}
             >
               <div className="flex items-center gap-2">
                 <span className="lh-beat-seal" aria-hidden="true">
                   {view.formula?.startsWith("No roll") ? "·" : view.outcome === "full" ? "✦" : view.outcome === "complicated" ? "◈" : "✕"}
                 </span>
-                <p className="font-display text-3xl leading-none text-parchment">
+                <p className={`font-display text-3xl leading-none text-parchment ${view.outcome === "failure" ? "lh-beat-fail-rule" : ""}`}>
                   {view.formula?.startsWith("No roll") ? "No test" : outcomeWord(view.outcome)}
                 </p>
               </div>
@@ -2050,13 +2101,14 @@ function Modals({
             ) : null}
             <div
               data-outcome-beat={view.formula?.startsWith("No roll") ? "none" : view.outcome}
-              className={`lh-outcome-beat ${outcomeBeatClass(view)}`}
+              data-result-beat={view.formula?.startsWith("No roll") ? undefined : view.outcome === "failure" ? "fail" : view.outcome}
+              className={`lh-outcome-beat ${outcomeBeatClass(view)} ${view.outcome === "full" ? "border border-copper/80" : view.outcome === "complicated" ? "lh-beat-complicated" : view.outcome === "failure" ? "lh-beat-fail" : ""}`}
             >
               <div className="flex items-center gap-2">
                 <span className="lh-beat-seal" aria-hidden="true">
                   {view.formula?.startsWith("No roll") ? "·" : view.outcome === "full" ? "✦" : view.outcome === "complicated" ? "◈" : "✕"}
                 </span>
-                <p className="font-display text-xs tracking-[0.16em] uppercase text-copper">
+                <p className={`font-display text-xs tracking-[0.16em] uppercase text-copper ${view.outcome === "failure" ? "lh-beat-fail-rule" : ""}`}>
                   {view.formula?.startsWith("No roll") ? "No test" : outcomeWord(view.outcome)}
                 </p>
               </div>
@@ -2156,7 +2208,7 @@ function Modals({
   if (m.kind === "market") {
     return (
       <Shell title="The market" onClose={() => go(closeModal)}>
-        {isDistrictLockedDown(game, SITE_BY_ID[p.site]?.area ?? "") ? <p className="text-sm text-copper">District Lockdown: +1s on Market goods</p> : null}
+        {isDistrictLockedDown(game, SITE_BY_ID[p.site]?.area ?? "") ? <p className="text-sm text-copper">District <TermPill id="lockdown">Lockdown</TermPill>: +1s on Market goods</p> : null}
         <div className="grid gap-2">
           {game.rows.market.map((id, i) => {
             const item = itemDef(id);
@@ -2243,6 +2295,7 @@ function Modals({
         <p>Reagents {p.reagents}. The price is on the button before anything is spent. A <TermPill id="ward">Ward</TermPill> can turn aside tonight's <TermPill id="omen">Omen</TermPill>.</p>
         <div className="grid gap-2">
           <Btn disabled={!wardWhy.enabled} onClick={() => go((g) => performRitual(g, "ward"))}>{wardWhy.label}</Btn>
+          <p className="text-sm text-parchment-dim"><TermPill id="cleanse">Cleanse</TermPill></p>
           <Btn disabled={!cleanseWhy.enabled} onClick={() => go((g) => performRitual(g, "cleanse"))}>{cleanseWhy.label}</Btn>
           <Btn disabled={!greatWhy.enabled} onClick={() => go((g) => performRitual(g, "great"))}>{greatWhy.label}</Btn>
         </div>

@@ -6,6 +6,7 @@ export function TermPill({ id, children }: { id: GlossaryTermId; children: React
     <button
       type="button"
       data-glossary-term={id}
+      data-glossary-pill={id}
       className="inline border-b border-dotted border-copper/80 bg-transparent p-0 font-inherit text-inherit"
       onClick={(e) => {
         e.preventDefault();

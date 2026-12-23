@@ -306,7 +306,7 @@ export const UNSETTLING_EVENTS: readonly UnsettlingEventDef[] = [
     title: "The Thirteenth Lamp",
     flavor: "Halfway down a lane you know has twelve gas-posts, a thirteenth burns pale blue. Beneath it stands a coat-collared stranger reading a folded sheet stamped with a neat Roman IX.",
     uniquePerRun: true,
-    plateId: "tc2",
+    plateId: "season-gasworks",
     trigger: { acts: [1, 2, 3], london: true, weatherIds: ["rain", "fog"], scope: ["street", "transit"] },
     press: {
       label: "Step close and read over his shoulder",
@@ -696,6 +696,205 @@ export const UNSETTLING_EVENTS: readonly UnsettlingEventDef[] = [
       },
     },
   },
+
+  {
+    id: "c1_parlour_auction",
+    title: "The Closed-Door Auction",
+    flavor: "Behind velvet curtains off Mount Street, a dozen gentlemen in evening dress bid in silence for a salt-crusted basalt shard marked with the Roman numeral IX. The auctioneer never speaks a single name aloud.",
+    uniquePerRun: true,
+    plateId: "mb1",
+    trigger: { acts: [1, 2, 3], london: true, districts: ["mayfair", "city"], scope: ["street", "district"] },
+    press: {
+      label: "Bid a sovereign to read the provenance card",
+      detail: "Press On · CHA + Deception, challenging (costs 1s). Full: +1 Arcane, +1 Testimony, +1 Deed. Complicated: +1 Arcane, −1s. Fail: +1 Infamy in Mayfair, −1s.",
+      cost: { s: 1 },
+      test: { stat: "CHA", skill: "deception", diff: 2 },
+      full: [R({ A: 1, T: 1, vp: 1, s: -1 })],
+      complicated: [R({ A: 1, s: -1 })],
+      failure: [R({ s: -1 }), { op: "infamy", area: "mayfair", n: 1 }],
+      prose: {
+        full: "You hold the shard's manifest just long enough to memorize the shipping house and the Belgravia patron before yielding the bid.",
+        complicated: "You catch the crate's origin port before a club steward politely eases you back toward the stair.",
+        failure: "Three gentlemen turn in unison. Your face is remembered at the door, and your shilling stays on the baize.",
+      },
+    },
+    steady: {
+      label: "Note the carriage crests from across the square",
+      detail: "Steady · Free → +1 Testimony.",
+      full: [R({ T: 1 })],
+      complicated: [],
+      failure: [],
+      prose: {
+        full: "You copy two ducal crests into your pocket-book by gaslight and slip away before the broughams roll.",
+        complicated: "You copy two ducal crests into your pocket-book by gaslight and slip away before the broughams roll.",
+        failure: "You copy two ducal crests into your pocket-book by gaslight and slip away before the broughams roll.",
+      },
+    },
+  },
+  {
+    id: "c2_red_chalk_door",
+    title: "Red Chalk on the Threshold",
+    flavor: "Someone has drawn a neat crimson chalk triangle on the lintel of a lodging-house where three dock-hands vanished last month. A saucer of ash sits cooling on the step.",
+    uniquePerRun: true,
+    plateId: "wc4",
+    trigger: { acts: [1, 2, 3], london: true, districts: ["whitechapel", "southwark", "docks"], scope: ["street", "transit"] },
+    press: {
+      label: "Scrub the mark with salt and wait in the alley",
+      detail: "Press On · WIL + Occult, standard. Full: −1 Terror, +1 Deed, +1 Arcane. Complicated: +1 Arcane, −1 Sanity. Fail: −1 Sanity, −1 Health.",
+      test: { stat: "WIL", skill: "occult", diff: 1 },
+      full: [R({ terror: -1, vp: 1, A: 1 })],
+      complicated: [R({ A: 1, sanity: -1, flat: true })],
+      failure: [R({ sanity: -1, health: -1, flat: true })],
+      prose: {
+        full: "The ash hisses cold under your salt; the watcher at the corner sees the broken sign and melts back into the fog.",
+        complicated: "The chalk smears like damp soot across your palm, leaving a cold ringing behind your eyes—yet the sign is spoiled.",
+        failure: "A shadow darts from the doorway and knocks your lantern aside; you strike the cobbles breathless as footsteps vanish.",
+      },
+    },
+    steady: {
+      label: "Warn the landlady and bar the shutters",
+      detail: "Steady · Free → +1 Sanity, +1 Standing here.",
+      full: [R({ sanity: 1 }), { op: "standing", n: 1 }],
+      complicated: [],
+      failure: [],
+      prose: {
+        full: "The landlady bolts the door and presses a warm mug of tea into your hands; one house sleeps safer tonight.",
+        complicated: "The landlady bolts the door and presses a warm mug of tea into your hands; one house sleeps safer tonight.",
+        failure: "The landlady bolts the door and presses a warm mug of tea into your hands; one house sleeps safer tonight.",
+      },
+    },
+  },
+  {
+    id: "c3_parish_roll_erased",
+    title: "The Erased Parish Roll",
+    flavor: "In the vestry vestment-book, nine lines of September burials have been scraped cleanly away with a penknife and overwritten in a clerk's neat hand: 'Removed by Fever — No Kin.'",
+    uniquePerRun: true,
+    plateId: "tc1",
+    trigger: { acts: [1, 2, 3], london: true, scope: ["street", "district"] },
+    press: {
+      label: "Take a pencil rubbing of the indented parchment",
+      detail: "Press On · INT + Forensics, standard. Full: +1 Forensic, +1 Testimony, +1 Deed. Complicated: +1 Forensic, −1 Hour. Fail: −1 Hour, −1 Sanity.",
+      test: { stat: "INT", skill: "forensics", diff: 1 },
+      full: [R({ F: 1, T: 1, vp: 1 })],
+      complicated: [R({ F: 1, hours: -1 })],
+      failure: [R({ hours: -1, sanity: -1, flat: true })],
+      prose: {
+        full: "Beneath the graphite, nine real names rise out of the parchment—every one of them lodged within a mile of a buried Covenant anchor.",
+        complicated: "The rubbing takes an hour by guttering taper, yielding three partial addresses near the river stairs.",
+        failure: "The vestry door latches behind you with a dry click; by the time you force the bolt, the candle is dead and your hands are shaking.",
+      },
+    },
+    steady: {
+      label: "Copy the clerk's signature and leave quietly",
+      detail: "Steady · Free → +1 Forensic.",
+      full: [R({ F: 1 })],
+      complicated: [],
+      failure: [],
+      prose: {
+        full: "The clerk's hand is unmistakable—the same copperplate slant that signs Threadneedle bills of lading.",
+        complicated: "The clerk's hand is unmistakable—the same copperplate slant that signs Threadneedle bills of lading.",
+        failure: "The clerk's hand is unmistakable—the same copperplate slant that signs Threadneedle bills of lading.",
+      },
+    },
+  },
+  {
+    id: "c4_drowned_stair_bell",
+    title: "The Bell Under the Quay",
+    flavor: "At dead low tide, a bronze hand-bell tolls three slow strokes from beneath the rotting pilings of Wapping Stairs—yet the water stands black and empty, and the tide is already turning two hours early.",
+    uniquePerRun: true,
+    plateId: "dl1",
+    trigger: { acts: [2, 3], london: true, districts: ["docks", "southwark"], scope: ["street", "transit"] },
+    press: {
+      label: "Climb down the wet iron ladder to look under the arch",
+      detail: "Press On · PER + Navigation, challenging. Full: +1 Arcane, +1 Reagent, +1 Deed. Complicated: +1 Reagent, −1 Health. Fail: −1 Health, −1 Sanity.",
+      test: { stat: "PER", skill: "navigation", diff: 2 },
+      full: [R({ A: 1, reagents: 1, vp: 1 })],
+      complicated: [R({ reagents: 1, health: -1, flat: true })],
+      failure: [R({ health: -1, sanity: -1, flat: true })],
+      prose: {
+        full: "Tied to an iron ring below the waterline you find a wax-sealed Covenant phial and a brass clapper etched with nine notches.",
+        complicated: "The slick rungs scrape your palms raw, but you haul up a dry tin of ritual chalk before the black surge hits.",
+        failure: "An icy wave slams the pilings and drags your coat under for a heart-stopping second before you claw back to the quay.",
+      },
+    },
+    steady: {
+      label: "Mark the early tide in your casebook and step back",
+      detail: "Steady · Free → +1 Sanity, +1 Chart.",
+      full: [R({ sanity: 1, C: 1 })],
+      complicated: [],
+      failure: [],
+      prose: {
+        full: "Two hours early on a neap tide—impossible by nature, and proof enough for your river charts.",
+        complicated: "Two hours early on a neap tide—impossible by nature, and proof enough for your river charts.",
+        failure: "Two hours early on a neap tide—impossible by nature, and proof enough for your river charts.",
+      },
+    },
+  },
+  {
+    id: "c5_black_envelope",
+    title: "The Black-Bordered Dispatch",
+    flavor: "A boy in a livery coat with no crest presses a heavy black-waxed envelope into your glove and vanishes into the crowd. Inside sits a crisp bank draft for five shillings and one line: 'Walk past the Ninth Hour and keep your breath.'",
+    uniquePerRun: true,
+    plateId: "sb1",
+    trigger: { acts: [2, 3], london: true, scope: ["street", "district"] },
+    press: {
+      label: "Pocket the draft and trace the bank's watermark",
+      detail: "Press On · Dark Bargain (Automatic): +5s, +1 Taint, +1 Testimony.",
+      full: [R({ s: 5, taint: 1, T: 1 })],
+      complicated: [],
+      failure: [],
+      prose: {
+        full: "The silver weighs heavier than ordinary coin, yet the Threadneedle watermark names the very counting-house bankrolling the Lodges.",
+        complicated: "The silver weighs heavier than ordinary coin, yet the Threadneedle watermark names the very counting-house bankrolling the Lodges.",
+        failure: "The silver weighs heavier than ordinary coin, yet the Threadneedle watermark names the very counting-house bankrolling the Lodges.",
+      },
+    },
+    steady: {
+      label: "Burn the draft over a brazier and hold your ground",
+      detail: "Steady · Free → +2 Sanity, +1 Deed.",
+      full: [R({ sanity: 2, vp: 1 })],
+      complicated: [],
+      failure: [],
+      prose: {
+        full: "The bank paper curls to grey ash over a chestnut-seller's coals. Whoever watches from the cabs knows you cannot be bought.",
+        complicated: "The bank paper curls to grey ash over a chestnut-seller's coals. Whoever watches from the cabs knows you cannot be bought.",
+        failure: "The bank paper curls to grey ash over a chestnut-seller's coals. Whoever watches from the cabs knows you cannot be bought.",
+      },
+    },
+  },
+  {
+    id: "c6_colony_manifest",
+    title: "The Ninth-Hour Manifest",
+    flavor: "On a foreign customs wharf, a crate stencilled 'BRITISH MUSEUM — FRAGILE' leaks dry desert salt across the planks. Its wax bill of lading is signed not by a curator, but by 'The Ninth Hour, London.'",
+    uniquePerRun: true,
+    plateId: "eu1",
+    trigger: { acts: [1, 2, 3], abroad: true, scope: ["street", "district", "transit", "abroad"] },
+    press: {
+      label: "Pry a slat and switch the bill of lading",
+      detail: "Press On · INT + Investigation, challenging. Full: +1 Chart, +1 Arcane, +2 Deeds. Complicated: +1 Chart, −1 Sanity. Fail: −1 Sanity, −1s bribe.",
+      test: { stat: "INT", skill: "investigation", diff: 2 },
+      full: [R({ C: 1, A: 1, vp: 2 })],
+      complicated: [R({ C: 1, sanity: -1, flat: true })],
+      failure: [R({ sanity: -1, s: -1, flat: true })],
+      prose: {
+        full: "You divert the cursed crate to a bonded quarantine shed and pocket the Covenant's London berth schedule.",
+        complicated: "Inside the slat lies a basalt seal that makes your teeth ache; you copy the ship's berth and hammer the wood shut.",
+        failure: "A harbour clerk spots your knife; it costs a shilling to wave him off while the crate is swung aboard the London packet.",
+      },
+    },
+    steady: {
+      label: "Copy the steamer's arrival berth at West India Docks",
+      detail: "Steady · Free → +1 Chart, +1 Deed.",
+      full: [R({ C: 1, vp: 1 })],
+      complicated: [],
+      failure: [],
+      prose: {
+        full: "You log the steamer's name, draft, and West India berth—London will be waiting when she docks.",
+        complicated: "You log the steamer's name, draft, and West India berth—London will be waiting when she docks.",
+        failure: "You log the steamer's name, draft, and West India berth—London will be waiting when she docks.",
+      },
+    },
+  },
 ];
 
 export const UNSETTLING_BY_ID = Object.fromEntries(UNSETTLING_EVENTS.map((e) => [e.id, e]));
@@ -844,6 +1043,9 @@ export function debugTriggerUnsettlingEvent(g0: Game, eventId: string): Game {
   g.modal = null;
   g.pending = null;
   openUnsettlingEvent(g, ev);
+  const ledger = ledgerOf(g);
+  ledger.lastEventDay = g.day;
+  writeLedger(g, ledger);
   return g;
 }
 
@@ -853,7 +1055,9 @@ export function recordUnsettlingResolution(g: Game, eventId: string, outcome: st
   const ledger = ledgerOf(g);
   ledger.seen[ev.id] = g.day;
   ledger.lastEventDay = g.day;
-  ledger.history = [...ledger.history, { day: g.day, id: ev.id, title: ev.title, outcome }].slice(-12);
+  const key = `${ev.id}:${g.day}`;
+  const prior = ledger.history.filter((h) => `${h.id}:${h.day}` !== key);
+  ledger.history = [...prior, { day: g.day, id: ev.id, title: ev.title, outcome }].slice(-12);
   writeLedger(g, ledger);
 }
 

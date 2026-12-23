@@ -669,8 +669,10 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <option value="comet">The Comet of '56</option>
               <option value="freeze">The Thames Freeze</option>
               <option value="dissolution">The Parliament Dissolution</option>
+              <option value="equinox">The Equinox Gale</option>
+              <option value="ninebells">The Fog of Nine Bells</option>
             </select>
-            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.411 Helpers</p>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.412 Helpers</p>
             <label className="block text-sm">
               Unsettling event
               <select className={field} aria-label="Unsettling event" value={unsettlingId} onChange={(e) => setUnsettlingId(e.target.value)}>
@@ -702,6 +704,48 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
             </button>
             <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetSeason(g, "dissolution"))}>
               Set Season: Dissolution
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSeason(g, "equinox"))}>
+              Set Season: Equinox Gale
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSeason(g, "ninebells"))}>
+              Set Season: Fog of Nine Bells
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugSetTerror(g, 10))}>
+              Terror = 10
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugTriggerUnsettlingEvent(g, "c1_parlour_auction"))}>
+              Trigger Closed-Door Auction
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugTriggerUnsettlingEvent(g, "c2_red_chalk_door"))}>
+              Trigger Red Chalk Door
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugTriggerUnsettlingEvent(g, "c3_parish_roll_erased"))}>
+              Trigger Erased Parish Roll
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugTriggerUnsettlingEvent(g, "c4_drowned_stair_bell"))}>
+              Trigger Bell Under the Quay
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugTriggerUnsettlingEvent(g, "c5_black_envelope"))}>
+              Trigger Black-Bordered Dispatch
+            </button>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugTriggerUnsettlingEvent(g, "c6_colony_manifest"))}>
+              Trigger Ninth-Hour Manifest
+            </button>
+            <button
+              type="button"
+              className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40"
+              disabled={!live}
+              onClick={() => {
+                try {
+                  const seat = pageSeatId();
+                  localStorage.removeItem(seat ? `londonhorror.guidedDay1.hidden.${seat}` : "londonhorror.guidedDay1.hidden");
+                } catch {
+                  /* ignore */
+                }
+              }}
+            >
+              Reset Guided First Day
             </button>
             <p className="font-display text-xs tracking-[0.16em] text-copper">Preview Ending</p>
             <div className="grid grid-cols-2 gap-2">

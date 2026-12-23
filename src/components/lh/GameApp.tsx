@@ -52,11 +52,12 @@ import { Instructions } from "@/components/lh/Instructions";
 import { SoundToggles } from "@/components/lh/SoundToggles";
 import { bindAudioUnlock, playSfx, setMusicContext } from "@/game/sound";
 import { WithEvidence, readLedger, shillings } from "@/components/lh/EvidenceNote";
+import { Asset3D } from "@/components/lh/Asset3D";
 
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.411";
+const VER = "1.412";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -407,7 +408,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -631,7 +632,7 @@ export function GameApp() {
       deeds: game.result.scores[0]?.total ?? pl?.vp ?? 0,
       day: game.day,
       act: game.act,
-      highlights: ledgerOf(game).history.slice(-3).map((h) => `Day ${h.day} — ${h.title}`),
+      highlights: [...new Map(ledgerOf(game).history.map((h) => [`${h.day}:${h.id}`, `Day ${h.day} — ${h.title}`])).values()].slice(-3),
     };
     writeKeepsake(rec);
     setKeepsake(rec);
@@ -1071,7 +1072,10 @@ export function GameApp() {
         <div className="lh-damask-veil" />
         <div className="fog-band pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-fog/20 to-transparent" />
         <div className="relative z-10 w-full max-w-xl text-center">
-          <p className="font-display text-xs tracking-[0.42em] text-copper">SPRING 1856</p>
+          <div className="lh-lantern-halo mx-auto mb-3 flex justify-center">
+            <Asset3D src="/assets/3d/gas-lantern-lit.webp" alt="Watchman's gas-lantern" asset="gas-lantern" className="h-24 w-auto sm:h-32" />
+          </div>
+          <p className="font-display text-xs tracking-[0.42em] text-copper">AUTUMN 1856</p>
           <h1 className="mt-4 font-display text-5xl leading-none text-parchment sm:text-6xl">London Horror v{VER}</h1>
           {view === "title"
             ? [draftNote, ...dropped].filter((text, i, all): text is string => !!text && all.indexOf(text) === i).map((text) => (
@@ -1302,6 +1306,14 @@ export function GameApp() {
               className="block aspect-[16/9] w-full object-cover"
             />
           </figure>
+          <div className="lh-lantern-halo mb-4 flex justify-center">
+            <Asset3D
+              src={res.tier === "triumph" || res.tier === "pyrrhic" || res.veil ? "/assets/3d/gas-lantern-lit.webp" : "/assets/3d/gas-lantern-low.webp"}
+              alt="Watchman's gas-lantern"
+              asset="gas-lantern"
+              className="h-24 w-auto sm:h-32"
+            />
+          </div>
           <p className="font-display text-xs tracking-[0.32em] text-copper">{res.kicker ?? (res.defeat ? "THE STARS ARE RIGHT" : res.veil ? "THE VEIL HOLDS" : "THE NINTH NIGHT")}</p>
           <h1 className="mt-2 font-display text-4xl text-parchment">{res.title ?? (res.defeat ? "London Goes Dark" : "The Lantern Held")}</h1>
           {endingTagline ? (
@@ -1343,6 +1355,9 @@ export function GameApp() {
                     <p className="mt-3 border-t border-copper pt-3 font-display text-xl" data-vp-rule="" data-final-vp={String(s.total)}>{s.total} Deeds</p>
                     <p data-ending-deeds="" className="mt-1 text-sm">Personal Deeds {pl?.vp ?? s.total} · Milestones {pl ? unlockedDeedTiers(pl).map((on, i) => on ? [10, 20, 30][i] : null).filter(Boolean).join("/") || "none" : "none"} · Total {s.total}</p>
                     <p className="mt-1 font-display text-3xl italic leading-tight" data-final-rank="">{s.rank === "Survived, but the fog remembers you" ? "Survivor" : s.rank}</p>
+                    <div className="mt-3 flex justify-end">
+                      <Asset3D src="/assets/3d/wax-seal.webp" alt="Dark-wax seal" asset="wax-seal" className="h-10 w-10 sm:h-12 sm:w-12" />
+                    </div>
                   </article>
                 );
               })}
@@ -2122,7 +2137,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
               <p className={`mt-1 text-sm ${agreed ? "text-copper" : "text-[#cbbca4]"}`}>{bandHint}</p>
             </div>
             <div className="mt-3 flex gap-2 sm:hidden">
-              {([["boons", "Boons (8)"], ["banes", "Banes (8)"], ["summary", "Summary"]] as const).map(([id, label]) => (
+              {([["boons", "Boons (10)"], ["banes", "Banes (10)"], ["summary", "Summary"]] as const).map(([id, label]) => (
                 <button key={id} type="button" className={`min-h-11 flex-1 border px-2 font-display text-sm ${mobileTemperTab === id ? "border-copper bg-[#cbbca4] text-[#1f1a16]" : "border-[#5b5044] text-[#cbbca4]"}`} onClick={() => setMobileTemperTab(id)}>
                   {label}
                 </button>
@@ -2143,6 +2158,15 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                   Continue to Training →
                 </button>
               </div>
+            </div>
+            <div data-traits-footer="" className="sticky bottom-0 z-20 mt-4 border-t border-copper/50 bg-[#171411] p-3 sm:hidden">
+              {mobileTemperTab === "boons" ? (
+                <button type="button" className="min-h-11 w-full bg-copper px-4 font-display text-ink" onClick={() => setMobileTemperTab("banes")}>Next: Banes</button>
+              ) : mobileTemperTab === "banes" ? (
+                <button type="button" className="min-h-11 w-full bg-copper px-4 font-display text-ink" onClick={() => setMobileTemperTab("summary")}>Next: Summary</button>
+              ) : (
+                <button type="button" disabled={!temperOk} className="min-h-11 w-full bg-copper px-4 font-display text-ink disabled:opacity-40" onClick={() => go((g) => draftStep(g, "train"))}>Continue</button>
+              )}
             </div>
           </section>
         ) : null}
@@ -2241,8 +2265,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                   <p className="italic text-[#3a3129]">{activeProf.name} · Portrait {roman}</p>
                 </div>
                 <div className="flex items-start gap-2">
-                  <div className="lh-wax-seal is-compact sm:hidden" aria-hidden="true" />
-                  <div className="lh-wax-seal hidden sm:block" aria-hidden="true" />
+                  <Asset3D src="/assets/3d/wax-seal.webp" alt="Dark-wax seal" asset="wax-seal" className="h-10 w-10 sm:h-12 sm:w-12" fallback={<div className="lh-wax-seal" aria-hidden="true" />} />
                   <div className="lh-mat-parchment w-20">
                     <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="aspect-[3/4] w-full object-cover object-top" />
                   </div>

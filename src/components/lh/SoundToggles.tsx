@@ -12,12 +12,12 @@ export function SoundToggles() {
   const ambience = packed[1] === "1";
   const music = packed[2] === "1";
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
+    <div className="flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2">
       <button
         type="button"
         aria-label="Sound"
         aria-pressed={sound}
-        className="min-h-11 border border-line px-3 font-display text-sm text-parchment"
+        className="min-h-11 whitespace-nowrap border border-line px-2 sm:px-3 font-display text-xs sm:text-sm text-parchment"
         onClick={() => {
           const next = !sound;
           setAudioPrefs({ sound: next, ambience: next ? ambience : false });
@@ -32,7 +32,7 @@ export function SoundToggles() {
             type="button"
             aria-label="Ambience"
             aria-pressed={ambience}
-            className="min-h-11 border border-line px-3 font-display text-sm text-parchment"
+            className="min-h-11 whitespace-nowrap border border-line px-2 sm:px-3 font-display text-xs sm:text-sm text-parchment"
             onClick={() => {
               const next = !ambience;
               setAudioPrefs({ ambience: next });
@@ -45,7 +45,7 @@ export function SoundToggles() {
             type="button"
             aria-label="Music"
             aria-pressed={music}
-            className="min-h-11 border border-line px-3 font-display text-sm text-parchment"
+            className="min-h-11 whitespace-nowrap border border-line px-2 sm:px-3 font-display text-xs sm:text-sm text-parchment"
             onClick={() => {
               const next = !music;
               setAudioPrefs({ music: next });

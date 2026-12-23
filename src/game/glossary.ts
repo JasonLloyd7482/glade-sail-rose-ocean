@@ -8,7 +8,12 @@ export type GlossaryTermId =
   | "commission"
   | "pressure"
   | "succession"
-  | "familiar_face";
+  | "familiar_face"
+  | "deeds"
+  | "cleanse"
+  | "taint"
+  | "lockdown"
+  | "veiled_truth";
 
 export interface GlossaryEntry {
   id: GlossaryTermId;
@@ -67,6 +72,31 @@ export const GLOSSARY: Record<GlossaryTermId, GlossaryEntry> = {
     term: "Familiar Face",
     text: "One of four recurring Londoners on the map. Visit once a day for a favour—and watch their manner, for some hide a Stance.",
   },
+  deeds: {
+    id: "deeds",
+    term: "Deeds",
+    text: "Undeniable proof entered into London's ledger. Reach 10, 20, and 30 Deeds for permanent milestones, or Call in a Deed (−3 Deeds, once per Act) in a crisis.",
+  },
+  cleanse: {
+    id: "cleanse",
+    term: "Cleanse",
+    text: "A ritual effort to clear an Infested or Corrupted site, pushing back the Covenant's grip and easing Terror.",
+  },
+  taint: {
+    id: "taint",
+    term: "Taint",
+    text: "Corruption clinging to an investigator from dark bargains or forbidden relics. High Taint sharpens Horror checks and shades your ending.",
+  },
+  lockdown: {
+    id: "lockdown",
+    term: "Lockdown",
+    text: "When 2 of 3 sites in a district Worsen, authorities and dread tighten the quarter: travel slows and Peril rises until a site is Cleansed.",
+  },
+  veiled_truth: {
+    id: "veiled_truth",
+    term: "Veiled Truth",
+    text: "A hidden fragment of the Covenant's real design uncovered through clues and investigation. Revealing it weakens the Ninth Night rite.",
+  },
 };
 
 export const GLOSSARY_LIST: readonly GlossaryEntry[] = [
@@ -80,4 +110,9 @@ export const GLOSSARY_LIST: readonly GlossaryEntry[] = [
   GLOSSARY.pressure,
   GLOSSARY.succession,
   GLOSSARY.familiar_face,
+  GLOSSARY.deeds,
+  GLOSSARY.cleanse,
+  GLOSSARY.taint,
+  GLOSSARY.lockdown,
+  GLOSSARY.veiled_truth,
 ];

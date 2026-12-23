@@ -1395,7 +1395,7 @@ function rampParam(param: AudioParam, value: number, audio: AudioContext) {
   const now = audio.currentTime;
   param.cancelScheduledValues(now);
   param.setValueAtTime(param.value, now);
-  param.linearRampToValueAtTime(value, now + 0.45);
+  param.linearRampToValueAtTime(value, now + 0.65);
 }
 
 function stopAmbience() {
@@ -1509,6 +1509,13 @@ function startAmbience() {
     dreadGain.gain.value = 0;
     dread.connect(dreadGain);
     dreadGain.connect(master);
+    const dreadB = audio.createOscillator();
+    dreadB.type = "triangle";
+    dreadB.frequency.value = 82.4;
+    const dreadBGain = audio.createGain();
+    dreadBGain.gain.value = 0;
+    dreadB.connect(dreadBGain);
+    dreadBGain.connect(master);
     const dreadLfo = audio.createOscillator();
     dreadLfo.frequency.value = 0.35;
     const dreadDepth = audio.createGain();
@@ -1527,6 +1534,7 @@ function startAmbience() {
     lampB.start();
     draft.start();
     dread.start();
+    dreadB.start();
     dreadLfo.start();
 
     const apply = () => {
@@ -1538,25 +1546,28 @@ function startAmbience() {
       const storm = weatherId === "storm";
       rampParam(rumbleGain.gain, storm ? 0.012 : 0, audio);
       rampParam(rumbleDepth.gain, storm && !reducedMotion() ? 0.006 : 0, audio);
-      const docks = districtNow === "docks";
-      const lamps = districtNow === "mayfair" || districtNow === "city";
-      const alleys = districtNow === "whitechapel" || districtNow === "southwark";
-      rampParam(hornGain.gain, docks ? 0.008 : 0, audio);
-      rampParam(tideGain.gain, docks ? 0.006 : 0, audio);
-      rampParam(tideDepth.gain, docks && !reducedMotion() ? 0.003 : 0, audio);
-      rampParam(lampAGain.gain, lamps ? 0.006 : 0, audio);
-      rampParam(lampBGain.gain, lamps ? 0.003 : 0, audio);
-      rampParam(draftGain.gain, alleys ? 0.008 : 0, audio);
+      const river = districtNow === "docks" || districtNow === "southwark";
+      const bells = districtNow === "city" || districtNow === "whitechapel";
+      const quiet = districtNow === "mayfair" || (districtNow !== "docks" && districtNow !== "southwark" && districtNow !== "city" && districtNow !== "whitechapel");
+      rampParam(hornGain.gain, river ? 0.008 : 0, audio);
+      rampParam(tideGain.gain, river ? 0.006 : 0, audio);
+      rampParam(tideDepth.gain, river && !reducedMotion() ? 0.003 : 0, audio);
+      rampParam(lampAGain.gain, bells ? 0.018 : quiet ? 0.004 : 0.006, audio);
+      rampParam(lampBGain.gain, bells ? 0.012 : quiet ? 0.002 : 0.003, audio);
+      rampParam(draftGain.gain, quiet ? 0.006 : 0.008, audio);
       if (terrorNow >= 12) {
         dreadLfo.frequency.value = 0.42;
-        rampParam(dreadGain.gain, 0.016, audio);
+        rampParam(dreadGain.gain, 0.028, audio);
+        rampParam(dreadBGain.gain, 0.014, audio);
         rampParam(dreadDepth.gain, reducedMotion() ? 0 : 0.006, audio);
-      } else if (terrorNow >= 10) {
+      } else if (terrorNow >= 8) {
         dreadLfo.frequency.value = 0.35;
-        rampParam(dreadGain.gain, 0.011, audio);
+        rampParam(dreadGain.gain, 0.018, audio);
+        rampParam(dreadBGain.gain, 0.010, audio);
         rampParam(dreadDepth.gain, reducedMotion() ? 0 : 0.004, audio);
       } else {
         rampParam(dreadGain.gain, 0, audio);
+        rampParam(dreadBGain.gain, 0, audio);
         rampParam(dreadDepth.gain, 0, audio);
       }
     };
@@ -1564,7 +1575,7 @@ function startAmbience() {
     ambience = {
       apply,
       stop: () => {
-        const nodes: AudioNode[] = [src, rumbleSrc, tideSrc, rumbleLfo, tideLfo, horn, lampA, lampB, draft, dread, dreadLfo, filter, weatherGain, rumbleFilter, rumbleGain, rumbleDepth, hornGain, tideFilter, tideGain, tideDepth, lampAGain, lampBGain, draftGain, dreadGain, dreadDepth, master];
+        const nodes: AudioNode[] = [src, rumbleSrc, tideSrc, rumbleLfo, tideLfo, horn, lampA, lampB, draft, dread, dreadB, dreadLfo, filter, weatherGain, rumbleFilter, rumbleGain, rumbleDepth, hornGain, tideFilter, tideGain, tideDepth, lampAGain, lampBGain, draftGain, dreadGain, dreadBGain, dreadDepth, master];
         for (const node of nodes) {
           try {
             if ("stop" in node && typeof (node as OscillatorNode).stop === "function") (node as OscillatorNode).stop();
@@ -1627,9 +1638,18 @@ export function unlockAudio(): void {
     const audio = ensureCtx();
     if (!audio) return;
     unlocked = true;
-    if (audio.state === "suspended") void audio.resume();
-    syncAmbience();
-    if (prefs.sound && prefs.music && typeof document !== "undefined" && !document.hidden) applyMusicMode(0.15, 1.2);
+    const startAll = () => {
+      if (audio.state !== "running") return;
+      syncAmbience();
+      if (prefs.sound && prefs.music && typeof document !== "undefined" && !document.hidden) {
+        applyMusicMode(0.15, 1.2);
+      }
+    };
+    if (audio.state === "running") {
+      startAll();
+    } else if (audio.state === "suspended") {
+      void audio.resume().then(startAll).catch(() => {});
+    }
   } catch {
     /* missing or throwing Web Audio stays silent */
   }
@@ -1638,14 +1658,22 @@ export function unlockAudio(): void {
 export function bindAudioUnlock() {
   if (unlockBound || typeof window === "undefined") return;
   unlockBound = true;
-  const once = () => {
+  const events = ["pointerdown", "click", "keydown", "touchstart"] as const;
+  const detach = () => {
+    for (const ev of events) window.removeEventListener(ev, onGesture, true);
+  };
+  const onGesture = () => {
     unlockAudio();
-    window.removeEventListener("pointerdown", once);
-    window.removeEventListener("keydown", once);
+    if (ctx && ctx.state === "running") {
+      detach();
+    } else if (ctx && ctx.state === "suspended") {
+      void ctx.resume().then(() => {
+        if (ctx?.state === "running") detach();
+      }).catch(() => {});
+    }
   };
   try {
-    window.addEventListener("pointerdown", once, { once: true });
-    window.addEventListener("keydown", once, { once: true });
+    for (const ev of events) window.addEventListener(ev, onGesture, { capture: true, passive: true });
     document.addEventListener("visibilitychange", onVis);
   } catch {
     /* ignore */

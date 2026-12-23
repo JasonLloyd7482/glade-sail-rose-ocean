@@ -505,7 +505,7 @@ export const MANUAL_PAGES: ManualPage[] = [
   taught({
     id: 19,
     title: "1856 Prologue, Unsettling Events, Synergies & Caseboard",
-    note: "New story, events, synergies, and tools added in Edition v1.411.",
+    note: "New story, events, synergies, and tools added with the Autumn 1856 prologue.",
     sections: [
       {
         heading: "Prologue: Autumn 1856",
@@ -546,6 +546,29 @@ export const MANUAL_PAGES: ManualPage[] = [
       {
         heading: "Caseboard, Lockdown Risk & Self-Teaching Deeds",
         text: "The top-bar Caseboard drawer shows scenario leads, the Deeds gap to 30, live Threat Clocks, 2/3 Worsened — Lockdown Risk, revealed Familiar Faces, and recent Unsettling Events. The Deeds popover lists how to earn Deeds, the 10/20/30 milestone perks, and why Call in a Deed is ready or locked.",
+      },
+    ],
+  }),
+  taught({
+    id: 20,
+    title: "Brass, Wax & Deeper Shadows — 1856 Craft & Expanded Callings",
+    note: "New craft, expanded Callings, atmosphere, seasons, and Covenant events added in Edition v1.412.",
+    sections: [
+      {
+        heading: "Tabletop Craft & Map Marks",
+        text: "The Watchman's Gas-Lantern stands on the Title and Ending frames. The Matte Dark-Wax Seal stamps Casebook Folios and Call in a Deed. The Turned-Brass Investigator Pawn marks your active district. Reachable travel sites and any active Breach or Omen carry a quiet gaslamp spotlight. Living Ink Scars — chalk wards, soot blotches, and red-wax lockdown marks — etch onto districts over the run.",
+      },
+      {
+        heading: "Expanded Callings (10 Boons & 10 Banes Each)",
+        text: "Every one of the 21 Callings now offers 10 Boons and 10 Banes tailored to its Victorian craft and vulnerabilities.",
+      },
+      {
+        heading: "Guided First Day & Tap-Any-Term Glossary",
+        text: "On Day 1 a non-locking soft-spotlight banner points you toward the Opening Commission, Deeds, and Caseboard. Hide guide dismisses it in one tap. Clickable dotted-underline glossary terms include Deeds, Terror, Peril, Ward, Cleanse, Taint, Lockdown, Veiled Truth, and more.",
+      },
+      {
+        heading: "Adaptive Atmosphere, New Seasons & Covenant Events",
+        text: "The ambient soundscape follows Weather, Terror, and District. Two new 1856 Seasons arrive: The Equinox Gale and The Fog of Nine Bells. At Terror 10 or higher, certain Journal words strike through in the ink. The Unsettling Events deck now holds 24 cards anchored to The Covenant of the Ninth Hour.",
       },
     ],
   }),

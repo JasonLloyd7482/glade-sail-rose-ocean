@@ -9,12 +9,15 @@ export const WAVE_A_PLATE_ALT: Record<string, string> = {
   "season-freeze": "Jagged slabs of dark ice lock the frozen Thames beneath the stone arches of London Bridge while motionless dark-coated Victorian figures stand far out on the ice facing the fog.",
   "season-parliament": "The gothic silhouette of the Houses of Parliament and Westminster Bridge rises from swirling Thames mist at dusk, every window pitch black save one pale candle in a high turret.",
   "chronicle-masthead": "A soot-ink Victorian woodcut engraving of the 1856 London skyline across the Thames, showing Westminster spires, stone bridge arches, sailing barges, and St Paul's dome.",
+  gale: "A serene lady in a modest high-collared black lace mourning gown sits calmly in three-quarter profile, eyes lowered, beside a blank calling card in a candlelit salon, while the gilt mirror shows her seated in the same chair, gaunter and hollow-eyed, staring coldly out at the viewer with a faint, too-still smile.",
 };
 
-export const SEASON_PLATE_ID: Partial<Record<NonNullable<Game["season"]>, "season-gasworks" | "season-freeze" | "season-parliament">> = {
+export const SEASON_PLATE_ID: Partial<Record<NonNullable<Game["season"]>, "season-gasworks" | "season-freeze" | "season-parliament" | "gale">> = {
   gas: "season-gasworks",
   freeze: "season-freeze",
   dissolution: "season-parliament",
+  equinox: "gale",
+  ninebells: "season-gasworks",
 };
 
 export const STATS: Stat[] = ["STR", "CHA", "LOR", "PER", "INT", "WIL"];

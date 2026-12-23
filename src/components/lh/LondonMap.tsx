@@ -1,6 +1,7 @@
 import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, hasSetAsideEncounter, isDistrictLockedDown, isDistrictLockdownRisk, lampSites, livingScarsForSite, moonMark, plans, resumeEncounter, streetFrame, travelLabelFor } from "@/game/engine";
 import { faceAtSite, faceBadgeStatus } from "@/game/faces";
 import { TermPill } from "@/components/lh/GlossarySheet";
+import { Asset3D } from "@/components/lh/Asset3D";
 import { AREA_NAME, LONDON, STATE_LABEL, TYPE_LABEL } from "@/game/labels";
 import { lampOf, moodName, stateEffect, SITE_STREET, STREET } from "@/game/map-lamps";
 import { ANTAGONISTS, MANIFESTS, SITES } from "@/game/world";
@@ -64,8 +65,9 @@ export function LondonMap({
 
   return (
     <CrowdStrips>
-    <div className={`lh-table ${dusk ? "is-dusk" : ""}`} data-london-map="" data-oak="" data-dusk={dusk ? "1" : "0"} data-dread={dread}>
-      <div className="lh-sheet">
+    <div className={`lh-table lh-tilt-3d ${dusk ? "is-dusk" : ""}`} data-london-map="" data-oak="" data-dusk={dusk ? "1" : "0"} data-dread={dread}>
+      <div className="lh-sheet relative">
+        <div className="lh-thames-mist" aria-hidden="true" />
         <div className={`lh-weather is-${game.weather.id}`} data-weather-layer={game.weather.id} aria-hidden="true" />
         <p className="lh-compass" aria-hidden="true">
           N
@@ -247,6 +249,9 @@ function District({
           const faceStance = face ? faceBadgeStatus(game.faces?.byId[face.id]) : null;
           const lamped = lamps.has(s.id);
           const pulsed = mapPulse?.siteId === s.id ? mapPulse.kind : "";
+          const threat = !!rt?.manifestation || game.omenSite === s.id;
+          const travelSpot = lamps.has(s.id);
+          const worsened = rt?.state === "blighted" || rt?.state === "infested" || rt?.state === "corrupted" || rt?.state === "abandoned";
           return (
             <button
               key={s.id}
@@ -259,10 +264,15 @@ function District({
               data-site-scars={scars.length ? scars.join(",") : undefined}
               data-living-scars={livingScars.length ? livingScars.join(",") : undefined}
               data-face-site={face?.id}
+              data-gaslamp-spotlight={threat ? "threat" : travelSpot ? "travel" : undefined}
               aria-pressed={on}
-              className={`lh-site ${on ? "is-on" : ""} ${here ? "is-here" : ""} ${lamped ? "lh-map-lamp" : ""} ${travelOpen && lamped ? "is-travel" : ""} ${pulsed === "ward" ? "lh-pulse-ward" : ""} ${pulsed === "breach" ? "lh-pulse-breach" : ""}`}
+              className={`lh-site ${on ? "is-on" : ""} ${here ? "is-here" : ""} ${lamped ? "lh-map-lamp" : ""} ${travelOpen && lamped ? "is-travel" : ""} ${pulsed === "ward" ? "lh-pulse-ward" : ""} ${pulsed === "breach" ? "lh-pulse-breach" : ""} ${travelSpot || threat ? "lh-gaslamp-spot" : ""}`}
               onClick={() => onFocus({ kind: "site", id: s.id })}
             >
+              {here ? <Asset3D src="/assets/3d/investigator-pawn.webp" alt="" asset="investigator-pawn" className="pointer-events-none absolute -top-2 right-1 h-8 w-auto sm:h-10" /> : null}
+              {rt?.ward ? <i data-ink-scar="ward" aria-hidden="true" className="lh-ink-scar lh-ink-ward" /> : null}
+              {worsened ? <i data-ink-scar="worsened" aria-hidden="true" className="lh-ink-scar lh-ink-worsened" /> : null}
+              {locked ? <i data-ink-scar="lockdown" aria-hidden="true" className="lh-ink-scar lh-ink-lockdown" /> : null}
               <i className="lh-lamp" data-lamp={lamp} aria-hidden="true" />
               {game.omenSite === s.id ? <i className="lh-omen-seal" aria-label="Omen watches this site" /> : null}
               {face ? <i className="lh-face-dot" aria-hidden="true" /> : null}

@@ -854,6 +854,14 @@ function applyV1406StartTraits(g: Game, p: Player) {
   if (p.traits.includes("br-enemies")) markInfamy(g, p, "city");
   if (p.traits.includes("sr-jealousy")) markInfamy(g, p, "southwark");
   if (p.traits.includes("ar-name")) markInfamy(g, p, "mayfair");
+  if (hasTrait(p, "of-pension")) p.shillings = Math.max(1, p.shillings - 1);
+  if (hasTrait(p, "nv-publisher")) p.shillings = Math.max(1, p.shillings - 1);
+  if (hasTrait(p, "ap-vial")) p.reagents += 1;
+  if (hasTrait(p, "ag-watchers")) markInfamy(g, p, "mayfair");
+  if (hasTrait(p, "sg-excise2")) markInfamy(g, p, "docks");
+  if (hasTrait(p, "rp-editor")) markInfamy(g, p, "city");
+  if (hasTrait(p, "sr-stalker")) markInfamy(g, p, "southwark");
+  if (hasTrait(p, "ar-bailiff")) markInfamy(g, p, "mayfair");
   if (p.traits.includes("sr-locket")) {
     const salts = p.items.find((i) => i.id === "salts");
     if (salts) salts.uses = Math.max(salts.uses, 3);
@@ -1096,7 +1104,7 @@ function useCallingArtNow(g0: Game): Game {
     p.flags.push(`art-buff:vicar:${g.day}`);
     g.notice = "Vesper Benediction. +1 Sanity, and +2 to tonight's Night Roll.";
   } else if (def.callingId === "occultist") {
-    if (p.reagents >= 1) p.reagents -= 1;
+    if (p.reagents >= 1) { p.reagents -= 1; noteReagentSpent(g, p); }
     else addTaint(g, p, 1);
     p.flags.push(`art-buff:occultist:${g.day}`);
     g.notice = "Chalk Reckoning. Advantage on the next Occult, Ancient, Ward, or Banish test today.";
@@ -1553,6 +1561,9 @@ function payLodging(g: Game, p: Player): number {
   if (s.populous && st !== "abandoned" && st !== "infested" && st !== "corrupted") {
     let due = 1;
     if (p.traits.includes("sm-wharf") && areaOf(p.site) === "docks") due = 0;
+    if (hasTrait(p, "hs-smell") && areaOf(p.site) === "mayfair") due += 1;
+    if (hasTrait(p, "br-templedues") && (areaOf(p.site) === "city" || areaOf(p.site) === "mayfair")) due += 1;
+    if (hasTrait(p, "kp-keyring") && s.type === "society") due += 1;
     if (due) loseMoney(p, due);
     return due;
   }
@@ -1652,7 +1663,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.411",
+    displayVersion: "1.412",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -2183,7 +2194,9 @@ const FREEZE_LINE = "Season: The Thames Freeze. Icebound ferries add +1 Hour to 
 const DISSOLUTION_LINE = "Season: The Parliament Dissolution. Society and Institution sites begin the run Tense (+1 Peril on Hostile cards there). In return, election patronage pays +2s whenever you gain Standing in Mayfair or The City, and choosing the Deeds reward on a completed Commission pays +1 extra Deeds.";
 const FREEZE_OPEN = "January, 1856. The Thames Freeze. The river has locked from London Bridge to Wapping, and the pack-ice makes every ferry crawl.";
 const DISSOLUTION_OPEN = "May, 1856. The Parliament Dissolution. Writs are out across Westminster, and every parlour is taut as wire.";
-const OPENING_LINES = [SPRING_LINE, CORDON_LINE, BANKS_LINE, FROST_LINE, GAS_LINE, CHOLERA_OPEN, COMET_OPEN, FREEZE_OPEN, DISSOLUTION_OPEN];
+const EQUINOX_OPEN = "September, 1856. The Equinox Gale drives the Thames tide over the stairs at Wapping, and every chimney-pot in Southwark rattles like bone.";
+const NINEBELLS_OPEN = "October, 1856. The Fog of Nine Bells. Nine parish belfries struck together at dusk though no ringer held a rope, and the mist has not lifted since.";
+const OPENING_LINES = [SPRING_LINE, CORDON_LINE, BANKS_LINE, FROST_LINE, GAS_LINE, CHOLERA_OPEN, COMET_OPEN, FREEZE_OPEN, DISSOLUTION_OPEN, EQUINOX_OPEN, NINEBELLS_OPEN];
 
 function openingLine(g: Game) {
   if (g.season === "cordon") return CORDON_LINE;
@@ -2194,6 +2207,8 @@ function openingLine(g: Game) {
   if (g.season === "comet") return COMET_OPEN;
   if (g.season === "freeze") return FREEZE_OPEN;
   if (g.season === "dissolution") return DISSOLUTION_OPEN;
+  if (g.season === "equinox") return EQUINOX_OPEN;
+  if (g.season === "ninebells") return NINEBELLS_OPEN;
   return SPRING_LINE;
 }
 function syncOpeningLine(g: Game) {
@@ -2383,6 +2398,28 @@ export function seasonCard(season: Game["season"]) {
       stateRule: "Dissolved Parliament: Society & Institution sites start Tense (+1 Peril on Hostile cards); Standing in Mayfair/City pays +2s; Commission Deeds pick +1 Deeds.",
     };
   }
+  if (season === "equinox") {
+    return {
+      name: "Season: The Equinox Gale",
+      month: "September 1856",
+      rule: "Equinox Gale: Travel between river districts (Docks & Limehouse, Southwark) costs +1 Hour on foot unless riding a cab; Ward and Cleanse tests at Port sites gain +1.",
+      dawn: "The Equinox Gale howls off the estuary: river-district walks cost +1 Hour (cabs ignore), while Ward & Cleanse at Port sites gain +1.",
+      stamp: "The Equinox Gale",
+      state: "Gale",
+      stateRule: "Equinox Gale: river-district walks +1 Hour; Ward & Cleanse at Port sites +1.",
+    };
+  }
+  if (season === "ninebells") {
+    return {
+      name: "Season: The Fog of Nine Bells",
+      month: "October 1856",
+      rule: "Fog of Nine Bells: Thick Fog lingers +1 day when rolled; Willpower and Occult tests at Sacred sites gain +1, but failing a Night Roll adds +1 extra Terror once per Act.",
+      dawn: "The Fog of Nine Bells hangs over the spires: Thick Fog lasts +1 day, Sacred-site Willpower/Occult tests gain +1, and the first failed Night Roll each Act adds +1 Terror.",
+      stamp: "The Fog of Nine Bells",
+      state: "Nine Bells",
+      stateRule: "Fog of Nine Bells: Thick Fog +1 day; Sacred Willpower/Occult +1; first failed Night Roll each Act +1 Terror.",
+    };
+  }
   return null;
 }
 
@@ -2451,7 +2488,7 @@ function assignSeason(g: Game, season?: Game["season"]) {
   } else if (season === "banks") {
     g.season = "banks";
     applyBanks(g);
-  } else if (season === "frost" || season === "gas" || season === "cholera" || season === "comet" || season === "freeze" || season === "dissolution") {
+  } else if (season === "frost" || season === "gas" || season === "cholera" || season === "comet" || season === "freeze" || season === "dissolution" || season === "equinox" || season === "ninebells") {
     g.season = season;
   } else delete g.season;
   if (g.season === "dissolution") applyDissolutionStart(g);
@@ -2459,7 +2496,7 @@ function assignSeason(g: Game, season?: Game["season"]) {
 }
 
 function drawSeason(g: Game) {
-  const seasons = ["cordon", "banks", "frost", "gas", "cholera", "comet", "freeze", "dissolution"] as const;
+  const seasons = ["cordon", "banks", "frost", "gas", "cholera", "comet", "freeze", "dissolution", "equinox", "ninebells"] as const;
   const rolled = pick(g.seed, seasons);
   g.seed = rolled.seed;
   assignSeason(g, rolled.item);
@@ -2570,6 +2607,7 @@ function boot(g: Game): Game {
   for (const pl of g.players) knownToPeelers(g, pl);
   drawSeason(g);
   if (g.season === "frost" && g.weather.id === "clear") g.weather.daysLeft += 1;
+  if (g.season === "ninebells" && g.weather.id === "fog") g.weather.daysLeft += 1;
   if (!g.blocTension?.active) drawBlocTension(g);
   return g;
 }
@@ -3508,11 +3546,19 @@ function legCost(g: Game, p: Player, type: RouteType, cab: boolean, from = "", t
     const weatherHour = !cab && (w === "rain" || w === "fog") && !has(p, "weather_hours") && !p.traits.includes("sm-iron") && !(vtId(g) === "H3-steps" && insideWhitechapel);
     const cordonHour = payCordon && !cab && g.season === "cordon" && !!from && !!to && areaOf(from) !== "docks" && areaOf(to) === "docks";
     const frostHour = !cab && g.season === "frost" && !!from && !!to && ((areaOf(from) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(to))) || (areaOf(to) === "southwark" && ["whitechapel", "mayfair", "docks", "city"].includes(areaOf(from))));
+    const equinoxHour = !cab && g.season === "equinox" && !!from && !!to && ((areaOf(from) === "docks" || areaOf(from) === "southwark" || areaOf(to) === "docks" || areaOf(to) === "southwark") && areaOf(from) !== areaOf(to));
+    const roofFree = !cab && hasTrait(p, "ur-roof") && !p.flags.includes(`ur-roof:${g.act}`) && !!from && !!to && ((areaOf(from) === "whitechapel" && areaOf(to) === "southwark") || (areaOf(from) === "southwark" && areaOf(to) === "whitechapel"));
+    const fogboat = !cab && hasTrait(p, "sg-fogboat") && (w === "fog" || w === "smog") && !p.flags.includes(`sg-fogboat:${g.act}`);
+    const cabtail = cab && hasTrait(p, "ag-cabtail") && p.flags.includes(`moved-today:${g.day}`) && !p.flags.includes(`ag-cabtail:${g.day}`);
     const frozenCrossing = !cab && g.season === "freeze" && !!from && !!to && ((from === "L-DL3" && (to === "L-SB1" || to === "L-DL1")) || (to === "L-DL3" && (from === "L-SB1" || from === "L-DL1")));
     if (frozenCrossing) {
       h = 1;
       fare = 0;
-    } else if (weatherHour || cordonHour || frostHour) h += 1;
+    } else if (fogboat && weatherHour) {
+      /* Blind-Fog Rowing ignores the weather hour */
+    } else if (weatherHour || cordonHour || frostHour || equinoxHour) h += 1;
+    if (roofFree) h = 0;
+    if (cabtail) h = 0;
     if (!cab && from && to && areaOf(from) !== areaOf(to) && (isDistrictLockedDown(g, areaOf(from)) || isDistrictLockedDown(g, areaOf(to)))) h += 1;
     if (!cab && p.flags.includes("dist-walk") && from && to && areaOf(from) === "southwark" && areaOf(to) !== "southwark") h += 1;
     if (!cab && p.traits.includes("br-gout") && from && to && isLondon(areaOf(from)) && isLondon(areaOf(to)) && areaOf(from) !== areaOf(to)) h += 1;
@@ -3558,6 +3604,8 @@ function legCost(g: Game, p: Player, type: RouteType, cab: boolean, from = "", t
     /* peril later */
   }
   if (vtId(g) === "G4-customs" && to && !isLondon(areaOf(to)) && siteOf(to).type === "port") fare += 1;
+  if (hasTrait(p, "sm-barge") && from && areaOf(from) === "docks" && (type === "river" || (type === "walk" && cab))) fare += 1;
+  if (hasTrait(p, "cp-manifest") && to && !isLondon(areaOf(to))) fare += 1;
   return { h, fare, hazard: type === "expedition" };
 }
 
@@ -3740,6 +3788,21 @@ function confirmTravelNow(g0: Game, siteId: string, cab: boolean, stopShort: boo
   }
   if (p.flags.includes("tide")) p.flags = p.flags.filter((f) => f !== "tide");
   if (p.flags.includes("cheap_ticket")) p.flags = p.flags.filter((f) => f !== "cheap_ticket");
+  if (areaOf(p.site) !== areaOf(use.site) && !p.flags.includes(`moved-today:${g.day}`)) p.flags.push(`moved-today:${g.day}`);
+  if (!cab && hasTrait(p, "ur-roof") && !p.flags.includes(`ur-roof:${g.act}`) && ((areaOf(p.site) === "whitechapel" && areaOf(use.site) === "southwark") || (areaOf(p.site) === "southwark" && areaOf(use.site) === "whitechapel"))) {
+    p.flags.push(`ur-roof:${g.act}`);
+  }
+  if (!cab && hasTrait(p, "sg-fogboat") && (g.weather.id === "fog" || g.weather.id === "smog") && !p.flags.includes(`sg-fogboat:${g.act}`)) {
+    p.flags.push(`sg-fogboat:${g.act}`);
+  }
+  if (cab && hasTrait(p, "ag-cabtail") && p.flags.includes(`moved-today:${g.day}`) && !p.flags.includes(`ag-cabtail:${g.day}`)) {
+    p.flags.push(`ag-cabtail:${g.day}`);
+  }
+  if (!cab && hasTrait(p, "dl-heels") && (g.weather.id === "rain" || g.weather.id === "fog") && p.shillings >= 2 && !p.flags.includes(`dl-heels:${g.day}`)) {
+    p.flags.push(`dl-heels:${g.day}`);
+    loseMoney(p, 1);
+    log(g, "Silk Slippers on Cobbles: −1s.");
+  }
   p.site = use.site;
   if (cab && g.sites[use.site]?.manifestation && itemUses(p, "cane") > 0 && itemUses(p, "pass") > 0) {
     p.flags.push(`syn-cab-cane:${g.day}:${use.site}`);
@@ -4137,7 +4200,7 @@ function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, c
   if (!test) {
     return { tested: false as const, score: 0, forYou: [] as string[], against: [] as string[], peril: 0, perilLines: [] as string[], penalties: [] as string[], adv, dis, strain: false };
   }
-  const broken = explainScore(g, p, test.stat, test.skill, { lead, force: approach.id === "force", ward: approach.id === "ward", hazard: ctx.type === "hazard", human: humanFaced(g, ctx), encounter: ctx.type === "encounter", confront: ctx.type === "confront" || ctx.type === "antagonist", cleanse: ctx.type === "ritual" && ctx.ritual === "cleanse", horror: ctx.type === "horror", friendly: category === "friendly", hire: false, imp: ctx.type === "imp", calm: ctx.type === "calm", ritual: ctx.type === "ritual", face: ctx.type === "face", evade: approach.id === "evade" });
+  const broken = explainScore(g, p, test.stat, test.skill, { lead, force: approach.id === "force", ward: approach.id === "ward", hazard: ctx.type === "hazard", human: humanFaced(g, ctx), encounter: ctx.type === "encounter", confront: ctx.type === "confront" || ctx.type === "antagonist", cleanse: ctx.type === "ritual" && ctx.ritual === "cleanse", horror: ctx.type === "horror", friendly: category === "friendly", hire: false, imp: ctx.type === "imp", calm: ctx.type === "calm", ritual: ctx.type === "ritual", face: ctx.type === "face", evade: approach.id === "evade", search: ctx.type === "site", omen: approach.id === "ward" || g.omenSite === p.site, event: !!(ctx as { unsettlingId?: string }).unsettlingId || ctx.type === "encounter", breach: (ctx.type === "confront" || ctx.type === "horror") && !!manifest(g) });
   const peri = explainPeril(g, p, test.diff, {
     category,
     stat: test.stat,
@@ -4414,6 +4477,7 @@ export function cast(g0: Game, approachId: string, lead: boolean, stance: FightS
     if (artBuff(p, "keeper", g.day) && (test.skill === "intimidation" || test.skill === "mesmerism" || modal.ctx.type === "calm")) consumeArtBuff(p, "keeper", g.day);
     consumePart3ArtPlus(p, test.stat, test.skill, modal.ctx, approach);
     if (p.traits.includes("of-quarter") && test.skill === "survival" && (modal.ctx.type === "hazard" || modal.ctx.type === "encounter") && !p.flags.includes(`of-quarter:${g.act}`)) p.flags.push(`of-quarter:${g.act}`);
+    consumeV1412RollFlags(g, p, test.stat, test.skill, modal.ctx);
     if (p.traits.includes("md-trance") && p.flags.includes(`night-fail:${g.day - 1}`) && !p.flags.includes(`md-trance-done:${g.day}`)) p.flags.push(`md-trance-done:${g.day}`);
     if (p.flags.includes("brandy-1")) p.flags = p.flags.filter((f) => f !== "brandy-1");
     const omenReady = `watch-omen-ready:${p.site}:${g.day}`;
@@ -4825,7 +4889,12 @@ function applyOutcome(
       const bite = man && outcome === "failure" ? man.horror : man && outcome === "complicated" ? Math.ceil(man.horror / 2) : 0;
       if (bite) {
         const before = p.sanity;
-        hurt(g, p, 0, bite);
+        let loss = bite;
+        if (hasTrait(p, "kp-warder") && g.terror >= 8 && !p.flags.includes(`kp-warder:${g.act}`)) {
+          p.flags.push(`kp-warder:${g.act}`);
+          loss = Math.max(0, loss - 1);
+        }
+        hurt(g, p, 0, loss);
         const lost = before - p.sanity;
         if (lost) {
           const alone = lost > bite ? ` (the card lists −${bite}; being alone adds ${lost - bite})` : "";
@@ -5407,6 +5476,7 @@ function applyBatch2AfterTest(g: Game, p: Player, approach: Approach, outcome: "
     notes.push("Whispers at the Dispensary: +1 Infamy.");
     log(g, "Whispers at the Dispensary: +1 Infamy.");
   }
+  applyV1412FullSuccess(g, p, approach, outcome, ctx, notes);
   if (p.traits.includes("md-veil") && siteOf(p.site).type === "society" && !p.flags.includes("face-peeked") && outcome !== "failure") {
     p.flags.push("face-peeked");
     gainEv(g, p, "T", 1);
@@ -5443,6 +5513,11 @@ function settleConfront(g: Game, outcome: "full" | "complicated" | "failure", ap
       }
     }
     if (p.traits.includes("sr-understudy") && !p.flags.includes("sr-change-act")) p.flags.push("sr-change-act");
+    if (hasTrait(p, "sr-wing") && (areaOf(stood) === "southwark" || areaOf(stood) === "mayfair") && !p.flags.includes(`sr-wing:${g.act}`)) {
+      p.flags.push(`sr-wing:${g.act}`);
+      p.hours += 1;
+      notes.push("Stage-Door Exit: +1 Hour.");
+    }
     const where = siteOf(p.site).name;
     return { prose: nxt ? `You leave it holding the street, and come out at ${where}.` : "There is nowhere to slip. It does not strike.", notes };
   }
@@ -6203,7 +6278,7 @@ function batch2TraitScoreMods(
   return delta;
 }
 
-function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { lead?: boolean; force?: boolean; ward?: boolean; hazard?: boolean; human?: boolean; encounter?: boolean; confront?: boolean; cleanse?: boolean; horror?: boolean; friendly?: boolean; hire?: boolean; imp?: boolean; calm?: boolean; ritual?: boolean; face?: boolean; evade?: boolean }) {
+function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { lead?: boolean; force?: boolean; ward?: boolean; hazard?: boolean; human?: boolean; encounter?: boolean; confront?: boolean; cleanse?: boolean; horror?: boolean; friendly?: boolean; hire?: boolean; imp?: boolean; calm?: boolean; ritual?: boolean; face?: boolean; evade?: boolean; search?: boolean; omen?: boolean; event?: boolean; breach?: boolean }) {
   const lines: string[] = [];
   let score = p.stats[stat];
   lines.push(`${stat} ${score}`);
@@ -6573,6 +6648,10 @@ function explainScore(g: Game, p: Player, stat: Stat, skill?: SkillId, opt?: { l
   const part3Against: string[] = [];
   score += part3TraitScoreMods(g, p, stat, skill, opt ?? {}, part3For, part3Against);
   lines.push(...part3For, ...part3Against);
+  const v1412For: string[] = [];
+  const v1412Against: string[] = [];
+  score += v1412TraitScoreMods(g, p, stat, skill, { ...(opt ?? {}), search: (opt as { search?: boolean } | undefined)?.search, omen: (opt as { omen?: boolean } | undefined)?.omen, event: (opt as { event?: boolean } | undefined)?.event, breach: (opt as { breach?: boolean } | undefined)?.breach }, v1412For, v1412Against);
+  lines.push(...v1412For, ...v1412Against);
   if (g.lastLead && !g.lastLead.consumed && p.site === g.lastLead.siteId && (skill === "investigation" || opt?.confront || opt?.horror)) {
     score += 1;
     lines.push(`Last Lead (${g.lastLead.fallenName}) +1`);
@@ -7054,7 +7133,15 @@ function advanceNightNow(g0: Game, depth = 0): Game {
             lines.push(`${p.name} has shelter at ${siteOf(p.site).name}. The board marks it ${STATE_LABEL[stName]}. The night's tax does not land.${bed}${hurtBed ? " A recovery is offered." : " Nothing is left to mend."}`);
           } else if (hurtBed) lines.push(`${p.name} sleeps safe from the night's tax.${bed} A recovery is offered.`);
           else lines.push(`${p.name} sleeps safe from the night's tax.${bed} Nothing is left to mend.`);
-          if (p.traits.includes("ar-portrait") && areaOf(p.site) === "mayfair" && g.terror >= 8) {
+          if (hasTrait(p, "kp-echoes") && siteOf(p.site).type === "necropolis" && p.reagents === 0) {
+          hurt(g, p, 0, 1);
+          lines.push(`${p.name}: Bedlam Echoes. Ending the day at a Necropolis costs 1 Sanity.`);
+        }
+        if (hasTrait(p, "md-shiver") && siteOf(p.site).type === "necropolis" && !p.flags.includes(`reagent-spent:${g.day}`)) {
+          hurt(g, p, 0, 1);
+          lines.push(`${p.name}: Chill of the Dead. Ending the day at a Necropolis costs 1 Sanity.`);
+        }
+        if (p.traits.includes("ar-portrait") && areaOf(p.site) === "mayfair" && g.terror >= 8) {
             hurt(g, p, 0, 1);
             lines.push(`${p.name}: The Watching Ancestor. Safe lodging in Mayfair still costs 1 Sanity.`);
           }
@@ -7063,6 +7150,18 @@ function advanceNightNow(g0: Game, depth = 0): Game {
         const beforeH = p.health;
         const beforeS = p.sanity;
         hurt(g, p, isolated(g, p) ? 1 : 0, (g.weather.id === "drizzle" ? 2 : 1) + (p.traits.includes("nv-insomnia") ? 1 : 0));
+        if (hasTrait(p, "ur-boots") && (g.weather.id === "clear" || g.season === "frost" || g.season === "freeze")) {
+          hurt(g, p, 1, 0);
+          lines.push(`${p.name}: Thin-Soled Boots. Ending the night outdoors costs 1 extra Health.`);
+        }
+        if (hasTrait(p, "kp-echoes") && siteOf(p.site).type === "necropolis" && p.reagents === 0) {
+          hurt(g, p, 0, 1);
+          lines.push(`${p.name}: Bedlam Echoes. Ending the day at a Necropolis costs 1 Sanity.`);
+        }
+        if (hasTrait(p, "md-shiver") && siteOf(p.site).type === "necropolis" && !p.flags.includes(`reagent-spent:${g.day}`)) {
+          hurt(g, p, 0, 1);
+          lines.push(`${p.name}: Chill of the Dead. Ending the day at a Necropolis costs 1 Sanity.`);
+        }
         if (p.traits.includes("nv-insomnia")) log(g, `${p.name}: The Unfinished Chapter. Exposed sleep costs 1 extra Sanity.`);
         const tax = [`−${beforeS - p.sanity} Sanity`];
         if (beforeH !== p.health) tax.unshift(`−${beforeH - p.health} Health`);
@@ -7199,6 +7298,10 @@ function advanceNightNow(g0: Game, depth = 0): Game {
       let rose = "";
       if (terror) {
         rose = addTerror(g, 1, "Something watched you sleep.");
+        if (g.season === "ninebells" && !g.flags.includes(`ninebells-fail:${g.act}`)) {
+          g.flags.push(`ninebells-fail:${g.act}`);
+          rose = `${rose} ${addTerror(g, 1, "The Fog of Nine Bells.")}`.trim();
+        }
         g.quietStreak = 0;
         for (const p of g.players) if (p.traits.includes("dreams") && face <= 5) hurt(g, p, 0, 1);
       } else if (!dream) g.quietStreak += 1;
@@ -7860,12 +7963,19 @@ export function nightTelegram(g: Game): TelegramLine[] {
         ? "The fog sits heavier on the eaves, and the city has begun to listen."
         : "The gas-lamps still hold the dark back, for tonight.";
   const ended = [...ordered, { heading: "The city", text: closer }];
-  if (!lost.length) return ended;
+  const seenTelegram = new Set<string>();
+  const dedupedTelegram = ended.filter((line) => {
+    const key = `${line.heading.trim()}\n${line.text.trim()}`;
+    if (seenTelegram.has(key)) return false;
+    seenTelegram.add(key);
+    return true;
+  });
+  if (!lost.length) return dedupedTelegram;
   const names = lost.map((p) => p.name).join(", ");
   const text = lost
     .map((p) => (p.atSea ? `Fell at sea on Night ${g.day}.` : `Fell at ${siteOf(p.site).name} on Night ${g.day}.`))
     .join(" ");
-  return [{ heading: `LOST TONIGHT: ${names}`, text }, ...ended];
+  return [{ heading: `LOST TONIGHT: ${names}`, text }, ...dedupedTelegram];
 }
 
 export function debugJump(g0: Game, day: number, phase: "dawn" | "day" | "night"): Game {
@@ -8036,10 +8146,10 @@ export function debugWeather(g0: Game, id: string): Game {
 export function debugSeason(g0: Game, id: string): Game {
   const g = clone(g0);
   if (g.screen !== "play" || !g.players.length) return g0;
-  const next = id === "cordon" || id === "banks" || id === "frost" || id === "gas" || id === "cholera" || id === "comet" || id === "freeze" || id === "dissolution" ? id : undefined;
+  const next = id === "cordon" || id === "banks" || id === "frost" || id === "gas" || id === "cholera" || id === "comet" || id === "freeze" || id === "dissolution" || id === "equinox" || id === "ninebells" ? id : undefined;
   assignSeason(g, next);
   if (g.modal?.kind === "dawn") {
-    const lines = g.modal.lines.filter((l) => l !== CORDON_DAWN && l !== BANKS_DAWN && l !== FROST_DAWN && l !== GAS_DAWN && l !== CHOLERA_LINE && l !== COMET_LINE && l !== FREEZE_LINE && l !== DISSOLUTION_LINE);
+    const lines = g.modal.lines.filter((l) => l !== CORDON_DAWN && l !== BANKS_DAWN && l !== FROST_DAWN && l !== GAS_DAWN && l !== CHOLERA_LINE && l !== COMET_LINE && l !== FREEZE_LINE && l !== DISSOLUTION_LINE && l !== "The Equinox Gale howls off the estuary: river-district walks cost +1 Hour (cabs ignore), while Ward & Cleanse at Port sites gain +1." && l !== "The Fog of Nine Bells hangs over the spires: Thick Fog lasts +1 day, Sacred-site Willpower/Occult tests gain +1, and the first failed Night Roll each Act adds +1 Terror.");
     pushSeasonDawn(g, lines);
     g.modal = { ...g.modal, lines };
     if (g.dawnPaper && g.dawnPaper.day === g.day) g.dawnPaper = { day: g.day, lines: [...lines] };
@@ -8802,6 +8912,7 @@ function applyDawn(g: Game): string[] {
       const same = w.item.id === g.weather.id;
       g.weather = { id: w.item.id, daysLeft: w.item.days };
       if (g.season === "frost" && g.weather.id === "clear") g.weather.daysLeft += 1;
+      if (g.season === "ninebells" && g.weather.id === "fog") g.weather.daysLeft += 1;
       lines.push(same ? lingerLine(w.item.id) : `The weather turns: ${w.item.name}.`);
     }
   }
@@ -8896,6 +9007,18 @@ function applyDawn(g: Game): string[] {
         lines.push(named);
         log(g, named);
       }
+    }
+    if (hasTrait(p, "in-ledger") && g.terror >= 8 && p.shillings > 0) {
+      loseMoney(p, 1);
+      const ledgerLine = `${p.name}: Missing Evidence Ledger. Pays 1s to private informants. Purse ${p.shillings}s.`;
+      lines.push(ledgerLine);
+      log(g, ledgerLine);
+    }
+    if ((g.day === 4 || g.day === 7) && hasTrait(p, "vc-tithe") && p.shillings >= 3) {
+      loseMoney(p, 1);
+      const tithe = `${p.name}: Empty Poor-Box. Gives 1s to the parish. Purse ${p.shillings}s.`;
+      lines.push(tithe);
+      log(g, tithe);
     }
     if (p.traits.includes("in-widow") && (g.day === 1 || g.day === 4 || g.day === 7)) {
       let pension: string;
@@ -9380,6 +9503,11 @@ function beginSite(g: Game): Game {
   let cost = s.actionHours + waitingRoomHour(p, s);
   if (rt.slots.length >= s.slots) cost += 1;
   if (siteUsedToday(p) || p.hours < paidHours(g, cost, p)) return g;
+  if (hasTrait(p, "sc-specs") && (g.weather.id === "rain" || g.weather.id === "fog") && p.shillings >= 2 && !p.flags.includes(`sc-specs:${g.day}`)) {
+    p.flags.push(`sc-specs:${g.day}`);
+    loseMoney(p, 1);
+    log(g, `${p.name}: Misted Spectacles. First Search of the day costs 1s for dry lamp-wick.`);
+  }
   let approaches = s.approaches.map((a) => ({ ...a }));
   if (p.site === "L-TC1" && p.loan > 0) {
     approaches = [
@@ -10129,6 +10257,13 @@ export function rest(g0: Game, which: "health" | "sanity"): Game {
   if (p.companion?.id === "margaret") n += 2;
   if (which === "health" && vtId(g) === "G2-ration") n += 1;
   if (which === "sanity" && vtId(g) === "G3-tonic") n += 1;
+  if (which === "health" && hasTrait(p, "hs-suture") && !p.flags.includes(`hs-suture:${g.act}`)) {
+    p.flags.push(`hs-suture:${g.act}`);
+    n += 1;
+  }
+  if (which === "health" && hasTrait(p, "sg-saltburn") && (g.weather.id === "clear" || g.season === "frost" || g.season === "freeze")) n = Math.max(0, n - 1);
+  if (which === "sanity" && hasTrait(p, "in-desk") && g.terror >= 10 && safeHere(g, p)) n = Math.max(0, n - 1);
+  if (which === "sanity" && hasTrait(p, "nv-lamp") && p.hours <= 2) n = Math.max(0, n - 1);
   let scurvy = false;
   let kitNote = "";
   if (which === "health") {
@@ -10249,6 +10384,10 @@ export function itemPrice(g: Game, id: string): number {
   if (p.flags.includes("art-aristocrat-credit")) cost = Math.max(0, cost - 1);
   if (isDistrictLockedDown(g, areaOf(p.site))) cost += 1;
   if (p.flags.includes("deed-tier:2")) cost = Math.max(1, cost - 1);
+  if (hasTrait(p, "ur-parlour") && areaOf(p.site) === "mayfair") cost += 1;
+  if (hasTrait(p, "kp-keyring") && siteOf(p.site).type === "society") cost += 1;
+  if (hasTrait(p, "hs-board") && areaOf(p.site) === "city") cost += 1;
+  if (hasTrait(p, "aq-bidder") && areaOf(p.site) === "city") cost += 1;
   return cost;
 }
 
@@ -10276,6 +10415,9 @@ export function reagentCost(g: Game): number {
   if (p.traits.includes("ag-burn") && (g.infamy[areaOf(p.site)]?.[p.id] ?? 0) >= 2) cost += 1;
   if (vtId(g) === "H4-ticket" && areaOf(p.site) === "city") cost += 1;
   if (isDistrictLockedDown(g, areaOf(p.site))) cost += 1;
+  if (hasTrait(p, "hs-board") && areaOf(p.site) === "city") cost += 1;
+  if (hasTrait(p, "kp-keyring") && siteOf(p.site).type === "society") cost += 1;
+  if (hasTrait(p, "aq-bidder") && areaOf(p.site) === "city") cost += 1;
   return cost;
 }
 
@@ -10567,6 +10709,7 @@ export function performRitual(g0: Game, kind: "ward" | "cleanse" | "great"): Gam
   if (kind === "ward") {
     const paid = takeHours(g, p, quote.hours);
     p.reagents -= quote.reagent;
+    noteReagentSpent(g, p);
     badBatch(g, p);
     log(g, `${p.name} spends ${paid} hour on the Ward. Hours left ${p.hours}.`);
     if (strong(p, "s_reagent_heal")) heal(p, 1, 0, g.day);
@@ -11239,7 +11382,7 @@ export function syncDeedMilestones(
         }
       }
       const msg = `Milestone reached — ${m.name} (${m.threshold} Deeds): ${m.perk}.`;
-      log(g, `${pl.name}: ${msg}`);
+      if (!g.log.some((entry) => entry.text.includes(msg))) log(g, `${pl.name}: ${msg}`);
       journal(g, pl, msg);
       pendingMilestoneNotices.push(msg);
     }
@@ -11927,6 +12070,7 @@ function settleFaceFork(g: Game, id: string): Game {
   } else if (id === "face-break") {
     if (p.reagents < 1) return g;
     p.reagents -= 1;
+    noteReagentSpent(g, p);
     rec.stance = "steadfast";
     rec.resolved = true;
     addTerror(g, -1, "The hold is broken.");
@@ -12306,6 +12450,136 @@ function holdsWhispering(p: Player) {
   return p.relics.some((id) => !!relicDef(id)?.whispering) || p.items.some((i) => !!itemDef(i.id)?.whispering);
 }
 
+
+function v1412TraitScoreMods(
+  g: Game,
+  p: Player,
+  stat: Stat,
+  skill: SkillId | undefined,
+  opts: {
+    force?: boolean;
+    ward?: boolean;
+    hazard?: boolean;
+    encounter?: boolean;
+    confront?: boolean;
+    cleanse?: boolean;
+    horror?: boolean;
+    friendly?: boolean;
+    face?: boolean;
+    search?: boolean;
+    omen?: boolean;
+    event?: boolean;
+    breach?: boolean;
+  },
+  forYou: string[],
+  against: string[],
+): number {
+  const site = siteOf(p.site);
+  const siteState = g.sites[p.site]?.state ?? site.start;
+  const area = areaOf(p.site);
+  const dark = afterDark(p) || g.flags.includes("lamplit");
+  const confront = !!opts.confront || !!opts.horror || !!opts.force;
+  const search = !!opts.search;
+  const lodging = safeHere(g, p) || site.type === "institution";
+  let delta = 0;
+  const plus = (label: string, n = 1) => { delta += n; forYou.push(`${label} (+${n})`); };
+  const minus = (label: string, n = 1) => { delta -= n; against.push(`${label} (−${n})`); };
+
+  if (hasTrait(p, "sm-ballast") && stat === "STR" && (opts.hazard || g.weather.id === "storm" || g.season === "equinox")) plus("Ballast-Hauler's Footing");
+  if (hasTrait(p, "sm-lighter") && skill === "intimidation" && confront && (site.type === "port" || site.type === "rookery") && !p.flags.includes(`sm-lighter:${g.act}`)) plus("Lighterman's Shoulder");
+  if (hasTrait(p, "sm-knuckles") && skill === "etiquette" && site.type === "society") minus("Split Knuckles");
+  if (hasTrait(p, "dl-fan") && skill === "deception" && (site.type === "society" || site.type === "institution")) plus("Language of the Fan");
+  if (hasTrait(p, "dl-chaperone") && skill === "stealth" && p.hours <= 2 && area === "mayfair") minus("Eagle-Eyed Chaperone");
+  if (hasTrait(p, "in-constable") && skill === "streetwise" && search && isLondon(area) && !p.flags.includes(`in-constable:${g.day}`)) plus("Beat Constable's Tip");
+  if (hasTrait(p, "ur-whistle") && stat === "PER" && site.type === "rookery" && isolated(g, p)) plus("Rookery Whistle-Code");
+  if (hasTrait(p, "ur-parlour") && skill === "etiquette" && site.type === "society") minus("Shown the Tradesmen's Door");
+  if (hasTrait(p, "of-volley") && skill === "firearms" && (confront || opts.breach)) plus("Alma Volley Discipline");
+  if (hasTrait(p, "of-mapcase") && skill === "navigation" && (!isLondon(area) || site.type === "port")) plus("Crimean Map-Case");
+  if (hasTrait(p, "of-cough") && skill === "stealth" && (g.weather.id === "fog" || g.weather.id === "smog")) minus("Sebastopol Winter Cough");
+  if (hasTrait(p, "ag-ledger") && skill === "deception" && (site.type === "society" || area === "city") && !p.flags.includes(`ag-ledger:${g.act}`)) plus("Blackmail Pocket-Book");
+  if (hasTrait(p, "ag-trust") && stat === "CHA" && (opts.friendly || opts.face)) minus("Trusts No One");
+  if (hasTrait(p, "kp-tincture") && skill === "medicine" && lodging) plus("Measured Tincture");
+  if (hasTrait(p, "hs-autopsy") && skill === "forensics" && (site.type === "necropolis" || site.type === "institution")) plus("Post-Mortem Eye");
+  if (hasTrait(p, "cp-helm") && skill === "navigation" && (g.weather.id === "rain" || g.weather.id === "storm" || g.season === "equinox")) plus("Storm-Helm Grip");
+  if (hasTrait(p, "cp-quarterdeck") && skill === "intimidation" && (site.type === "port" || !isLondon(area))) plus("Quarterdeck Voice");
+  if (hasTrait(p, "cp-salt") && skill === "forensics" && (site.type === "institution" || site.type === "society")) minus("Salt-Bitten Fingers");
+  if (hasTrait(p, "ap-distill") && skill === "occult" && (opts.ward || opts.cleanse)) plus("Cold-Still Precision");
+  if (hasTrait(p, "ap-stain") && skill === "etiquette" && (site.type === "society" || site.type === "sacred")) minus("Sulfur-Stained Apron");
+  if (hasTrait(p, "ap-glass") && stat === "STR" && confront) minus("Brittle Glassware");
+  if (hasTrait(p, "sc-palimpsest") && skill === "ancient" && (site.type === "institution" || !isLondon(area))) plus("Palimpsest Reader");
+  if (hasTrait(p, "sc-footnote") && stat === "INT" && search && !p.flags.includes(`sc-footnote:${g.act}`)) plus("Cross-Referenced Footnote");
+  if (hasTrait(p, "sc-chalk") && skill === "streetwise" && (site.type === "rookery" || site.type === "port")) minus("Library-Bound Habit");
+  if (hasTrait(p, "vc-bell") && stat === "WIL" && (site.type === "sacred" || g.season === "ninebells")) plus("Sanctuary Bell");
+  if (hasTrait(p, "vc-vestry") && skill === "investigation" && (site.type === "sacred" || site.type === "necropolis")) plus("Parish Vestry Key");
+  if (hasTrait(p, "vc-collar") && skill === "deception") minus("Marked by the Collar");
+  if (hasTrait(p, "oc-chalk") && skill === "occult" && (opts.ward || opts.omen)) plus("Salt-and-Chalk Line");
+  if (hasTrait(p, "oc-dowsing") && stat === "PER" && (siteState === "infested" || siteState === "corrupted")) plus("Hazel Dowsing-Twig");
+  if (hasTrait(p, "oc-bells") && stat === "WIL" && site.type === "sacred") minus("Iron-Bell Ache");
+  if (hasTrait(p, "oc-soot") && skill === "etiquette" && (site.type === "society" || site.type === "institution")) minus("Smell of Brimstone");
+  if (hasTrait(p, "rp-typeset") && skill === "investigation" && p.hours <= 2 && (area === "city" || area === "whitechapel")) plus("Night-Edition Proof");
+  if (hasTrait(p, "rp-ink") && skill === "stealth" && site.type === "society") minus("Printer's Ink on the Cuff");
+  if (hasTrait(p, "md-pendulum") && skill === "mesmerism" && (p.hours <= 2 || site.type === "necropolis")) plus("Brass Séance Pendulum");
+  if (hasTrait(p, "md-bell") && stat === "LOR" && g.terror >= 8) plus("Thin-Veil Listening");
+  if (hasTrait(p, "md-glare") && stat === "PER" && g.weather.id === "clear") minus("Daylight Migraine");
+  if (hasTrait(p, "aq-hallmark") && skill === "forensics" && (site.type === "institution" || search)) plus("Assay Hallmark Eye");
+  if (hasTrait(p, "aq-crate") && skill === "ancient" && (site.type === "port" || area === "city")) plus("Bonded-Vault Pass");
+  if (hasTrait(p, "aq-asthma") && skill === "survival" && (g.weather.id === "smog" || g.weather.id === "fog")) minus("Vellum-Dust Wheeze");
+  if (hasTrait(p, "nv-penny") && stat === "LOR" && (opts.event || opts.encounter)) plus("Penny-Dreadful Instinct");
+  if (hasTrait(p, "nv-proofs") && stat === "CHA" && (opts.friendly || opts.face) && !p.flags.includes(`nv-proofs:${g.act}`)) plus("Chapter-End Cliffhanger");
+  if (hasTrait(p, "br-alibi") && skill === "deception" && (site.type === "institution" || area === "city")) plus("Ironclad Alibi");
+  if (hasTrait(p, "br-summons") && skill === "etiquette" && (site.type === "institution" || site.type === "society")) plus("Chancery Writ");
+  if (hasTrait(p, "br-cobbles") && skill === "streetwise" && site.type === "rookery") minus("Unfit for the Rookeries");
+  if (hasTrait(p, "sr-spotlight") && stat === "CHA" && crowdNow(site, siteState, p.hours)) plus("Footlight Poise");
+  if (hasTrait(p, "sr-draft") && skill === "intimidation" && (g.weather.id === "fog" || g.weather.id === "smog")) minus("Thames-Mist Hoarseness");
+  if (hasTrait(p, "ar-crest") && skill === "etiquette" && (site.type === "society" || site.type === "institution")) plus("Crested Letter of Introduction");
+  if (hasTrait(p, "ar-fencing") && stat === "STR" && confront && p.items.length > 0) plus("Cane-Sword Parry");
+  if (hasTrait(p, "ar-gout") && skill === "survival" && (g.weather.id === "rain" || g.weather.id === "clear")) minus("Port-Wine Twinge");
+  if (g.season === "equinox" && site.type === "port" && (opts.ward || opts.cleanse)) plus("Equinox Gale");
+  if (g.season === "ninebells" && site.type === "sacred" && (stat === "WIL" || skill === "occult")) plus("Fog of Nine Bells");
+  if (hasTrait(p, "in-warrant") && (skill === "investigation" || skill === "intimidation") && !p.flags.includes(`in-warrant:${g.act}`)) {
+    const inf = g.infamy[area]?.[p.id] ?? 0;
+    if (inf > 0) plus("Signed Magistrate's Warrant", inf);
+  }
+  void dark;
+  return delta;
+}
+
+function consumeV1412RollFlags(g: Game, p: Player, stat: Stat, skill: SkillId | undefined, ctx: RollCtx) {
+  const site = siteOf(p.site);
+  const confront = ctx.type === "confront" || ctx.type === "horror" || ctx.type === "antagonist";
+  if (hasTrait(p, "sm-lighter") && skill === "intimidation" && confront && (site.type === "port" || site.type === "rookery") && !p.flags.includes(`sm-lighter:${g.act}`)) p.flags.push(`sm-lighter:${g.act}`);
+  if (hasTrait(p, "in-constable") && skill === "streetwise" && ctx.type === "site" && isLondon(areaOf(p.site)) && !p.flags.includes(`in-constable:${g.day}`)) p.flags.push(`in-constable:${g.day}`);
+  if (hasTrait(p, "ag-ledger") && skill === "deception" && (site.type === "society" || areaOf(p.site) === "city") && !p.flags.includes(`ag-ledger:${g.act}`)) p.flags.push(`ag-ledger:${g.act}`);
+  if (hasTrait(p, "sc-footnote") && stat === "INT" && ctx.type === "site" && !p.flags.includes(`sc-footnote:${g.act}`)) p.flags.push(`sc-footnote:${g.act}`);
+  if (hasTrait(p, "nv-proofs") && stat === "CHA" && (ctx.type === "face" || ctx.type === "encounter") && !p.flags.includes(`nv-proofs:${g.act}`)) p.flags.push(`nv-proofs:${g.act}`);
+  if (hasTrait(p, "in-warrant") && (skill === "investigation" || skill === "intimidation") && !p.flags.includes(`in-warrant:${g.act}`)) p.flags.push(`in-warrant:${g.act}`);
+}
+
+function applyV1412FullSuccess(g: Game, p: Player, approach: Approach, outcome: "full" | "complicated" | "failure", ctx: RollCtx, notes: string[]) {
+  if (outcome !== "full") return;
+  const skill = approach.test?.skill;
+  if (hasTrait(p, "dl-box") && skill === "etiquette" && !p.flags.includes(`dl-box:${g.act}`)) {
+    p.flags.push(`dl-box:${g.act}`);
+    addStanding(g, p, "mayfair", 1, true);
+    notes.push("Box at Covent Garden: +1 Standing in Mayfair.");
+  }
+  if (hasTrait(p, "sg-fence") && areaOf(p.site) === "docks" && !p.flags.includes(`sg-fence:${g.act}`)) {
+    p.flags.push(`sg-fence:${g.act}`);
+    p.shillings += 2;
+    notes.push("Limehouse Fence: +2s.");
+  }
+  if (hasTrait(p, "rp-source") && ctx.type === "site" && !p.flags.includes(`rp-source:${g.act}`)) {
+    p.flags.push(`rp-source:${g.act}`);
+    gainEv(g, p, "T", 1);
+    notes.push("Back-Bench Whisper: +1 Testimony.");
+  }
+}
+
+function noteReagentSpent(g: Game, p: Player) {
+  const flag = `reagent-spent:${g.day}`;
+  if (!p.flags.includes(flag)) p.flags.push(flag);
+}
+
 function part3TraitScoreMods(
   g: Game,
   p: Player,
@@ -12596,6 +12870,8 @@ export function passDayReminder(g: Game): string | null {
   else if (g.season === "cholera") bits.push("The Cholera Fog: Exposed lodging taxes +1 extra Health");
   else if (g.season === "freeze") bits.push("The Thames Freeze: River +1h; Foreshore frozen crossing 1h, 0s");
   else if (g.season === "dissolution") bits.push("Parliament Dissolution: Tense Society/Institution Hostiles +1 Peril");
+  else if (g.season === "equinox") bits.push("Equinox Gale: river-district walks +1 Hour; Ward & Cleanse at Port sites +1");
+  else if (g.season === "ninebells") bits.push("Fog of Nine Bells: Thick Fog +1 day; Sacred Willpower/Occult +1");
   const bloc = g.blocTension?.active ? g.blocTension.label : null;
   if (bloc) bits.push(`Bloc Tension active: ${bloc}`);
   const lockedNames = LONDON_DISTRICTS.filter((a) => isDistrictLockedDown(g, a)).map((a) => AREA_NAME[a] ?? a);
@@ -12714,7 +12990,7 @@ export function cityWhisper(g: Game): string {
   return "Early milk-carts rattled down Fleet Street before the fog could settle on the gutters.";
 }
 
-export function debugSetSeason(g0: Game, id: "freeze" | "dissolution"): Game {
+export function debugSetSeason(g0: Game, id: "freeze" | "dissolution" | "equinox" | "ninebells"): Game {
   return debugSeason(g0, id);
 }
 
