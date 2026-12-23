@@ -222,11 +222,11 @@ export function res(p: {
 }
 
 export const WEATHER: WeatherDef[] = [
-  { id: "fog", name: "Thick Fog", days: 3, text: "−1 to PER scores" },
-  { id: "fog", name: "Thick Fog", days: 3, text: "−1 to PER scores" },
-  { id: "fog", name: "Thick Fog", days: 2, text: "−1 to PER scores" },
-  { id: "rain", name: "Driving Rain", days: 2, text: "London Walks +1 Hour (Cab ignores)" },
-  { id: "rain", name: "Driving Rain", days: 3, text: "London Walks +1 Hour (Cab ignores)" },
+  { id: "fog", name: "Thick Fog", days: 3, text: "−1 to PER & Walk +1h · +1 Stealth/Slip-away & ignores Tense +1 Peril on Ward" },
+  { id: "fog", name: "Thick Fog", days: 3, text: "−1 to PER & Walk +1h · +1 Stealth/Slip-away & ignores Tense +1 Peril on Ward" },
+  { id: "fog", name: "Thick Fog", days: 2, text: "−1 to PER & Walk +1h · +1 Stealth/Slip-away & ignores Tense +1 Peril on Ward" },
+  { id: "rain", name: "Driving Rain", days: 2, text: "Walks +1h (Cab ignores) & −1 Investigation/Survival · +1 on Cleanse" },
+  { id: "rain", name: "Driving Rain", days: 3, text: "Walks +1h (Cab ignores) & −1 Investigation/Survival · +1 on Cleanse" },
   { id: "clear", name: "Clear & Cold", days: 2, text: "If you are Isolated, +1 Peril on every roll, all day." },
   { id: "clear", name: "Clear & Cold", days: 2, text: "If you are Isolated, +1 Peril on every roll, all day." },
   { id: "storm", name: "Lightning Storm", days: 2, text: "After Extended action, d6: on 1, +1 Terror (1 in 6)" },

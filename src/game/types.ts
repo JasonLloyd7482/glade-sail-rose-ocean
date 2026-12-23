@@ -516,7 +516,7 @@ export interface VeiledTruthState {
 }
 
 export type RollCtx =
-  | { type: "encounter" }
+  | { type: "encounter"; unsettlingId?: string }
   | { type: "site" }
   | { type: "imp"; impId: string; partId?: string; stageVp: number; stageIndex: number }
   | { type: "personal"; stageVp: number }
@@ -692,6 +692,30 @@ export interface Game {
     fallenName: string;
     consumed?: boolean;
   };
+  /** Unsettling-event ledger. Older saves omit this. */
+  eventLedger?: {
+    seen: Record<string, number>;
+    lastEventDay?: number;
+    history?: { day: number; id: string; title: string; outcome: string }[];
+  };
+  /** Street witnesses remember help or a brush-off. Older saves omit this. */
+  witnessFlags?: Record<string, "helped" | "brushed">;
+  /** Dawn-telegraphed Covenant move. Older saves omit this. */
+  antagonistTelegraph?: {
+    impId: string;
+    clockStep: 3 | 5;
+    siteId: string;
+    headline: string;
+    issuedDay: number;
+    deadlineDay: number;
+    answered?: boolean;
+  } | null;
+  /** Physical street trace left by a night antagonist. Older saves omit this. */
+  antagonistTrace?: {
+    act: 1 | 2 | 3;
+    siteId: string;
+    text: string;
+  } | null;
 }
 
 export type LondonAreaId = "whitechapel" | "mayfair" | "city" | "docks" | "southwark";

@@ -41,6 +41,8 @@ import {
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SEASON_PLATE_ID, SKILL_NAME, STAT_NAME, WAVE_A_PLATE_ALT } from "@/game/labels";
 import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT_VARIANTS, CALLING_CIRCLES, CLEANEST_STARTERS, bandWord, cabinetNote, cabinetReady, callingArtFor, callingStars, circleOf, focusLocked, isCabinet, normalizePortraitVariant, pastEffect, portraitAltFor, portraitFor, trainOffer, traitDisableReason, type CallingCircle } from "@/game/people";
+import { PROLOGUE_PARAGRAPHS, ledgerOf } from "@/game/events";
+import { unlockedDeedTiers } from "@/game/engine";
 import { shuffle } from "@/game/rng";
 import { SITE_BY_ID } from "@/game/world";
 import type { Draft, Game, SkillId } from "@/game/types";
@@ -54,7 +56,7 @@ import { WithEvidence, readLedger, shillings } from "@/components/lh/EvidenceNot
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.410";
+const VER = "1.411";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -96,6 +98,35 @@ function seatKey(id: string) {
 function activeKey() {
   const id = seatAttr();
   return id ? seatKey(id) : SLOTS_KEY;
+}
+function keepsakeKey() {
+  const seat = pageSeatId();
+  return seat ? "londonhorror.keepsake.v1." + seat : "londonhorror.keepsake.v1";
+}
+type KeepsakeRec = { savedAt: number; version: string; tier?: string; title: string; tagline?: string; investigator: string; calling: string; deeds: number; day: number; act: number; highlights: string[] };
+function readKeepsake(): KeepsakeRec | null {
+  try {
+    const raw = localStorage.getItem(keepsakeKey());
+    if (!raw) return null;
+    const rec = JSON.parse(raw) as KeepsakeRec;
+    if (!rec || typeof rec !== "object" || !rec.title) return null;
+    return rec;
+  } catch {
+    return null;
+  }
+}
+function writeKeepsake(rec: KeepsakeRec) {
+  try {
+    localStorage.setItem(keepsakeKey(), JSON.stringify(rec));
+  } catch {
+    /* the title still renders if storage is blocked */
+  }
+}
+function endingStingFor(plateId: string | undefined, tier?: string): "endingTriumph" | "endingPyrrhic" | "endingBreach" | "endingFallen" {
+  if (plateId === "ending-fallen" || tier === "lamp-passes") return "endingFallen";
+  if (plateId === "ending-breach" || tier === "london-goes-dark" || tier === "unproven-case") return "endingBreach";
+  if (plateId === "ending-triumph" || tier === "lantern-held") return "endingTriumph";
+  return "endingPyrrhic";
 }
 function belongsHere(stamp: string | undefined) {
   const mine = seatNow();
@@ -500,6 +531,9 @@ export function GameApp() {
   const [tossCreate, setTossCreate] = useState(false);
   const [eraseAsk, setEraseAsk] = useState<number | null>(null);
   const [manual, setManual] = useState(false);
+  const [prologueOpen, setPrologueOpen] = useState(false);
+  const [keepsake, setKeepsake] = useState<KeepsakeRec | null>(null);
+  const endingSting = useRef("");
   const [draftNote, setDraftNote] = useState<string | null>(null);
   const [dropped, setDropped] = useState<(string | null)[]>(() => [null, null, null]);
   const [pendingSave, setPendingSave] = useState(false);
@@ -555,6 +589,53 @@ export function GameApp() {
   useEffect(() => {
     bindAudioUnlock();
   }, []);
+
+  useEffect(() => {
+    if (view !== "title") {
+      setPrologueOpen(false);
+      return;
+    }
+    setKeepsake(readKeepsake());
+  }, [view]);
+
+  useEffect(() => {
+    if (!prologueOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setPrologueOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [prologueOpen]);
+
+  useEffect(() => {
+    if (game.screen !== "epilogue" || !game.result) return;
+    const plateId = game.result.plateId ?? (game.result.defeat ? "ending-breach" : game.result.veil ? "ending-triumph" : "ending-pyrrhic");
+    const sting = endingStingFor(plateId, game.result.tier);
+    const key = `${game.seed}:${game.result.tier ?? plateId}:${game.day}`;
+    if (endingSting.current !== key) {
+      endingSting.current = key;
+      playSfx(sting);
+    }
+    const pl = game.players[0];
+    const calling = pl ? (PROF_BY_ID[pl.professionId]?.name ?? pl.professionId) : "";
+    const rec: KeepsakeRec = {
+      savedAt: Date.now(),
+      version: VER,
+      tier: game.result.tier,
+      title: game.result.title ?? (game.result.defeat ? "London Goes Dark" : "The Lantern Held"),
+      tagline: game.result.tagline,
+      investigator: pl?.name ?? "Investigator",
+      calling,
+      deeds: game.result.scores[0]?.total ?? pl?.vp ?? 0,
+      day: game.day,
+      act: game.act,
+      highlights: ledgerOf(game).history.slice(-3).map((h) => `Day ${h.day} — ${h.title}`),
+    };
+    writeKeepsake(rec);
+    setKeepsake(rec);
+  }, [game.screen, game.result, game.seed, game.day, game.act, game.players]);
 
   useEffect(() => {
     if (view === "table" && game.screen === "play") return;
@@ -998,6 +1079,9 @@ export function GameApp() {
             ))
             : null}
           <p className="mt-3 font-display text-lg tracking-wide text-copper-bright">The Veil Across the World</p>
+          {view === "title" ? (
+            <p className="mx-auto mt-3 max-w-md text-sm italic text-parchment-dim">Autumn 1856. Nine nights remain before the veil is torn.</p>
+          ) : null}
           {view === "slots" ? null : (
             <p className="mx-auto mt-6 max-w-md text-xl italic leading-snug text-parchment-dim">
               The fog is rising. The stars are wrong. And somewhere in the dark, something is smiling.
@@ -1098,6 +1182,17 @@ export function GameApp() {
                 <button type="button" data-instructions-open="" className="min-h-11 w-full max-w-xs border border-copper px-4 font-display tracking-wide text-parchment" onClick={() => { playSfx("page"); setEraseAsk(null); setManual(true); }}>
                   Instructions
                 </button>
+                <button type="button" data-prologue-open="" className="min-h-11 w-full max-w-xs border border-line px-4 font-display tracking-wide text-parchment" onClick={() => setPrologueOpen(true)}>
+                  Prologue: Autumn 1856
+                </button>
+                {keepsake ? (
+                  <aside data-keepsake-card="" className="mt-3 w-full max-w-xs border border-copper p-3 text-left text-sm text-parchment">
+                    <p className="font-display text-xs tracking-[0.16em] text-copper">Last Run Keepsake</p>
+                    <p className="mt-1">{keepsake.title}</p>
+                    <p className="text-parchment-dim">{keepsake.investigator} · {keepsake.calling} · {keepsake.deeds} Deeds · Day {keepsake.day}</p>
+                    {keepsake.highlights.map((h) => <p key={h} className="text-parchment-dim">{h}</p>)}
+                  </aside>
+                ) : null}
                 <div className="mt-3 flex w-full max-w-sm flex-wrap justify-center gap-2" data-title-audio="">
                   <SoundToggles />
                 </div>
@@ -1135,6 +1230,19 @@ export function GameApp() {
           {saveError ? <p data-save-error="" className="mt-4 text-oxblood">{saveError}</p> : null}
           <SeatDebug live={false} game={null} go={go} onSaveTest={runSaveTest} />
         </div>
+        {prologueOpen ? (
+          <div data-prologue-modal="" className="fixed inset-0 z-50 flex items-center justify-center bg-lamp/80 p-4" onClick={() => setPrologueOpen(false)}>
+            <div role="dialog" aria-modal="true" aria-label="Prologue: Autumn 1856" className="max-h-[88dvh] w-full max-w-lg overflow-y-auto border border-copper bg-[#171411] p-5 text-left text-parchment" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="font-display text-xl text-copper">Prologue: Autumn 1856</h2>
+                <button type="button" className="min-h-11 px-2 text-parchment" onClick={() => setPrologueOpen(false)}>Close</button>
+              </div>
+              {PROLOGUE_PARAGRAPHS.map((para, i) => (
+                <p key={para} className={`mt-3 ${i === 0 ? "font-display tracking-wide text-copper" : "leading-snug"}`}>{para}</p>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </main>
     );
   }
@@ -1233,6 +1341,7 @@ export function GameApp() {
                       ))}
                     </ul>
                     <p className="mt-3 border-t border-copper pt-3 font-display text-xl" data-vp-rule="" data-final-vp={String(s.total)}>{s.total} Deeds</p>
+                    <p data-ending-deeds="" className="mt-1 text-sm">Personal Deeds {pl?.vp ?? s.total} · Milestones {pl ? unlockedDeedTiers(pl).map((on, i) => on ? [10, 20, 30][i] : null).filter(Boolean).join("/") || "none" : "none"} · Total {s.total}</p>
                     <p className="mt-1 font-display text-3xl italic leading-tight" data-final-rank="">{s.rank === "Survived, but the fog remembers you" ? "Survivor" : s.rank}</p>
                   </article>
                 );
@@ -2084,7 +2193,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                   </figure>
                 ) : null}
                 <p className="font-display text-sm text-copper">Season · {season?.month ?? "Spring 1856"} — {season?.stamp ?? "A quiet season"} <span className="text-xs">Mechanics</span></p>
-                <p className="mt-1 text-sm text-parchment-dim">{season?.rule ?? "Spring 1856. London keeps its ordinary weather and ordinary dread."}</p>
+                <p data-season-rule="" className="mt-1 text-sm text-parchment-dim">{season?.rule ?? "Spring 1856. London keeps its ordinary weather and ordinary dread."}</p>
               </div>
               <div className="mt-3 border border-line p-3">
                 <p className="font-display text-parchment">{london?.name ?? "A heart in London"}</p>
@@ -2106,7 +2215,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
               </button>
               {seasonDrawerOpen ? (
                 <div className="border border-line p-3 text-sm text-parchment-dim">
-                  <p>{season?.rule ?? "Spring 1856."}</p>
+                  <p data-season-rule="">{season?.rule ?? "Spring 1856."}</p>
                   <p className="mt-2">{london?.name}: {london?.epithet}</p>
                   <p className="mt-2">{abroad?.name}: {abroad?.epithet}</p>
                   <p className="mt-2">Your Opening Commission is chosen on Day 1 Dawn, once the folio is sealed.</p>

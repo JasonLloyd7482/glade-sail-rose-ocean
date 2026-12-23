@@ -1817,6 +1817,18 @@ html {
 .lh-step1-hero { width: min(100%, calc((100dvh - 24rem) * 3 / 4)); margin-inline: auto; }
 .lh-step1-portrait { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; object-position: top center; }
 
+/* === v1.411 390px character creation overflow === */
+@media (max-width: 390px) {
+  .lh-cc-shell { overflow-x: hidden; max-width: 100vw; }
+  .lh-cc-shell .mx-auto { max-width: 100%; }
+  .lh-cc-shell img,
+  .lh-cc-shell button,
+  .lh-cc-shell input,
+  .lh-cc-shell select,
+  .lh-cc-shell textarea { max-width: 100%; }
+  .lh-cc-shell .grid { min-width: 0; }
+}
+
 /* === v1.409 Deeds HUD & Wave A Art === */
 [data-deeds-pill] { display: inline-flex; min-height: 44px; align-items: center; gap: 0.45rem; }
 [data-deed-pip] { display: inline-block; width: 10px; height: 4px; background: #3a332c; }

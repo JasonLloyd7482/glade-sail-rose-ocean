@@ -1288,5 +1288,29 @@ export const COMPANIONS: CompanionDef[] = [
 ];
 
 export const PROF_BY_ID = Object.fromEntries(PROFESSIONS.map((p) => [p.id, p]));
+
+export const PORTRAIT_NAMES: Record<string, readonly [string, string, string]> = {
+  scholar: ["Dr. Adelina Crowe", "Miss Harriet Voss", "Mr. Edmund Hale"],
+  inspector: ["Inspector Thaddeus Grimshaw", "Sergeant Eliza Crowe", "Inspector Owen Pike"],
+  surgeon: ["Dr. Elias Thornwood", "Dr. Margaret Ellison", "Dr. Samuel Hart"],
+  vicar: ["Rev. Arthur Pym", "Rev. Clara Henshaw", "Rev. Thomas Alden"],
+  occultist: ["Mordecai Vetch", "Mrs. Ianthe Quill", "Mr. Silas Rook"],
+  urchin: ["Tobias \"Sparrow\" Nye", "Nell \"Wren\" Carter", "Jim \"Soot\" Bailey"],
+  reporter: ["Margaret Quill", "Mr. Edwin Hart", "Miss Clara Finch"],
+  officer: ["Captain Rupert Ashdown", "Major Helen Ward", "Captain James Calder"],
+  medium: ["Madame Elise Vane", "Mrs. Agnes Pell", "Miss Lila Shore"],
+  antiquarian: ["Mr. Barnaby Aldridge", "Miss Dorothea Keene", "Mr. Felix Marlow"],
+  apothecary: ["Mr. Cornelius Wren", "Mrs. Ada Pell", "Mr. Jonas Crick"],
+  agent: ["Mr. Jonah Pike", "Miss Harriet Cole", "Mr. Edwin Marsh"],
+  keeper: ["Mr. Obadiah Stoke", "Mrs. Ruth Calder", "Mr. Amos Greer"],
+  smuggler: ["Mrs. Nell Tarrant", "Mr. Caleb Dyer", "Miss Ruth Keene"],
+  darling: ["Miss Lavinia Croft", "Lady Beatrice Holm", "Miss Clara Vane"],
+  novelist: ["Mrs. Eleanor Drury", "Miss Ada Quill", "Mr. Julian Hart"],
+  barrister: ["Mr. Crispin Holt", "Miss Helena March", "Mr. Arthur Keene"],
+  siren: ["Miss Delphine Marsh", "Miss Rosalind Vale", "Mrs. Evangeline Crowe"],
+  strongman: ["Bartholomew Rook", "Mr. Silas Dunn", "Mrs. Martha Keel"],
+  captain: ["Captain Josiah Keel", "Captain Margaret Hale", "Captain Owen Dyer"],
+  aristocrat: ["Lady Honoria Ashcombe", "Lord Edmund Voss", "Lady Clara Whitmore"],
+};
 export const COMP_BY_ID = Object.fromEntries(COMPANIONS.map((c) => [c.id, c]));
 

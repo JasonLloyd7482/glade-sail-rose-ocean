@@ -1,4 +1,4 @@
-import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, hasSetAsideEncounter, isDistrictLockedDown, lampSites, livingScarsForSite, moonMark, plans, resumeEncounter, streetFrame, travelLabelFor } from "@/game/engine";
+import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, hasSetAsideEncounter, isDistrictLockedDown, isDistrictLockdownRisk, lampSites, livingScarsForSite, moonMark, plans, resumeEncounter, streetFrame, travelLabelFor } from "@/game/engine";
 import { faceAtSite, faceBadgeStatus } from "@/game/faces";
 import { TermPill } from "@/components/lh/GlossarySheet";
 import { AREA_NAME, LONDON, STATE_LABEL, TYPE_LABEL } from "@/game/labels";
@@ -204,8 +204,9 @@ function District({
   const sites = sitesIn(game, area);
   const picked = sites.some((s) => s.id === focusId);
   const locked = isDistrictLockedDown(game, area);
+  const risk = isDistrictLockdownRisk(game, area);
   return (
-    <div className={`lh-district ${picked ? "is-on" : ""} ${locked ? "is-lockdown" : ""}`} data-district={area} data-shape={area} data-lockdown={locked ? "1" : undefined}>
+    <div className={`lh-district ${picked ? "is-on" : ""} ${locked ? "is-lockdown" : ""}`} data-district={area} data-shape={area} data-lockdown={locked ? "1" : undefined} data-lockdown-risk={risk ? "1" : undefined}>
       <div>
         <button
           type="button"
@@ -219,6 +220,7 @@ function District({
         >
           {AREA_NAME[area]}
           {locked ? <span className="lh-lockdown-badge">LOCKDOWN</span> : null}
+          {risk ? <span className="lh-lockdown-badge" data-lockdown-risk="1">2/3 Worsened — Lockdown Risk</span> : null}
         </button>
       </div>
       <div className="mt-2 grid gap-2">

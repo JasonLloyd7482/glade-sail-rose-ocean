@@ -474,7 +474,7 @@ export const MANUAL_PAGES: ManualPage[] = [
   taught({
     id: 18,
     title: "Casebook Creation, Omen Counterplay, Lockdowns & Living Scars",
-    note: "New systems and visual craft added in Edition v1.409 — Deeds milestones, six endings, Wave A plates, and the adaptive score.",
+    note: "Casebook creation, omen counterplay, lockdowns, living scars, Deeds milestones, endings, Wave A plates, and the adaptive score. Later editions continue on the following pages.",
     sections: [
       {
         heading: "All 63 Portraits & 5-Step Casebook Creation",
@@ -499,6 +499,53 @@ export const MANUAL_PAGES: ManualPage[] = [
       {
         heading: "Deeds, Endings, Wave A Art & Adaptive Score",
         text: "Edition v1.409: Deeds milestones at 10, 20, and 30; Call in a Deed (−3 Deeds, once per Act) with permanent milestone perks; six endings and Forced Reckoning; Wave A ending, season, and Chronicle masthead plates; and the adaptive Day/Night/Rain/High-Terror score with Music: on/off.",
+      },
+    ],
+  }),
+  taught({
+    id: 19,
+    title: "1856 Prologue, Unsettling Events, Synergies & Caseboard",
+    note: "New story, events, synergies, and tools added in Edition v1.411.",
+    sections: [
+      {
+        heading: "Prologue: Autumn 1856",
+        text: "LONDON, AUTUMN 1856.",
+      },
+      {
+        heading: "The brightest capital",
+        text: "The Crimean War is over, the steamships are coming home to West India Docks, and London prides itself on being the brightest capital on earth. Yet for two winters, something has been rotting beneath its respectability. In private parlours of Mayfair and locked counting-houses behind Threadneedle Street, secret societies have spent years gathering forbidden relics from the far corners of the empire — and in the fog-bound alleys of Whitechapel, Southwark, and Limehouse, street cults have begun paying their price in human sacrifice.",
+      },
+      {
+        heading: "The Ninth Night",
+        text: "The rites are no longer failing. Things that do not belong to this world are pressing through the cracks in the dark. Men and women vanish from the parish rolls and are filed away under \"Weather.\" Tides turn early on the Thames, gas-lamps gutter pale, and every packet-ship arriving from abroad brings fresh omens from distant shores. Nine nights remain before the final summoning — the Ninth Night, when the societies mean to tear the veil open over London and let the darkness take the city whole.",
+      },
+      {
+        heading: "Whitehall and the papers",
+        text: "Whitehall will not move without proof. Scotland Yard is stretched thin and quietly obstructed from above. The morning papers dare not print half of what their own writers have seen.",
+      },
+      {
+        heading: "The watch",
+        text: "So the watch falls to ordinary Englishmen and women — inspectors, scholars, vicars, surgeons, reporters, dockside hands, and outcasts who have seen too much to look away. Alone or banded together, with a lantern, a purse of shillings, and a casebook, you must walk the fog, break the rites, banish what steps through, and pile up enough undeniable Deeds to wake London before the Ninth Night closes. If London falls, the rest of the world will not stand behind it.",
+      },
+      {
+        heading: "Unsettling Events & Recurring Witnesses",
+        text: "At most one Unsettling Event may fire each Day. Each card offers Press On, with a test and an upfront cost or risk, or Steady, a safer choice with its own cost or reward. Events never interrupt Confrontations or Finales. Street Witnesses remember whether you helped them.",
+      },
+      {
+        heading: "Telegraphed Antagonist Moves & Street Traces",
+        text: "When a Threat Clock reaches 3/6 or 5/6, Dawn telegraphs a one-day counterplay. Disrupt Covenant Move (1h) at the named site awards +2 Deeds. Ignoring it worsens the site, or raises Terror +1 if the site is already Corrupted.",
+      },
+      {
+        heading: "Weather Risk/Reward Hooks",
+        text: "Thick Fog: −1 to PER and Walk +1h, and also +1 Stealth/Slip-away, and ignores Tense +1 Peril on Ward. Driving Rain: Walks +1h (Cab ignores) and −1 Investigation/Survival, and also +1 on Cleanse.",
+      },
+      {
+        heading: "Pocket & Relic Pair Synergies",
+        text: "Chalk & Salt + Holy Water restores +1 Sanity while Warding, once a Day. Dejima Bronze Mirror + Smelling Salts grants +1 Arcane when the Mirror takes a slip, and the Salts stay readied. Sword-Cane + Hansom Pass grants +1 on your first Confrontation roll after arriving by cab at a Horror. Laudanum Vial + any Relic costs 0 Sanity on the first use each Act.",
+      },
+      {
+        heading: "Caseboard, Lockdown Risk & Self-Teaching Deeds",
+        text: "The top-bar Caseboard drawer shows scenario leads, the Deeds gap to 30, live Threat Clocks, 2/3 Worsened — Lockdown Risk, revealed Familiar Faces, and recent Unsettling Events. The Deeds popover lists how to earn Deeds, the 10/20/30 milestone perks, and why Call in a Deed is ready or locked.",
       },
     ],
   }),

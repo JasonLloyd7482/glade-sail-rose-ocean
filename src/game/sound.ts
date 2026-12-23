@@ -19,7 +19,13 @@ export type Sfx =
   | "breach"
   | "veiled"
   | "face"
-  | "confirm";
+  | "confirm"
+  | "deedMilestone"
+  | "waxSeal"
+  | "endingTriumph"
+  | "endingPyrrhic"
+  | "endingBreach"
+  | "endingFallen";
 
 export interface AmbienceContext {
   weatherId: string;
@@ -423,6 +429,45 @@ function synth(name: Sfx, audio: AudioContext) {
       connectDryWet(audio, bus, 0.85, 0.15);
       playChimeNote(audio, bus, t, 293.66, 0.055, 0.22, 0.24);
       playChimeNote(audio, bus, t + 0.065, 440, 0.045, 0.22, 0.24);
+      break;
+    }
+    case "deedMilestone": {
+      const bus = audio.createGain();
+      connectDryWet(audio, bus, 0.8, 0.2);
+      playChimeNote(audio, bus, t, 392, 0.07, 0.55, 0.28);
+      playChimeNote(audio, bus, t + 0.09, 493.88, 0.065, 0.58, 0.26);
+      playChimeNote(audio, bus, t + 0.18, 587.33, 0.08, 0.7, 0.3);
+      break;
+    }
+    case "waxSeal": {
+      playTone(audio, t, 0.09, 92, 0.16, "sine");
+      playNoise(audio, t, 0.05, 0.12, 420, 1.1);
+      playNoise(audio, t + 0.04, 0.08, 0.05, 1800, 0.8);
+      break;
+    }
+    case "endingTriumph": {
+      playTone(audio, t, 0.7, 261.63, 0.1, "triangle");
+      playTone(audio, t + 0.28, 0.7, 329.63, 0.1, "triangle");
+      playTone(audio, t + 0.56, 0.9, 392, 0.11, "triangle");
+      playTone(audio, t + 0.9, 1.2, 523.25, 0.09, "sine");
+      break;
+    }
+    case "endingPyrrhic": {
+      playTone(audio, t, 0.8, 246.94, 0.1, "triangle");
+      playTone(audio, t + 0.35, 0.75, 293.66, 0.09, "triangle");
+      playTone(audio, t + 0.75, 1.1, 220, 0.1, "sine");
+      break;
+    }
+    case "endingBreach": {
+      playTone(audio, t, 1.1, 110, 0.12, "sawtooth");
+      playTone(audio, t + 0.4, 1.2, 116.54, 0.1, "sawtooth");
+      playNoise(audio, t + 0.2, 0.8, 0.08, 240, 0.7);
+      break;
+    }
+    case "endingFallen": {
+      playTone(audio, t, 1.4, 196, 0.09, "sine");
+      playTone(audio, t + 0.55, 1.5, 146.83, 0.08, "sine");
+      playTone(audio, t + 1.15, 1.3, 98, 0.07, "triangle");
       break;
     }
     case "dice": {
@@ -992,6 +1037,12 @@ function playViolinPhrase(
   ceiling.frequency.value = 3800;
   ceiling.Q.value = 0.7;
 
+  const presence = audio.createBiquadFilter();
+  presence.type = "peaking";
+  presence.frequency.value = 2400;
+  presence.Q.value = 1.1;
+  presence.gain.value = highTerrorIntensity > 0 ? 2.5 : 0;
+
   const ponticello = 0.15 + intensity * 0.14 + (highTerrorIntensity > 0 ? 0.35 * (0.15 + intensity * 0.14) : 0);
   const formants: readonly [number, number, number][] = [
     [280, 1.6, 0.45],
@@ -1007,8 +1058,9 @@ function playViolinPhrase(
     fg.gain.value = gVal;
     preFormant.connect(bp);
     bp.connect(fg);
-    fg.connect(ceiling);
+    fg.connect(presence);
   }
+  presence.connect(ceiling);
 
   const env = audio.createGain();
   const peak = Math.min(0.85, ev.vel * (1 + intensity * 0.25));

@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { AREA_NAME, debugAddDeeds, debugAddUnknownCard, debugBond, debugCompanion, debugCycleBlocTension, debugCycleVeiled, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugJumpFace, debugLockdownWhitechapel, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugPreviewEnding, debugRearm, debugResetBonus, debugResetCallingArt, debugResetFaceCooldown, debugRestoreWhitechapel, debugScore, debugSeason, debugSetSeason, debugSetTerror, debugSite, debugSpawnHorror, debugStampLivingScars, debugStanding, debugTriggerInheritance, debugTriggerNight, debugTriggerOverseasOmen, debugTriggerVeiled, debugVitals, debugWardOmenSite, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
+import { AREA_NAME, debugAddDeeds, debugAddUnknownCard, debugBond, debugCompanion, debugCycleBlocTension, debugCycleVeiled, debugDrawEncounter, debugEmptyDeck, debugEndVoyage, debugEvidence, debugFillLog, debugGiveItem, debugHoursZero, debugJump, debugJumpFace, debugLockdownWhitechapel, debugMove, debugNextRoll, debugNightFace, debugOpenUnknownCard, debugPinTrait, debugPreviewEnding, debugRearm, debugResetBonus, debugResetCallingArt, debugResetFaceCooldown, debugRestoreWhitechapel, debugScore, debugSeason, debugSetSeason, debugSetTerror, debugSite, debugSpawnHorror, debugStampLivingScars, debugStanding, debugTriggerInheritance, debugTriggerNight, debugTriggerOverseasOmen, debugTriggerUnsettlingEvent, debugTriggerVeiled, debugVitals, debugWardOmenSite, debugWeather, nextRollArmed, nightFaceArmed } from "@/game/engine";
+import { UNSETTLING_EVENTS } from "@/game/events";
 import { FACE_IDS } from "@/game/faces";
 import { ENCOUNTERS, IMP_BY_ID } from "@/game/cards";
 import { COMPANIONS, TRAITS, isCabinet } from "@/game/people";
-import { ANTAGONISTS, ITEMS, MANIFESTS, SITES } from "@/game/world";
+import { ANTAGONISTS, ITEMS, MANIFESTS, RELICS, SITES } from "@/game/world";
 import type { Game } from "@/game/types";
 
 const PHASES = ["dawn", "day", "night"] as const;
-const GIVE_ITEMS = ITEMS.filter((item, i, all) => all.findIndex((other) => other.id === item.id) === i);
+const GIVE_ITEMS = [
+  ...ITEMS.filter((item, i, all) => all.findIndex((other) => other.id === item.id) === i),
+  ...RELICS.map((r) => ({ id: r.id, name: r.name })),
+];
 const SITE_STATES = ["Calm", "Tense", "Blighted", "Infested", "Corrupted"] as const;
 const WEATHERS = [
   ["fog", "Thick Fog"],
@@ -183,6 +187,7 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
   const [nightFace, setNightFace] = useState("1");
   const [nightArmed, setNightArmed] = useState<number | null>(null);
   const [site, setSite] = useState("L-WC1");
+  const [unsettlingId, setUnsettlingId] = useState(UNSETTLING_EVENTS[0]?.id ?? "e1_lamplighters_ledger");
   const [state, setState] = useState<(typeof SITE_STATES)[number]>("Calm");
   const pins = [
     ...TRAITS.filter((t) => isCabinet(t.calling)),
@@ -665,7 +670,18 @@ export function SeatDebug({ live, game, go, onSaveTest }: { live: boolean; game:
               <option value="freeze">The Thames Freeze</option>
               <option value="dissolution">The Parliament Dissolution</option>
             </select>
-            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.410 Helpers</p>
+            <p className="font-display text-xs tracking-[0.16em] text-copper">v1.411 Helpers</p>
+            <label className="block text-sm">
+              Unsettling event
+              <select className={field} aria-label="Unsettling event" value={unsettlingId} onChange={(e) => setUnsettlingId(e.target.value)}>
+                {UNSETTLING_EVENTS.map((ev) => (
+                  <option key={ev.id} value={ev.id}>{ev.title}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugTriggerUnsettlingEvent(g, unsettlingId))}>
+              Trigger Unsettling Event
+            </button>
             <button type="button" className="min-h-11 w-full border border-line font-display text-sm text-parchment disabled:opacity-40" disabled={!live} onClick={() => go((g) => debugAddDeeds(g, 10))}>
               +10 Deeds
             </button>

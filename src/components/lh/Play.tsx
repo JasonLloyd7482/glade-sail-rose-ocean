@@ -96,7 +96,13 @@ import {
   formatJournalEntry,
   cityWhisper,
   isDistrictLockedDown,
+  isDistrictLockdownRisk,
   travelLabelFor,
+  activeSynergies,
+  hearWitness,
+  brushWitness,
+  dismissWitnessBeat,
+  ledgerOf,
   canCallDeed,
   callDeed,
   endingForecast,
@@ -111,6 +117,7 @@ import { WithEvidence, readLedger, shillings } from "@/components/lh/EvidenceNot
 import { Instructions } from "@/components/lh/Instructions";
 import { LondonMap, type MapFocus } from "@/components/lh/LondonMap";
 import { ANTAGONISTS, HOLDINGS, MANIFESTS, SITE_BY_ID, SITES } from "@/game/world";
+import { STREET_WITNESSES } from "@/game/events";
 import { COMMISSION_BY_ID, IMP_BY_ID, PRESSURES, PRESSURE_BY_ID } from "@/game/cards";
 import { SoundToggles } from "@/components/lh/SoundToggles";
 import { playSfx, reducedMotion, setAmbienceContext, setMusicContext } from "@/game/sound";
@@ -637,6 +644,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   const [quit, setQuit] = useState(false);
   const [manual, setManual] = useState(false);
   const [deedsOpen, setDeedsOpen] = useState(false);
+  const [caseboardOpen, setCaseboardOpen] = useState(false);
   const deedsRef = useRef<HTMLDivElement | null>(null);
   const [glossary, setGlossary] = useState<GlossaryTermId | null>(null);
   const [boardChips, setBoardChips] = useState<string[]>([]);
@@ -668,6 +676,22 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   useEffect(() => {
     if (game.modal?.kind === "paper") setPaperOpened(true);
   }, [game.modal]);
+  useEffect(() => {
+    setCaseboardOpen(false);
+  }, [game.modal?.kind, game.phase, map]);
+  useEffect(() => {
+    if (!caseboardOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setCaseboardOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [caseboardOpen]);
+  useEffect(() => {
+    if (game.notice && /Milestone reached/.test(game.notice)) playSfx("deedMilestone");
+  }, [game.notice]);
   const veiledSeen = useRef(false);
   const wardSeen = useRef<string>("");
   const stateSeen = useRef<string>("");
@@ -958,20 +982,27 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               {deedsOpen ? (
                 <div data-deeds-popover="" className="absolute right-0 z-30 mt-2 w-[min(22rem,calc(100vw-1.5rem))] border border-copper bg-[#171411] p-3 text-sm text-parchment shadow-lg">
                   <p className="font-display text-xs tracking-[0.16em] text-copper">DEEDS</p>
+                  <p className="mt-1 text-xs text-parchment-dim">Earn Deeds from Opening Commissions, Pressures, Horrors, and Unsettling Events.</p>
                   <p className="mt-1">Personal Deeds {p.vp}{game.playerCount >= 2 ? ` · Table ${tableDeeds(game)}` : ""}</p>
                   <ul className="mt-2 space-y-1">
                     {DEED_MILESTONES.map((m) => (
-                      <li key={m.flag}>{p.flags.includes(m.flag) ? "✓" : "·"} {m.threshold} {m.name}</li>
+                      <li key={m.flag}>
+                        {p.flags.includes(m.flag) ? "✓" : "·"} {m.threshold} {m.name}
+                        <span className="mt-0.5 block text-xs text-parchment-dim">{m.perk}</span>
+                      </li>
                     ))}
                   </ul>
                   <p className="mt-2 italic text-parchment-dim">{endingForecast(game)}</p>
                   <p className="mt-3 font-display text-xs tracking-[0.16em] text-copper">Call in a Deed (−3 Deeds, once per Act)</p>
+                  <p data-call-deed-status="" className="mt-1 text-xs text-parchment-dim">
+                    {canCallDeed(game, p).ok ? "Ready this Act — unlocked milestone perks stay active." : `${canCallDeed(game, p).reason ?? "Locked."} Unlocked milestone perks stay active.`}
+                  </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <button
                       type="button"
                       className="min-h-11 border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40"
                       disabled={!canCallDeed(game, p).ok || game.phase !== "day" || game.terror <= 0}
-                      onClick={() => { playSfx("brass"); go((g) => callDeed(g, "terror")); }}
+                      onClick={() => { playSfx("waxSeal"); go((g) => callDeed(g, "terror")); }}
                     >
                       Terror −1
                     </button>
@@ -979,7 +1010,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                       type="button"
                       className="min-h-11 border border-copper px-3 font-display text-sm text-parchment disabled:opacity-40"
                       disabled={!canCallDeed(game, p).ok || game.phase !== "day"}
-                      onClick={() => { playSfx("brass"); go((g) => callDeed(g, "hours")); }}
+                      onClick={() => { playSfx("waxSeal"); go((g) => callDeed(g, "hours")); }}
                     >
                       +2 Hours
                     </button>
@@ -998,6 +1029,14 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
               <button type="button" data-manual-open="" className="min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => { playSfx("page"); setManual(true); }}>
                 ? Manual
               </button>
+              <button type="button" data-caseboard-toggle="" className="min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => setCaseboardOpen((v) => !v)}>
+                Caseboard
+              </button>
+              {game.pending && !game.modal && game.pending.kind === "roll" && (game.pending.ctx.type === "confront" || game.pending.ctx.type === "horror") ? (
+                <button type="button" data-unfinished-business="" className="min-h-11 border border-copper px-3 font-display text-sm text-parchment" onClick={() => go((g) => doAction(g, "return"))}>
+                  Unfinished Business
+                </button>
+              ) : null}
               <button type="button" data-glossary-open="" className="min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => setGlossary("peril")}>
                 Glossary
               </button>
@@ -1005,6 +1044,43 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
             </div>
           </div>
           {saveNote ? <p data-save-error="" className="border border-copper p-3 text-parchment">{saveNote}</p> : null}
+          {caseboardOpen ? (
+            <aside data-caseboard-drawer="" className="border border-copper bg-[#171411] p-3 text-sm text-parchment">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-display text-xs tracking-[0.16em] text-copper">CASEBOARD</p>
+                <button type="button" className="min-h-11 border border-line px-3 font-display text-sm text-parchment" onClick={() => setCaseboardOpen(false)}>Close</button>
+              </div>
+              <p className="mt-2 font-display text-xs tracking-[0.16em] text-copper">Scenario Leads & Deeds Gap</p>
+              {game.imperatives.map((imp) => (
+                <p key={imp.id}>{IMP_BY_ID[imp.id]?.name ?? imp.id}: stage {imp.stage}/4</p>
+              ))}
+              <p>Deeds to 30 (London Wakes): {Math.max(0, 30 - p.vp)}</p>
+              <p className="italic text-parchment-dim">{endingForecast(game)}</p>
+              <p className="mt-2 font-display text-xs tracking-[0.16em] text-copper">Threat Clocks & Lockdown Risk</p>
+              {game.imperatives.map((imp) => (
+                <p key={`${imp.id}-clock`}>{IMP_BY_ID[imp.id]?.name ?? imp.id}: {imp.clock}/6</p>
+              ))}
+              {game.antagonistTelegraph && !game.antagonistTelegraph.answered ? (
+                <p>Telegraphed Move: {game.antagonistTelegraph.headline}</p>
+              ) : null}
+              {game.antagonists.filter((a) => a.gone === 0).map((a) => (
+                <p key={a.id}>{ANTAGONISTS.find((d) => d.id === a.id)?.name ?? a.id} · {SITE_BY_ID[a.site]?.name ?? a.site}</p>
+              ))}
+              {(["whitechapel", "mayfair", "city", "docks", "southwark"] as const).map((area) => (
+                isDistrictLockedDown(game, area) ? <p key={area}>{AREA_NAME[area]} · LOCKDOWN</p>
+                : isDistrictLockdownRisk(game, area) ? <p key={area}>{AREA_NAME[area]} · 2/3 Worsened — Lockdown Risk</p>
+                : null
+              ))}
+              <p className="mt-2 font-display text-xs tracking-[0.16em] text-copper">Revealed Familiar Faces</p>
+              {game.faces ? Object.values(game.faces.byId).filter((f) => f.uncovered).map((f) => (
+                <p key={f.id}>{FACE_BY_ID[f.id]?.name ?? f.id} · {f.stance}</p>
+              )) : <p className="text-parchment-dim">None revealed yet.</p>}
+              <p className="mt-2 font-display text-xs tracking-[0.16em] text-copper">Recent Unsettling Events</p>
+              {ledgerOf(game).history.slice(-5).map((h) => (
+                <p key={`${h.day}-${h.id}`}>Day {h.day} — {h.title}</p>
+              ))}
+            </aside>
+          ) : null}
           {map === "london" ? (
             <>
               {dusk ? (
@@ -1126,6 +1202,30 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 Last Lead ({game.lastLead.fallenName}): +1 on your first Investigate or Confrontation roll here.
               </p>
             ) : null}
+            {game.antagonistTrace && game.antagonistTrace.siteId === p.site ? (
+              <p data-antagonist-trace="" className="mt-1 text-sm italic text-parchment-dim">{game.antagonistTrace.text}</p>
+            ) : null}
+            {(() => {
+              const openId = STREET_WITNESSES.find((w) => game.flags.includes(`witness-open:${w.id}`))?.id;
+              const wit = openId ? STREET_WITNESSES.find((w) => w.id === openId) : undefined;
+              if (!wit || game.modal) return null;
+              const prior = game.witnessFlags?.[wit.id];
+              const line = !prior ? wit.intro : prior === "helped" ? wit.helped : wit.brushed;
+              return (
+                <div data-witness-card="" className="mt-2 border border-copper bg-[#171411] p-3 text-sm text-parchment">
+                  <p className="font-display text-xs tracking-[0.16em] text-copper">{wit.name}</p>
+                  <p className="mt-1 italic">{line}</p>
+                  {!prior ? (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button type="button" className="min-h-11 border border-copper px-3 font-display text-sm" onClick={() => go((g) => hearWitness(g, wit.id))}>Hear them out (1s)</button>
+                      <button type="button" className="min-h-11 border border-line px-3 font-display text-sm" onClick={() => go((g) => brushWitness(g, wit.id))}>Brush past</button>
+                    </div>
+                  ) : (
+                    <button type="button" className="mt-2 min-h-11 border border-line px-3 font-display text-sm" onClick={() => go((g) => prior === "helped" ? hearWitness(g, wit.id) : dismissWitnessBeat(g, wit.id))}>Continue</button>
+                  )}
+                </div>
+              );
+            })()}
             {!game.modal && activeHint === "hint-dusk" ? <HintCard id="hint-dusk" onDismiss={() => setHintPausedKey(hintContextKey)} /> : null}
             <p data-world="">{worldLine(game)}</p>
             {activeVeiledTruth(game) ? (
@@ -1139,6 +1239,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
                 {weatherName(game.weather.id)} · {game.weather.daysLeft} day{game.weather.daysLeft === 1 ? "" : "s"} left
               </p>
               <p data-weather-rule="">{weatherRule(game.weather.id)}</p>
+              <p data-weather-hook="" className="text-sm text-parchment-dim">{weatherRule(game.weather.id)}</p>
             </div>
             {season ? (
               <div className="mt-2 break-words border border-copper/40 p-2" data-season-card="">
@@ -1527,6 +1628,16 @@ const PLATE_ALT: Record<string, string> = {
   doctor: "A gaunt, pale physician with clouded white spectacles stands beside a leather bag and stacked certificates, a tall thin shadow behind him in a dim corridor.",
   gale: "A serene lady in a modest high-collared black lace mourning gown sits calmly in three-quarter profile, eyes lowered, beside a blank calling card in a candlelit salon, while the gilt mirror shows her seated in the same chair, gaunter and hollow-eyed, staring coldly out at the viewer with a faint, too-still smile.",
   erebus: "A frost-rimed naval captain stands in polar mist beside a broken boat and a stone cairn, faint pale figures waiting behind him.",
+  tc2: "St Paul's Whispering Gallery curving into cold sepia mist, a dark-coated Victorian figure at the foreground iron balustrade facing an identical silhouette leaning forward across the opposite curve.",
+  tc1: "A gaunt, pale Victorian clerk in thin spectacles hunched under a shaded brass gaslamp over a towering stack of ledgers and a blank ruled account book, his long thin shadow stretching up the paneled wall.",
+  sb1: "An empty candlelit Victorian music hall seen from the shadowed wings, rows of deserted velvet seats facing a dim gaslit stage with a wooden lectern holding one blank sheet beside an empty chair.",
+  dl1: "A fog-choked Limehouse stone quay at dead tide where an iron-hulled Victorian steamship lowers an empty gangplank while silent, dark-coated figures stand evenly spaced along the upper deck rail staring down.",
+  dls2: "Pitch-black, mirror-still Thames water at night between fog-shrouded pilings, with a single brass ship's lantern burning directly on the open surface with no boat beneath it and an unbroken reflection below.",
+  eu1: "A hushed mahogany dining saloon under dim brass sconces, a long white-clothed table of untouched porcelain and silver stretching to one pale Victorian passenger in dark mourning attire seated motionless at the far end.",
+  as1: "A shadowed overseas British consulate desk under barred veranda-shutter light and a brass lamp, holding an antique telegraph key with curling blank paper tape beside a blank black-edged mourning telegram.",
+  sa2: "A weathered, barnacle-crusted 1856 riveted iron bell-buoy tilting sharply in dead-calm, mirror-black coastal harbour water under low sea mist, its heavy clapper mid-swing amid unexplained concentric ripples.",
+  af1: "Austere inland classical stone steps rising to heavy wooden archive doors under warm lantern light, the lower steps darkly wet with crusty white sea-salt and a single trail of salt-rimmed footprints climbing upward.",
+  po1: "A cramped timber packet-ship captain's cabin lit by a hanging brass gimbal lantern, blank sea charts and a salt-stained open leather logbook with blank ruled pages beside a quill and inkwell under a misty porthole.",
 };
 
 function EncounterPlate({ id }: { id: string }) {
@@ -1911,10 +2022,13 @@ function Modals({
                 <button
                   type="button"
                   className="min-h-11 border border-copper px-3 font-display text-sm text-parchment"
-                  onClick={() => { playSfx("brass"); go((g) => callDeed(g, "roll")); }}
+                  onClick={() => { playSfx("waxSeal"); go((g) => callDeed(g, "roll")); }}
                 >
                   {m.view.outcome === "complicated" ? "Call in a Deed (−3): Elevate to Full Success" : "Call in a Deed (−3): Reroll Fail"}
                 </button>
+              ) : null}
+              {m.kind === "roll" && m.view && !m.view.settled && (m.view.outcome === "complicated" || m.view.outcome === "failure") ? (
+                <p data-roll-deed-note="" className="text-xs text-parchment-dim">Spends 3 Deeds (once per Act); unlocked milestone perks stay active.</p>
               ) : null}
             </div>
           </>
@@ -2551,6 +2665,14 @@ function Modals({
             {game.phase === "day" ? <Ghost onClick={() => go(reveal)}>Look, and lose 1 Sanity</Ghost> : null}
           </>
         )}
+        {activeSynergies(p).length ? (
+          <div data-synergies="" className="border border-copper/40 p-2 text-sm">
+            <p className="font-display text-xs tracking-[0.16em] text-copper">Active Synergies</p>
+            {activeSynergies(p).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        ) : null}
         <p className="font-display text-sm text-copper">Pockets</p>
         {p.items.length === 0 && !p.flags.includes("salts") ? <p className="text-sm text-parchment-dim">Empty.</p> : null}
         {p.items.map((it, i) => {
