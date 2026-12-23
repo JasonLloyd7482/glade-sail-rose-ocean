@@ -1774,7 +1774,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.415",
+    displayVersion: "1.416",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -4349,6 +4349,18 @@ function preparedSkillOf(p: Player): SkillId | null {
   return id && SKILL_NAME[id] ? id : null;
 }
 
+function spendPrepared(p: Player, approach: Approach | undefined) {
+  const skill = approach?.test?.skill;
+  if (skill && p.flags.includes(`prepared:${skill}`)) p.flags = p.flags.filter((f) => f !== `prepared:${skill}`);
+}
+
+function spendCabCane(g: Game, p: Player, ctx: RollCtx, approach: Approach | undefined) {
+  if (!approach?.test) return;
+  if (ctx.type !== "confront" && ctx.type !== "horror") return;
+  const cabCane = p.flags.find((f) => f.startsWith(`syn-cab-cane:${g.day}:${p.site}`));
+  if (cabCane) p.flags = p.flags.filter((f) => f !== cabCane);
+}
+
 function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, category?: Category, stance: FightStance = "hold") {
   const p = P(g);
   let adv = false;
@@ -4641,9 +4653,6 @@ export function cast(g0: Game, approachId: string, lead: boolean, stance: FightS
   const prep = prepareTest(g, approach, lead, modal.ctx, modal.category, stance);
   if (prep.tested && approach.test) {
     const test = approach.test;
-    const cabCane = p.flags.find((f) => f.startsWith(`syn-cab-cane:${g.day}:${p.site}`));
-    if (cabCane && (modal.ctx.type === "confront" || modal.ctx.type === "horror")) p.flags = p.flags.filter((f) => f !== cabCane);
-    if (test.skill && p.flags.includes(`prepared:${test.skill}`)) p.flags = p.flags.filter((f) => f !== `prepared:${test.skill}`);
     if (p.flags.includes("rerolling")) p.flags = p.flags.filter((f) => f !== "rerolling");
     const forced = takeNextRoll();
     let seed = g.seed;
@@ -5322,6 +5331,8 @@ function acceptNow(g0: Game): Game {
   const echoed = new Set<string>();
   if (isHoldMind(modal.cardId) && modal.ctx.type === "encounter" && approach.id === "A" && outcome === "failure") {
     const iso = isolated(g, p);
+    spendPrepared(p, approach);
+    spendCabCane(g, p, modal.ctx, approach);
     g.modal = {
       kind: "fork",
       title: "Hold your mind",
@@ -5408,6 +5419,8 @@ function acceptNow(g0: Game): Game {
   const paid = costPaidSentence(cost);
   if (paid) notes.push(paid);
   pay(g, p, cost);
+  spendPrepared(p, approach);
+  spendCabCane(g, p, modal.ctx, approach);
   if (modal.ctx.type === "site" && c5Offer(p.site, approach.id, outcome)) {
     noteChron(g, p, approach.label);
     openC5(g, p, approach.id, outcome);
@@ -10819,10 +10832,22 @@ export function rollCard(g: Game, approachId: string, lead: boolean, stance: Fig
   }
   const p = P(g);
   const labels = { full: "Full Success", complicated: "Complicated", failure: "Fail" } as const;
+  const phenLine = (outcome: "full" | "complicated" | "failure") => {
+    let text =
+      outcome === "full"
+        ? "+3 Deeds, a Seal, and a look at what comes next."
+        : outcome === "complicated"
+          ? "+2 Deeds and −1 Health, no Seal. Either one answers it."
+          : "−2 Health, and it stays.";
+    if (outcome === "full" && approach.test?.skill && skillOf(p, approach.test.skill) >= 3 && !p.flags.includes(`mastery:${approach.test.skill}:${g.day}`)) {
+      text = `${text.replace(/\.$/, "")}, Mastery: +1 XP`;
+    }
+    return text;
+  };
   const rows = (["full", "complicated", "failure"] as const).map((outcome) => ({
     outcome,
     label: labels[outcome],
-    consequence: isPhenomenon(modal) ? "" : stakeConsequence(g, p, approach, outcome),
+    consequence: isPhenomenon(modal) ? phenLine(outcome) : stakeConsequence(g, p, approach, outcome),
   }));
   const cost = costPaidSentence(approach.cost);
   return {

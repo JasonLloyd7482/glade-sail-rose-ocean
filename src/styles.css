@@ -1815,7 +1815,8 @@ html {
 
 /* === v1.408 Step I portrait visibility === */
 .lh-step1-hero { width: min(100%, calc((100dvh - 24rem) * 3 / 4)); margin-inline: auto; }
-.lh-step1-portrait { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; object-position: top center; }
+.lh-step1-portrait { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; object-position: top center; background-color: #e7d7bc; }
+.lh-cc-portrait { display: block; background-color: #e7d7bc; }
 
 /* === v1.411 390px character creation overflow === */
 @media (max-width: 390px) {

@@ -2189,8 +2189,7 @@ function Modals({
                             </>
                           );
                         })()}
-                        {phen ? <p>{phen.stake}</p> : null}
-                        {phen?.warn ? <p>{phen.warn}</p> : null}
+                        {phen ? <p>{phen.warn || phen.stake}</p> : null}
                       </div>
                     ) : (
                       <>

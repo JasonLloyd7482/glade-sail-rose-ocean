@@ -58,7 +58,7 @@ import { Asset3D } from "@/components/lh/Asset3D";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.415";
+const VER = "1.416";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -409,7 +409,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "414" || v === "1." + "413" || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "415" || v === "1." + "414" || v === "1." + "413" || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1930,7 +1930,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
   const dossier = activeProf ? (
     <aside className="border border-line bg-panel-2 p-3">
       <div className="lh-mat-dark mx-auto w-28">
-        <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="aspect-[3/4] w-full object-cover object-top" />
+        <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="sync" className="lh-cc-portrait aspect-[3/4] w-full object-cover object-top" />
       </div>
       <p className="mt-2 text-center text-sm text-[var(--cc-ink-mid,#dfd2be)]">Portrait {roman}</p>
       <p className="mt-2 font-display text-lg text-parchment">{d.name.trim() || activeProf.sample}</p>
@@ -2100,7 +2100,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                   const v = on ? d.portraitVariant : 1;
                   return (
                     <button key={p.id} type="button" onClick={() => selectCalling(p.id)} className={`min-h-11 border p-2 text-left ${on ? "border-copper border-l-4 border-l-[#9e7a4f] bg-panel-2" : "border-[#5b5044]"}`}>
-                      <img src={portraitFor(p.id, normalizePortraitVariant(p.id, v))} alt="" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
+                      <img src={portraitFor(p.id, normalizePortraitVariant(p.id, v))} alt="" loading="eager" decoding="sync" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
                       <span className="mt-1 block font-display text-sm text-parchment">{p.name}</span>
                       <span className="text-xs tracking-widest text-copper">{callingStars(p.id) === 1 ? "★" : callingStars(p.id) === 2 ? "★★" : "★★★"}</span>
                       {p.star ? <span className="ml-2 text-xs text-copper">Beginner</span> : null}
@@ -2112,7 +2112,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 <div className="lg:sticky lg:top-4">
                   <div className="lh-step1-hero">
                     <div className={`lh-mat-dark ${d.professionId === activeProf.id ? "is-selected" : ""} relative`}>
-                      <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
+                      <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="sync" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
                       <span className="absolute right-2 top-2 bg-[#171411]/80 px-2 py-1 text-xs text-[#efe6d6]">Portrait {activeVariant} of 3</span>
                     </div>
                   </div>
@@ -2120,7 +2120,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                     {([1, 2, 3] as const).map((v) => (
                       <button key={v} type="button" className="lh-portrait-switch-card" onClick={() => selectPortrait(activeProf.id, v)}>
                         <span className={`lh-mat-dark block w-full ${activeVariant === v && d.professionId === activeProf.id ? "is-selected" : ""}`}>
-                          <img src={portraitFor(activeProf.id, v)} alt="" />
+                          <img src={portraitFor(activeProf.id, v)} alt="" loading="eager" decoding="sync" className="lh-cc-portrait block" />
                         </span>
                         <span className={`text-xs ${activeVariant === v && d.professionId === activeProf.id ? "text-[#d4955e]" : "text-[#cbbca4]"}`}>Portrait {ROMAN[v]}</span>
                       </button>

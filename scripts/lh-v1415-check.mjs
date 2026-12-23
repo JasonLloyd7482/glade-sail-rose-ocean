@@ -309,7 +309,10 @@ async function simulate() {
   E.debugNextRoll("full");
   g = E.cast(g, fightId, false);
   if (!g.modal?.view?.scoreLines?.includes("Sword-Cane + Hansom Pass +1")) throw new Error("cast missed Sword-Cane +1");
-  if (cabFlag(g)) throw new Error("cast left syn-cab-cane");
+  if (!cabFlag(g)) throw new Error("cast spent syn-cab-cane");
+  g = E.accept(g);
+  if (g.modal?.kind === "roll" && g.modal.view?.settled) g = E.carryOn(g);
+  if (cabFlag(g)) throw new Error("accept left syn-cab-cane");
 
   g = startRun(E, 1417);
   g = resolve(E, g, "mood");
@@ -379,9 +382,10 @@ async function simulate() {
   void plain;
   E.debugNextRoll("full");
   g = E.cast(g, "B", false);
-  if (g.players[g.active].flags.includes("prepared:investigation")) throw new Error("cast did not spend Prepare");
+  if (!g.players[g.active].flags.includes("prepared:investigation")) throw new Error("cast spent Prepare");
   g = E.accept(g);
   if (g.modal?.kind === "roll" && g.modal.view?.settled) g = E.carryOn(g);
+  if (g.players[g.active].flags.includes("prepared:investigation")) throw new Error("accept did not spend Prepare");
   const again = E.actions(g).find((a) => a.id === "prepare");
   if (!again || again.enabled || again.detail !== "Once a day, already used.") throw new Error("second Prepare not disabled: " + JSON.stringify(again));
   E.debugNightFace(20);
