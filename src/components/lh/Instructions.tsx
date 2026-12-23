@@ -318,8 +318,8 @@ export const MANUAL_PAGES: ManualPage[] = [
   },
   {
     id: 10,
-    title: "A London That Remembers, Mastery & Preparation — Edition v1.417",
-    note: "Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.417.",
+    title: "A London That Remembers, Mastery & Preparation — Edition v1.418",
+    note: "Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.418.",
     rules: [
       "A Familiar Face remembers how you treated them. Settle a debt, break a hold, or find them Steadfast, and they remember your kindness. Press them or expose them, and they remember how you pressed. The Face's card says which. Their next favour to you gives one more of its main reward for kindness, or one less for a remembered slight.",
       "From Day 2, at Dawn, the unease of a Desperate district can spread to one neighbouring district, which grows one step worse. The Morning Chronicle prints one line when this happens.",
@@ -599,8 +599,8 @@ export const MANUAL_PAGES: ManualPage[] = [
   }),
   taught({
     id: 21,
-    title: "The Roll Card & A Living London — Edition v1.417",
-    note: "Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.417.",
+    title: "The Roll Card & A Living London — Edition v1.418",
+    note: "Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.418.",
     sections: [
       {
         heading: "The Morning Chronicle",

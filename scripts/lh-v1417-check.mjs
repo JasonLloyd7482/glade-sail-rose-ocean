@@ -41,10 +41,10 @@ const styles = read("src/styles.css");
 const seatDebug = read("src/components/lh/SeatDebug.tsx");
 const articles = read("src/game/chronicleArticles.ts");
 
-check('VER = "1.417"', gameApp.includes('VER = "1.417"'));
-check('displayVersion: "1.417"', engine.includes('displayVersion: "1.417"'));
-check('APP_NAME = "London Horror v1.417"', rootTsx.includes('APP_NAME = "London Horror v1.417"'));
-check("SeatDebug.tsx contains v1.417 Helpers", seatDebug.includes("v1.417 Helpers"));
+check('VER = "1.418"', gameApp.includes('VER = "1.418"'));
+check('displayVersion: "1.418"', engine.includes('displayVersion: "1.418"'));
+check('APP_NAME = "London Horror v1.418"', rootTsx.includes('APP_NAME = "London Horror v1.418"'));
+check("SeatDebug.tsx contains v1.418 Helpers", seatDebug.includes("v1.418 Helpers"));
 check('loadableVersion contains "1." + "416"', gameApp.includes('v === "1." + "416"'));
 check('loadableVersion contains "1." + "415"', gameApp.includes('v === "1." + "415"'));
 check('boot script lists "1."+"416"', rootTsx.includes('g.displayVersion==="1."+"416"'));
@@ -54,9 +54,9 @@ check("types.ts still has version: 1", /version:\s*1;/.test(types));
 check("Instructions.tsx has id: 21,", instr.includes("id: 21,"));
 const pageCount = (instr.match(/^\s+id: \d+,/gm) || []).length;
 check("MANUAL_PAGES has 21 pages", pageCount === 21);
-check("Page 10 title contains Edition v1.417", /id: 10,[\s\S]*?title: "[^"]*Edition v1\.417"/.test(instr));
-check("Page 21 title contains Edition v1.417", /id: 21,[\s\S]*?title: "[^"]*Edition v1\.417"/.test(instr));
-check("Page 10 note is the v1.417 fix note", instr.includes("Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.417."));
+check("Page 10 title contains Edition v1.418", /id: 10,[\s\S]*?title: "[^"]*Edition v1\.418"/.test(instr));
+check("Page 21 title contains Edition v1.418", /id: 21,[\s\S]*?title: "[^"]*Edition v1\.418"/.test(instr));
+check("Page 10 note is the v1.418 fix note", instr.includes("Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.418."));
 check("Page 10 no longer says New depth added in Edition v1.415.", !instr.includes("New depth added in Edition v1.415."));
 check(
   "Page 10 Prepare text includes the Cold Clarity reroll sentence",

@@ -41,7 +41,8 @@ import {
 } from "@/game/engine";
 import { IMPERATIVES, IMP_BY_ID } from "@/game/cards";
 import { AREA_NAME, SEASON_PLATE_ID, SKILL_NAME, STAT_NAME, WAVE_A_PLATE_ALT } from "@/game/labels";
-import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT_VARIANTS, CALLING_CIRCLES, CLEANEST_STARTERS, bandWord, cabinetNote, cabinetReady, callingArtFor, callingStars, circleOf, focusLocked, isCabinet, normalizePortraitVariant, pastEffect, portraitAltFor, portraitFor, trainOffer, traitDisableReason, type CallingCircle } from "@/game/people";
+import { BACKSTORIES, PROFESSIONS, PROF_BY_ID, TRAITS, PORTRAIT_VARIANTS, CALLING_CIRCLES, CLEANEST_STARTERS, bandWord, cabinetNote, cabinetReady, callingArtFor, callingStars, circleOf, focusLocked, isCabinet, normalizePortraitVariant, pastEffect, portraitAltFor, portraitFor, portraitThumbFor, trainOffer, traitDisableReason, type CallingCircle } from "@/game/people";
+import { belongsInStore, decideSlotWrite, keepRawWhenIncomingNull, liveCopyCanRestore, recoverEmptySeatSlot, stampForStore } from "@/game/slotSeat";
 import { PROLOGUE_PARAGRAPHS, ledgerOf } from "@/game/events";
 import { unlockedDeedTiers } from "@/game/engine";
 import { shuffle } from "@/game/rng";
@@ -58,7 +59,7 @@ import { Asset3D } from "@/components/lh/Asset3D";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.417";
+const VER = "1.418";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -131,9 +132,7 @@ function endingStingFor(plateId: string | undefined, tier?: string): "endingTriu
   return "endingPyrrhic";
 }
 function belongsHere(stamp: string | undefined) {
-  const mine = seatNow();
-  if (mine) return stamp === mine;
-  return stamp == null || stamp === "";
+  return belongsInStore(stamp, seatNow());
 }
 function solid(s: SlotRec): SlotRec {
   if (!s?.game) return null;
@@ -270,10 +269,10 @@ function recordBadRaw(raw: string) {
   }
 }
 function keepableRec(s: unknown): SlotRec {
-  if (judgeSlot(s) !== "keep") return null;
-  const rec = s as Exclude<SlotRec, null>;
-  const kept = solid(rec);
-  return kept ? { ...kept, seat: seatNow() || kept.seat } : null;
+  const decided = decideSlotWrite(s as Exclude<SlotRec, null> | null | undefined, seatNow(), (r) => judgeSlot(r) === "keep");
+  if (!decided) return null;
+  const kept = solid(decided);
+  return kept ? stampForStore({ ...kept, seat: decided.seat }, seatNow()) : null;
 }
 function liveRecForSlot(index: number): SlotRec {
   const live = readLive();
@@ -281,21 +280,40 @@ function liveRecForSlot(index: number): SlotRec {
   const rec = { game: live.game, savedAt: Date.now(), seat: seatNow() || undefined };
   return keepableRec(rec);
 }
+function liveRecForSeatRecovery(index: number): SlotRec {
+  const live = readLive();
+  if (!liveCopyCanRestore(live, index)) return null;
+  return liveRecForSlot(index);
+}
+function foreignSeatRecord(raw: unknown) {
+  if (!raw || typeof raw !== "object") return false;
+  const stamp = (raw as { seat?: unknown }).seat;
+  const mine = seatNow();
+  return typeof stamp === "string" && stamp !== "" && stamp !== mine;
+}
 function persistSlots(slots: SlotRec[], forceEmpty: number[] = []) {
   const raw = readRawSlots();
   const kept: unknown[] = [null, null, null];
   slots.slice(0, 3).forEach((s, i) => {
+    if (forceEmpty.includes(i)) {
+      kept[i] = null;
+      return;
+    }
+    if (foreignSeatRecord(raw[i])) {
+      kept[i] = raw[i];
+      return;
+    }
     const keptSlot = keepableRec(s);
     if (keptSlot) {
       kept[i] = keptSlot;
       return;
     }
-    if (forceEmpty.includes(i)) {
-      kept[i] = null;
-      return;
-    }
     if (raw[i] != null && judgeSlot(raw[i]) === "bad") {
       kept[i] = raw[i];
+      return;
+    }
+    if (s == null) {
+      kept[i] = keepRawWhenIncomingNull(raw[i], seatNow(), false, (rec) => judgeSlot(rec) === "keep");
       return;
     }
     kept[i] = null;
@@ -330,6 +348,8 @@ function slotWriteVerified(index: number) {
     const rec = Array.isArray(parsed?.slots) ? parsed.slots[index] : null;
     if (!rec || typeof rec !== "object") return false;
     const game = (rec as Exclude<SlotRec, null>).game;
+    const mine = seatNow();
+    if (mine && (rec as { seat?: string }).seat !== mine) return false;
     return !!game && game.version === 1 && !!solid(rec as SlotRec) && displayVersionLoadable(game.displayVersion);
   } catch {
     return false;
@@ -388,6 +408,27 @@ function readStore(): SlotRec[] {
             const restored = fromBak && belongsHere(fromBak.seat) ? fromBak : fromLive;
             if (restored) {
               slots[i] = restored;
+              notes[i] = null;
+              dirty = true;
+              continue;
+            }
+          }
+          if (missing && seatNow()) {
+            const live = readLive();
+            const fromBak = keepableRec(readBackup()[i]);
+            const broken = !!(list[i] && typeof list[i] === "object" && (list[i] as { broken?: boolean }).broken);
+            const how = recoverEmptySeatSlot({
+              stored: list[i],
+              live,
+              bakReadable: !!(fromBak && belongsHere(fromBak.seat)),
+              broken,
+              mine: seatNow(),
+              index: i,
+            });
+            const restored = how === "live" ? liveRecForSeatRecovery(i) : null;
+            const fromBakIfNeeded = restored ? restored : how === "bak" || how === "live" ? fromBak : null;
+            if (fromBakIfNeeded && belongsHere(fromBakIfNeeded.seat)) {
+              slots[i] = fromBakIfNeeded;
               notes[i] = null;
               dirty = true;
               continue;
@@ -531,7 +572,8 @@ export function saveSlot(slotIndex: number | null, slots: (unknown | null)[]): n
 }
 /** Where a new investigation is placed. Null means every slot is full and nothing is written. */
 export function emptySlot(slots: (unknown | null)[]): number | null {
-  const index = slots.findIndex((s) => !s);
+  const raw = typeof localStorage === "undefined" ? [null, null, null] : readRawSlots();
+  const index = slots.findIndex((s, i) => !s && !foreignSeatRecord(raw[i]));
   return index >= 0 ? index : null;
 }
 export function overwriteLine(name: string, act: number, slot: number) {
@@ -580,8 +622,24 @@ function writeDrafts(slots: (DraftHold | null)[]) {
   const id = seatAttr();
   if (id && !claimSeat(id)) return false;
   const kept = emptyDrafts();
+  let rawDrafts: unknown[] = [null, null, null];
+  try {
+    const raw = localStorage.getItem(draftKey());
+    const parsed = raw ? (JSON.parse(raw) as { slots?: unknown[] }) : null;
+    if (parsed && Array.isArray(parsed.slots)) rawDrafts = parsed.slots.slice(0, 3);
+  } catch {
+    rawDrafts = [null, null, null];
+  }
   slots.slice(0, 3).forEach((s, i) => {
-    kept[i] = s ? validDraft({ ...s, seat: seatNow() }) : null;
+    if (foreignSeatRecord(rawDrafts[i])) {
+      kept[i] = rawDrafts[i] as DraftHold;
+      return;
+    }
+    if (s) {
+      kept[i] = validDraft(stampForStore({ ...s, seat: s.seat }, seatNow()));
+      return;
+    }
+    kept[i] = null;
   });
   if (kept.every((s) => !s)) {
     localStorage.removeItem(draftKey());
@@ -607,7 +665,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "416" || v === "1." + "415" || v === "1." + "414" || v === "1." + "413" || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "417" || v === "1." + "416" || v === "1." + "415" || v === "1." + "414" || v === "1." + "413" || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -927,9 +985,9 @@ export function GameApp() {
     if (restoredGame.current) {
       if (JSON.stringify(game) === restoredGame.current) {
         seenPlain.current = withoutModal(game);
-        return;
-      }
-      restoredGame.current = null;
+        const emptySeatSlot = !!seatNow() && slotIndex !== null && dawnBegun(game) && readRawSlots()[slotIndex] == null;
+        if (!emptySeatSlot) return;
+      } else restoredGame.current = null;
     }
     try {
       const id = seatAttr();
@@ -948,7 +1006,7 @@ export function GameApp() {
       const played = repairing ? withDamagedSaveNote(game) : game;
       const stamped: Game = { ...played, displayVersion: VER, breached: played.breached ?? [] };
       const next = readStore();
-      next[slotIndex] = { game: stamped, savedAt: Date.now() };
+      next[slotIndex] = stampForStore({ game: stamped, savedAt: Date.now() }, seatNow());
       if (!writeStore(next)) {
         setSeatFull(true);
         setSaveError("This table is full.");
@@ -1154,6 +1212,14 @@ export function GameApp() {
     next[index] = null;
     if (!writeStore(next, [index])) return;
     clearBackupSlot(index);
+    try {
+      const live = readLive();
+      if (live && live.slotIndex === index) {
+        sessionStorage.setItem(liveKey(), JSON.stringify({ ...live, slotIndex: null, view: live.view === "table" ? "title" : live.view }));
+      }
+    } catch {
+      /* the deleted slot stays empty */
+    }
     const notes = readGuard();
     notes[index] = null;
     writeGuard(notes);
@@ -1293,7 +1359,7 @@ export function GameApp() {
         const repairing = !storedSlotKeepable(index) && readGuard()[index] === UNREADABLE;
         const played = repairing ? withDamagedSaveNote(game) : game;
         const stamped: Game = { ...played, displayVersion: VER, breached: played.breached ?? [] };
-        next[index] = { game: stamped, savedAt: Date.now() };
+        next[index] = stampForStore({ game: stamped, savedAt: Date.now() }, seatNow());
         if (!writeStore(next)) {
           setSeatFull(true);
           setSaveError("This table is full.");
@@ -1405,7 +1471,7 @@ export function GameApp() {
                       }
                       const next = readStore();
                       const stamped: Game = { ...game, displayVersion: VER, breached: game.breached ?? [] };
-                      next[i] = { game: stamped, savedAt: Date.now() };
+                      next[i] = stampForStore({ game: stamped, savedAt: Date.now() }, seatNow());
                       if (!writeStore(next)) {
                         setSeatFull(true);
                         setSaveError("This table is full.");
@@ -1875,6 +1941,12 @@ function LockMark() {
 
 const PORTRAIT_WAIT = "#e7d7bc";
 const portraitSeen = new Set<string>();
+function fallbackThumb(e: { currentTarget: HTMLImageElement }, original: string) {
+  const img = e.currentTarget;
+  if (img.dataset.thumbFallback === "1") return;
+  img.dataset.thumbFallback = "1";
+  img.src = original;
+}
 
 function usePortraitReady(src: string) {
   const [ready, setReady] = useState(false);
@@ -2172,7 +2244,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
     const preloadOthers = () => {
       for (const v of [1, 2, 3] as const) {
         if (v === activeVariant) continue;
-        const src = portraitFor(id, v);
+        const src = portraitThumbFor(id, v);
         if (!src || portraitSeen.has(src)) continue;
         const img = new Image();
         img.decoding = "async";
@@ -2183,9 +2255,29 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
       if (typeof requestIdleCallback === "function") requestIdleCallback(() => preloadOthers());
       else window.setTimeout(preloadOthers, 0);
     };
-    if (document.readyState === "complete") start();
-    else window.addEventListener("load", start, { once: true });
-    return () => window.removeEventListener("load", start);
+    const eager = Array.from(document.querySelectorAll("[data-cc-eager-portrait]")) as HTMLImageElement[];
+    if (!eager.length) {
+      start();
+      return;
+    }
+    let left = eager.length;
+    const done = () => {
+      left -= 1;
+      if (left <= 0) start();
+    };
+    eager.forEach((img) => {
+      if (img.complete) done();
+      else {
+        img.addEventListener("load", done, { once: true });
+        img.addEventListener("error", done, { once: true });
+      }
+    });
+    return () => {
+      eager.forEach((img) => {
+        img.removeEventListener("load", done);
+        img.removeEventListener("error", done);
+      });
+    };
   }, [activeProf?.id, activeVariant]);
 
   const selectCalling = (id: string) => go((g) => draftProf(g, id));
@@ -2378,12 +2470,18 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
             {!offers && game.playerCount >= 3 ? <p className="mt-2 text-sm text-[#cbbca4]">Three boards are dealt. Keep one.</p> : null}
             <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {(offers ? shown : filteredCallings).map((p) => {
+                {(offers ? shown : filteredCallings).map((p, idx) => {
                   const on = d.professionId === p.id;
                   const v = on ? d.portraitVariant : 1;
+                  const variant = normalizePortraitVariant(p.id, v);
+                  const eager = idx < 6;
                   return (
                     <button key={p.id} type="button" onClick={() => selectCalling(p.id)} className={`min-h-11 border p-2 text-left ${on ? "border-copper border-l-4 border-l-[#9e7a4f] bg-panel-2" : "border-[#5b5044]"}`}>
-                      <img src={portraitFor(p.id, normalizePortraitVariant(p.id, v))} alt="" loading="eager" decoding="async" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
+                      {eager ? (
+                        <img src={portraitThumbFor(p.id, variant)} alt="" loading="eager" decoding="async" fetchPriority="high" data-cc-eager-portrait="" onError={(e) => fallbackThumb(e, portraitFor(p.id, variant))} className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
+                      ) : (
+                        <img src={portraitThumbFor(p.id, variant)} alt="" loading="lazy" decoding="async" onError={(e) => fallbackThumb(e, portraitFor(p.id, variant))} className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
+                      )}
                       <span className="mt-1 block font-display text-sm text-parchment">{p.name}</span>
                       <span className="text-xs tracking-widest text-copper">{callingStars(p.id) === 1 ? "★" : callingStars(p.id) === 2 ? "★★" : "★★★"}</span>
                       {p.star ? <span className="ml-2 text-xs text-copper">Beginner</span> : null}
@@ -2395,7 +2493,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 <div className="lg:sticky lg:top-4">
                   <div className="lh-step1-hero">
                     <div className={`lh-mat-dark ${d.professionId === activeProf.id ? "is-selected" : ""} relative`}>
-                      <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="async" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
+                      <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="lazy" decoding="async" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
                       <span className="absolute right-2 top-2 bg-[#171411]/80 px-2 py-1 text-xs text-[#efe6d6]">Portrait {activeVariant} of 3</span>
                     </div>
                   </div>
@@ -2403,7 +2501,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                     {([1, 2, 3] as const).map((v) => (
                       <button key={v} type="button" className="lh-portrait-switch-card" onClick={() => selectPortrait(activeProf.id, v)}>
                         <span className={`lh-mat-dark block w-full ${activeVariant === v && d.professionId === activeProf.id ? "is-selected" : ""}`}>
-                          <img src={portraitFor(activeProf.id, v)} alt="" loading="eager" decoding="async" className="lh-cc-portrait block" />
+                          <img src={portraitThumbFor(activeProf.id, v)} alt="" loading="lazy" decoding="async" onError={(e) => fallbackThumb(e, portraitFor(activeProf.id, v))} className="lh-cc-portrait block" />
                         </span>
                         <span className={`text-xs ${activeVariant === v && d.professionId === activeProf.id ? "text-[#d4955e]" : "text-[#cbbca4]"}`}>Portrait {ROMAN[v]}</span>
                       </button>

@@ -939,6 +939,10 @@ export function portraitFor(professionId: string, v?: 1 | 2 | 3): string {
   return PORTRAIT_VARIANTS[professionId]?.[normalizePortraitVariant(professionId, v) - 1]?.src ?? PORTRAIT[professionId] ?? "";
 }
 
+export function portraitThumbFor(professionId: string, v?: 1 | 2 | 3): string {
+  return portraitFor(professionId, v).replace("/portraits/", "/portraits/thumbs/").replace(/\.jpg$/, ".webp");
+}
+
 export function portraitAltFor(professionId: string, v?: 1 | 2 | 3): string {
   return PORTRAIT_VARIANTS[professionId]?.[normalizePortraitVariant(professionId, v) - 1]?.alt ?? PORTRAIT_ALT[professionId] ?? `${PROF_BY_ID[professionId]?.name ?? "Investigator"}, mourning cabinet card`;
 }

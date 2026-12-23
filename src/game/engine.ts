@@ -1774,7 +1774,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.417",
+    displayVersion: "1.418",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
