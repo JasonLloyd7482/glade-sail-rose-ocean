@@ -318,13 +318,13 @@ export const MANUAL_PAGES: ManualPage[] = [
   },
   {
     id: 10,
-    title: "A London That Remembers, Mastery & Preparation — Edition v1.416",
-    note: "New depth added in Edition v1.415.",
+    title: "A London That Remembers, Mastery & Preparation — Edition v1.417",
+    note: "Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.417.",
     rules: [
       "A Familiar Face remembers how you treated them. Settle a debt, break a hold, or find them Steadfast, and they remember your kindness. Press them or expose them, and they remember how you pressed. The Face's card says which. Their next favour to you gives one more of its main reward for kindness, or one less for a remembered slight.",
       "From Day 2, at Dawn, the unease of a Desperate district can spread to one neighbouring district, which grows one step worse. The Morning Chronicle prints one line when this happens.",
       "When a Skill is 3 or higher, your first Full Success with that Skill each Day gives +1 XP. The Full Success row on the roll card shows Mastery: +1 XP when it applies.",
-      "Once a day, Prepare (1h) lets you spend 1 hour on one Skill. Your next test of that Skill gets +1, shown under Helps on the roll card. An unused preparation lasts until Dawn. If you reroll that same test, the +1 stays; it is used when you accept the result.",
+      "Once a day, Prepare (1h) lets you spend 1 hour on one Skill. Your next test of that Skill gets +1, shown under Helps on the roll card. An unused preparation lasts until Dawn. If you reroll that same test, the +1 stays; it is used when you accept the result. Other once-only bonuses and penalties on that test, such as Cold Clarity +1, also stay if you reroll that same test, and are used when you accept the result.",
       "At an Institution, Train shows each Skill's step, such as Train Forensics 2 → 3, and the XP it costs.",
     ],
     sections: [
@@ -342,7 +342,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Prepare",
-        text: "Once a day, Prepare (1h) lets you spend 1 hour on one Skill. Your next test of that Skill gets +1, shown under Helps on the roll card. An unused preparation lasts until Dawn. If you reroll that same test, the +1 stays; it is used when you accept the result.",
+        text: "Once a day, Prepare (1h) lets you spend 1 hour on one Skill. Your next test of that Skill gets +1, shown under Helps on the roll card. An unused preparation lasts until Dawn. If you reroll that same test, the +1 stays; it is used when you accept the result. Other once-only bonuses and penalties on that test, such as Cold Clarity +1, also stay if you reroll that same test, and are used when you accept the result.",
       },
       {
         heading: "Training",
@@ -599,8 +599,8 @@ export const MANUAL_PAGES: ManualPage[] = [
   }),
   taught({
     id: 21,
-    title: "The Roll Card & A Living London — Edition v1.416",
-    note: "Fixes to Prepare, the roll card, and Character Creation portraits in Edition v1.416.",
+    title: "The Roll Card & A Living London — Edition v1.417",
+    note: "Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.417.",
     sections: [
       {
         heading: "The Morning Chronicle",

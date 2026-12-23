@@ -58,7 +58,7 @@ import { Asset3D } from "@/components/lh/Asset3D";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.416";
+const VER = "1.417";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -141,6 +141,24 @@ function solid(s: SlotRec): SlotRec {
   if (Object.keys(s.game.sites ?? {}).length === 0) return null;
   return s;
 }
+function missingDisplayVersion(v: unknown) {
+  return v == null || v === "" || typeof v !== "string";
+}
+function displayVersionLoadable(v: unknown) {
+  if (missingDisplayVersion(v)) return true;
+  return loadableVersion(v as string);
+}
+function badCheck(s: unknown): "version" | "displayVersion" | "solid" {
+  try {
+    const rec = s as Exclude<SlotRec, null>;
+    if (!rec?.game || typeof rec.game !== "object" || rec.game.version !== 1) return "version";
+    if (!missingDisplayVersion(rec.game.displayVersion) && !loadableVersion(rec.game.displayVersion)) return "displayVersion";
+    if (!solid(rec)) return "solid";
+    return "solid";
+  } catch {
+    return "version";
+  }
+}
 function judgeSlot(s: unknown): "empty" | "bad" | "keep" {
   if (s == null) return "empty";
   if (typeof s !== "object") return "bad";
@@ -148,7 +166,8 @@ function judgeSlot(s: unknown): "empty" | "bad" | "keep" {
   if (!rec?.game || typeof rec.game !== "object") return "bad";
   if (!belongsHere(rec.seat)) return "empty";
   try {
-    if (rec.game.version !== 1 || !loadableVersion(rec.game.displayVersion)) return "bad";
+    if (rec.game.version !== 1) return "bad";
+    if (!missingDisplayVersion(rec.game.displayVersion) && !loadableVersion(rec.game.displayVersion)) return "bad";
     if (!solid(rec)) return "bad";
     return "keep";
   } catch {
@@ -177,13 +196,147 @@ function writeGuard(notes: (string | null)[]) {
   }
   slotGuard = notes.slice();
 }
-function persistSlots(slots: SlotRec[]) {
-  const kept = emptySlots();
+function backupKey() {
+  return `${activeKey()}.bak`;
+}
+function badKey() {
+  return `${activeKey()}.bad`;
+}
+function isQuotaError(err: unknown) {
+  if (!err || typeof err !== "object") return false;
+  const named = err as { name?: string; code?: number };
+  return named.name === "QuotaExceededError" || named.code === 22;
+}
+function readRawSlots(): unknown[] {
+  try {
+    const raw = localStorage.getItem(activeKey());
+    if (!raw) return [null, null, null];
+    const parsed = JSON.parse(raw) as { slots?: unknown[]; game?: Game };
+    const list = Array.isArray(parsed?.slots) ? parsed.slots : parsed?.game ? [parsed] : [];
+    return [0, 1, 2].map((i) => (i < list.length ? list[i] : null));
+  } catch {
+    return [null, null, null];
+  }
+}
+function readBackup(): unknown[] {
+  try {
+    const raw = localStorage.getItem(backupKey());
+    const parsed = raw ? (JSON.parse(raw) as { slots?: unknown[] }) : null;
+    const list = Array.isArray(parsed?.slots) ? parsed.slots : [];
+    return [0, 1, 2].map((i) => (i < list.length ? list[i] : null));
+  } catch {
+    return [null, null, null];
+  }
+}
+function writeBackupSlots(slots: unknown[]) {
+  try {
+    localStorage.setItem(backupKey(), JSON.stringify({ slots: [0, 1, 2].map((i) => slots[i] ?? null) }));
+  } catch {
+    /* a backup write must never block the main save */
+  }
+}
+function rememberBackup(index: number, rec: unknown) {
+  const bak = readBackup();
+  bak[index] = rec;
+  writeBackupSlots(bak);
+}
+function clearBackupSlot(index: number) {
+  const bak = readBackup();
+  bak[index] = null;
+  try {
+    if (bak.every((s) => s == null)) localStorage.removeItem(backupKey());
+    else writeBackupSlots(bak);
+  } catch {
+    /* the slot is already empty */
+  }
+}
+function recordBadSlot(index: number, rec: unknown, failed: "version" | "displayVersion" | "solid") {
+  try {
+    const raw = localStorage.getItem(badKey());
+    const parsed = raw ? (JSON.parse(raw) as { slots?: unknown[] }) : null;
+    const slots = Array.isArray(parsed?.slots) ? parsed.slots.slice(0, 3) : [null, null, null];
+    while (slots.length < 3) slots.push(null);
+    slots[index] = { rec, failed };
+    localStorage.setItem(badKey(), JSON.stringify({ slots }));
+  } catch {
+    /* evidence must never block the main save */
+  }
+}
+function recordBadRaw(raw: string) {
+  try {
+    localStorage.setItem(badKey(), JSON.stringify({ raw, failed: "parse" }));
+  } catch {
+    /* evidence must never block the main save */
+  }
+}
+function keepableRec(s: unknown): SlotRec {
+  if (judgeSlot(s) !== "keep") return null;
+  const rec = s as Exclude<SlotRec, null>;
+  const kept = solid(rec);
+  return kept ? { ...kept, seat: seatNow() || kept.seat } : null;
+}
+function liveRecForSlot(index: number): SlotRec {
+  const live = readLive();
+  if (!live || live.slotIndex !== index) return null;
+  const rec = { game: live.game, savedAt: Date.now(), seat: seatNow() || undefined };
+  return keepableRec(rec);
+}
+function persistSlots(slots: SlotRec[], forceEmpty: number[] = []) {
+  const raw = readRawSlots();
+  const kept: unknown[] = [null, null, null];
   slots.slice(0, 3).forEach((s, i) => {
-    const keptSlot = solid(s);
-    kept[i] = keptSlot ? { ...keptSlot, seat: seatNow() || keptSlot.seat } : null;
+    const keptSlot = keepableRec(s);
+    if (keptSlot) {
+      kept[i] = keptSlot;
+      return;
+    }
+    if (forceEmpty.includes(i)) {
+      kept[i] = null;
+      return;
+    }
+    if (raw[i] != null && judgeSlot(raw[i]) === "bad") {
+      kept[i] = raw[i];
+      return;
+    }
+    kept[i] = null;
   });
-  localStorage.setItem(activeKey(), JSON.stringify({ slots: kept }));
+  const payload = JSON.stringify({ slots: kept });
+  try {
+    localStorage.setItem(activeKey(), payload);
+  } catch (err) {
+    if (!isQuotaError(err)) throw err;
+    try {
+      localStorage.removeItem(backupKey());
+    } catch {
+      /* retry the main write even if the backup cannot be dropped */
+    }
+    localStorage.setItem(activeKey(), payload);
+  }
+  const bak = readBackup();
+  let bakDirty = false;
+  kept.forEach((rec, i) => {
+    if (judgeSlot(rec) === "keep") {
+      bak[i] = rec;
+      bakDirty = true;
+    }
+  });
+  if (bakDirty) writeBackupSlots(bak);
+}
+function slotWriteVerified(index: number) {
+  try {
+    const raw = localStorage.getItem(activeKey());
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { slots?: unknown[] };
+    const rec = Array.isArray(parsed?.slots) ? parsed.slots[index] : null;
+    if (!rec || typeof rec !== "object") return false;
+    const game = (rec as Exclude<SlotRec, null>).game;
+    return !!game && game.version === 1 && !!solid(rec as SlotRec) && displayVersionLoadable(game.displayVersion);
+  } catch {
+    return false;
+  }
+}
+function storedSlotKeepable(index: number) {
+  return judgeSlot(readRawSlots()[index]) === "keep";
 }
 function readStore(): SlotRec[] {
   const slots = emptySlots();
@@ -198,12 +351,27 @@ function readStore(): SlotRec[] {
     try {
       parsed = JSON.parse(raw) as { slots?: unknown[]; game?: Game; savedAt?: number };
     } catch {
-      try {
-        localStorage.removeItem(activeKey());
-      } catch {
-        /* still tell them to start fresh */
+      recordBadRaw(raw);
+      const bak = readBackup();
+      let restored = false;
+      for (let i = 0; i < 3; i++) {
+        const kept = keepableRec(bak[i]);
+        if (kept && belongsHere(kept.seat)) {
+          slots[i] = kept;
+          notes[i] = null;
+          restored = true;
+        } else {
+          slots[i] = null;
+          notes[i] = UNREADABLE;
+        }
       }
-      notes[0] = UNREADABLE;
+      if (restored) {
+        try {
+          persistSlots(slots);
+        } catch {
+          /* the restored copy still sits in memory for this visit */
+        }
+      }
       writeGuard(notes);
       return slots;
     }
@@ -213,29 +381,51 @@ function readStore(): SlotRec[] {
       try {
         const kind = judgeSlot(list[i]);
         if (kind === "empty") {
+          const missing = list[i] == null;
+          if (missing && notes[i] === UNREADABLE) {
+            const fromBak = keepableRec(readBackup()[i]);
+            const fromLive = fromBak ? null : liveRecForSlot(i);
+            const restored = fromBak && belongsHere(fromBak.seat) ? fromBak : fromLive;
+            if (restored) {
+              slots[i] = restored;
+              notes[i] = null;
+              dirty = true;
+              continue;
+            }
+          }
           slots[i] = null;
           continue;
         }
         if (kind === "bad") {
+          recordBadSlot(i, list[i], badCheck(list[i]));
+          const fromBak = keepableRec(readBackup()[i]);
+          const brokenMark = !!(list[i] && typeof list[i] === "object" && (list[i] as { broken?: boolean }).broken);
+          const fromLive = fromBak && belongsHere(fromBak.seat) || brokenMark ? null : liveRecForSlot(i);
+          const restored = fromBak && belongsHere(fromBak.seat) ? fromBak : fromLive;
+          if (restored) {
+            slots[i] = restored;
+            notes[i] = null;
+            dirty = true;
+            continue;
+          }
           slots[i] = null;
           notes[i] = UNREADABLE;
-          dirty = true;
           continue;
         }
         const kept = solid(list[i] as SlotRec);
         slots[i] = kept;
         notes[i] = null;
       } catch {
+        recordBadSlot(i, list[i], "solid");
         slots[i] = null;
         notes[i] = UNREADABLE;
-        dirty = true;
       }
     }
     if (dirty) {
       try {
         persistSlots(slots);
       } catch {
-        /* nothing from the bad slot is loaded */
+        /* the restored copy still sits in memory for this visit */
       }
     }
     writeGuard(notes);
@@ -245,12 +435,20 @@ function readStore(): SlotRec[] {
   }
   return slots;
 }
-function writeStore(slots: SlotRec[]) {
+function writeStore(slots: SlotRec[], forceEmpty: number[] = []) {
   const id = seatAttr();
   if (consumeSaveFail(id)) throw new Error("save failed");
   if (id && !claimSeat(id)) return false;
-  persistSlots(slots);
+  persistSlots(slots, forceEmpty);
   return true;
+}
+function writeAndVerify(slots: SlotRec[], index: number, forceEmpty: number[] = []) {
+  if (!writeStore(slots, forceEmpty)) return false;
+  stampFlags();
+  if (slotWriteVerified(index)) return true;
+  if (!writeStore(slots, forceEmpty)) return false;
+  stampFlags();
+  return slotWriteVerified(index);
 }
 type DraftHold = {
   game: Game;
@@ -405,11 +603,11 @@ function investigatorName(hold: DraftHold | null) {
 }
 function playable(rec: SlotRec) {
   const g = rec?.game;
-  return !!g && g.version === 1 && loadableVersion(g.displayVersion) && g.screen === "play" && Array.isArray(g.players) && g.players.length > 0 && !g.result && Object.keys(g.sites ?? {}).length > 0;
+  return !!g && g.version === 1 && displayVersionLoadable(g.displayVersion) && g.screen === "play" && Array.isArray(g.players) && g.players.length > 0 && !g.result && Object.keys(g.sites ?? {}).length > 0;
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "415" || v === "1." + "414" || v === "1." + "413" || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "416" || v === "1." + "415" || v === "1." + "414" || v === "1." + "413" || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -733,7 +931,6 @@ export function GameApp() {
       }
       restoredGame.current = null;
     }
-    const dialogOnly = seenPlain.current !== null && seenPlain.current === withoutModal(game);
     try {
       const id = seatAttr();
       if (id && !claimSeat(id)) {
@@ -746,9 +943,9 @@ export function GameApp() {
         return;
       }
       if (!dawnBegun(game) || slotIndex === null) return;
-      const repairing = readGuard()[slotIndex] === UNREADABLE;
-      const noteNow = (repairing || owedNote.current) && !dialogOnly;
-      const played = noteNow ? withDamagedSaveNote(game) : game;
+      const rawSlot = readRawSlots()[slotIndex];
+      const repairing = readGuard()[slotIndex] === UNREADABLE || (rawSlot != null && judgeSlot(rawSlot) === "bad");
+      const played = repairing ? withDamagedSaveNote(game) : game;
       const stamped: Game = { ...played, displayVersion: VER, breached: played.breached ?? [] };
       const next = readStore();
       next[slotIndex] = { game: stamped, savedAt: Date.now() };
@@ -759,6 +956,19 @@ export function GameApp() {
       }
       writeDraftSlot(slotIndex, null);
       setSlots(next);
+      stampFlags();
+      if (!slotWriteVerified(slotIndex)) {
+        if (!writeStore(next)) {
+          setSeatFull(true);
+          setSaveError("This table is full.");
+          return;
+        }
+        stampFlags();
+        if (!slotWriteVerified(slotIndex)) {
+          setSaveError(SAVE_FAILED);
+          return;
+        }
+      }
       const notes = guardNotes();
       notes[slotIndex] = null;
       writeGuard(notes);
@@ -766,8 +976,7 @@ export function GameApp() {
       document.documentElement.setAttribute("data-lh-save", "1");
       setSaveError(null);
       stampFlags();
-      if (repairing) owedNote.current = !noteNow;
-      else if (noteNow) owedNote.current = false;
+      owedNote.current = false;
       seenPlain.current = withoutModal(played);
       if (played !== game) setGame(played);
     } catch {
@@ -833,13 +1042,26 @@ export function GameApp() {
       if (!repaired?.players?.length || repaired.screen !== "play" || Object.keys(repaired.sites ?? {}).length === 0) throw new Error("partial");
     } catch {
       try {
-        const next = readStore();
-        next[index] = null;
-        persistSlots(next);
+        recordBadSlot(index, rec, badCheck(rec));
+        const fromBak = keepableRec(readBackup()[index]);
+        const fromLive = fromBak && belongsHere(fromBak.seat) ? null : liveRecForSlot(index);
+        const restored = fromBak && belongsHere(fromBak.seat) ? fromBak : fromLive;
+        if (restored && JSON.stringify(restored.game) !== JSON.stringify(rec.game)) {
+          const next = readStore();
+          next[index] = restored;
+          persistSlots(next);
+          const notes = guardNotes();
+          notes[index] = null;
+          writeGuard(notes);
+          setSlots(next);
+          setGuard(guardNotes());
+          openRec(restored, index);
+          return;
+        }
         const notes = guardNotes();
         notes[index] = UNREADABLE;
         writeGuard(notes);
-        setSlots(next);
+        setSlots(readStore());
         setGuard(guardNotes());
       } catch {
         setGuard(guardNotes());
@@ -881,6 +1103,28 @@ export function GameApp() {
       while (stored.length < 3) stored.push(null);
       stored[0] = { broken: true };
       localStorage.setItem(key, JSON.stringify({ slots: stored }));
+      try {
+        const bakRaw = localStorage.getItem(`${key}.bak`);
+        const bakParsed = bakRaw ? (JSON.parse(bakRaw) as { slots?: unknown[] }) : null;
+        const bakSlots = Array.isArray(bakParsed?.slots) ? bakParsed.slots.slice(0, 3) : [null, null, null];
+        while (bakSlots.length < 3) bakSlots.push(null);
+        bakSlots[0] = null;
+        if (bakSlots.every((s) => s == null)) localStorage.removeItem(`${key}.bak`);
+        else localStorage.setItem(`${key}.bak`, JSON.stringify({ slots: bakSlots }));
+      } catch {
+        try {
+          localStorage.removeItem(`${key}.bak`);
+        } catch {
+          /* the broken slot still stands */
+        }
+      }
+      try {
+        const liveRaw = sessionStorage.getItem(`londonhorror.live.v1.${id}`);
+        const live = liveRaw ? (JSON.parse(liveRaw) as { slotIndex?: number | null }) : null;
+        if (live && live.slotIndex === 0) sessionStorage.removeItem(`londonhorror.live.v1.${id}`);
+      } catch {
+        /* the broken slot still stands */
+      }
     } catch {
       return;
     }
@@ -908,7 +1152,11 @@ export function GameApp() {
   const eraseSlot = (index: number) => {
     const next = readStore();
     next[index] = null;
-    if (!writeStore(next)) return;
+    if (!writeStore(next, [index])) return;
+    clearBackupSlot(index);
+    const notes = readGuard();
+    notes[index] = null;
+    writeGuard(notes);
     writeDraftSlot(index, null);
     setSlots(next);
     setGuard(guardNotes());
@@ -1042,14 +1290,27 @@ export function GameApp() {
           showSlots();
           return;
         }
-        const repairing = slotIndex !== null && index === slotIndex && readGuard()[index] === UNREADABLE;
-        const played = repairing || owedNote.current ? withDamagedSaveNote(game) : game;
+        const repairing = !storedSlotKeepable(index) && readGuard()[index] === UNREADABLE;
+        const played = repairing ? withDamagedSaveNote(game) : game;
         const stamped: Game = { ...played, displayVersion: VER, breached: played.breached ?? [] };
         next[index] = { game: stamped, savedAt: Date.now() };
         if (!writeStore(next)) {
           setSeatFull(true);
           setSaveError("This table is full.");
           return;
+        }
+        stampFlags();
+        if (!slotWriteVerified(index)) {
+          if (!writeStore(next)) {
+            setSeatFull(true);
+            setSaveError("This table is full.");
+            return;
+          }
+          stampFlags();
+          if (!slotWriteVerified(index)) {
+            setSaveError(SAVE_FAILED);
+            return;
+          }
         }
         const notes = guardNotes();
         notes[index] = null;
@@ -1149,6 +1410,19 @@ export function GameApp() {
                         setSeatFull(true);
                         setSaveError("This table is full.");
                         return;
+                      }
+                      stampFlags();
+                      if (!slotWriteVerified(i)) {
+                        if (!writeStore(next)) {
+                          setSeatFull(true);
+                          setSaveError("This table is full.");
+                          return;
+                        }
+                        stampFlags();
+                        if (!slotWriteVerified(i)) {
+                          setSaveError(SAVE_FAILED);
+                          return;
+                        }
                       }
                       const notes = guardNotes();
                       notes[i] = null;
@@ -1433,7 +1707,7 @@ function slotLine(rec: SlotRec) {
   if (!g) return "";
   const name = g.players.map((p) => shownName(p.professionId, p.name)).filter(Boolean).join(", ") || "Unnamed";
   const act = g.act ?? (g.day <= 3 ? 1 : g.day <= 6 ? 2 : 3);
-  const versionBit = g.displayVersion === VER ? "" : ` · v${g.displayVersion}`;
+  const versionBit = missingDisplayVersion(g.displayVersion) || g.displayVersion === VER ? "" : ` · v${g.displayVersion}`;
   return `${name} · Day ${g.day} · Act ${act}${versionBit} · ${whenPlayed(rec!.savedAt)}`;
 }
 
@@ -1499,7 +1773,7 @@ function SlotBoard({
       <p className="mt-3 text-parchment-dim">{SLOT_HINT}</p>
       <div className="mt-4 grid gap-3">
         {slots.map((rec, i) => {
-          const old = !!rec && !loadableVersion(rec.game.displayVersion);
+          const old = !!rec && !missingDisplayVersion(rec.game.displayVersion) && !loadableVersion(rec.game.displayVersion);
           const asking = warn && warn.index === i ? warn : null;
           const draft = drafts[i];
           const draftOnly = !rec && !!draft;
@@ -1893,17 +2167,26 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
   const hideCircle = hideFilters;
 
   useEffect(() => {
-    const ids = shown.map((p) => p.id);
-    for (const id of ids) {
-      for (const entry of PORTRAIT_VARIANTS[id] ?? []) {
-        const src = entry.src;
+    const id = activeProf?.id;
+    if (!id) return;
+    const preloadOthers = () => {
+      for (const v of [1, 2, 3] as const) {
+        if (v === activeVariant) continue;
+        const src = portraitFor(id, v);
         if (!src || portraitSeen.has(src)) continue;
         const img = new Image();
-        img.decoding = "sync";
+        img.decoding = "async";
         img.src = src;
       }
-    }
-  }, [shown.map((p) => p.id).join("|")]);
+    };
+    const start = () => {
+      if (typeof requestIdleCallback === "function") requestIdleCallback(() => preloadOthers());
+      else window.setTimeout(preloadOthers, 0);
+    };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+    return () => window.removeEventListener("load", start);
+  }, [activeProf?.id, activeVariant]);
 
   const selectCalling = (id: string) => go((g) => draftProf(g, id));
   const selectPortrait = (id: string, v: 1 | 2 | 3) => {
@@ -1930,7 +2213,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
   const dossier = activeProf ? (
     <aside className="border border-line bg-panel-2 p-3">
       <div className="lh-mat-dark mx-auto w-28">
-        <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="sync" className="lh-cc-portrait aspect-[3/4] w-full object-cover object-top" />
+        <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="async" fetchPriority="high" className="lh-cc-portrait aspect-[3/4] w-full object-cover object-top" />
       </div>
       <p className="mt-2 text-center text-sm text-[var(--cc-ink-mid,#dfd2be)]">Portrait {roman}</p>
       <p className="mt-2 font-display text-lg text-parchment">{d.name.trim() || activeProf.sample}</p>
@@ -2100,7 +2383,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                   const v = on ? d.portraitVariant : 1;
                   return (
                     <button key={p.id} type="button" onClick={() => selectCalling(p.id)} className={`min-h-11 border p-2 text-left ${on ? "border-copper border-l-4 border-l-[#9e7a4f] bg-panel-2" : "border-[#5b5044]"}`}>
-                      <img src={portraitFor(p.id, normalizePortraitVariant(p.id, v))} alt="" loading="eager" decoding="sync" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
+                      <img src={portraitFor(p.id, normalizePortraitVariant(p.id, v))} alt="" loading="eager" decoding="async" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
                       <span className="mt-1 block font-display text-sm text-parchment">{p.name}</span>
                       <span className="text-xs tracking-widest text-copper">{callingStars(p.id) === 1 ? "★" : callingStars(p.id) === 2 ? "★★" : "★★★"}</span>
                       {p.star ? <span className="ml-2 text-xs text-copper">Beginner</span> : null}
@@ -2112,7 +2395,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 <div className="lg:sticky lg:top-4">
                   <div className="lh-step1-hero">
                     <div className={`lh-mat-dark ${d.professionId === activeProf.id ? "is-selected" : ""} relative`}>
-                      <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="sync" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
+                      <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="async" className="lh-step1-portrait aspect-[3/4] w-full object-cover object-top" />
                       <span className="absolute right-2 top-2 bg-[#171411]/80 px-2 py-1 text-xs text-[#efe6d6]">Portrait {activeVariant} of 3</span>
                     </div>
                   </div>
@@ -2120,7 +2403,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                     {([1, 2, 3] as const).map((v) => (
                       <button key={v} type="button" className="lh-portrait-switch-card" onClick={() => selectPortrait(activeProf.id, v)}>
                         <span className={`lh-mat-dark block w-full ${activeVariant === v && d.professionId === activeProf.id ? "is-selected" : ""}`}>
-                          <img src={portraitFor(activeProf.id, v)} alt="" loading="eager" decoding="sync" className="lh-cc-portrait block" />
+                          <img src={portraitFor(activeProf.id, v)} alt="" loading="eager" decoding="async" className="lh-cc-portrait block" />
                         </span>
                         <span className={`text-xs ${activeVariant === v && d.professionId === activeProf.id ? "text-[#d4955e]" : "text-[#cbbca4]"}`}>Portrait {ROMAN[v]}</span>
                       </button>
@@ -2356,7 +2639,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 <div className="flex items-start gap-2">
                   <Asset3D src="/assets/3d/wax-seal.webp" alt="Dark-wax seal" asset="wax-seal" className="h-10 w-10 sm:h-12 sm:w-12" fallback={<div className="lh-wax-seal" aria-hidden="true" />} />
                   <div className="lh-mat-parchment w-20">
-                    <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="sync" className="block aspect-[3/4] w-full object-cover object-top" />
+                    <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="async" className="block aspect-[3/4] w-full object-cover object-top" />
                   </div>
                 </div>
               </div>

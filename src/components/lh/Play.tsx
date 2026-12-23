@@ -2332,7 +2332,7 @@ function Modals({
                   {m.view.outcome === "complicated" ? "Call in a Deed (−3): Elevate to Full Success" : "Call in a Deed (−3): Reroll Fail"}
                 </button>
               ) : null}
-              {m.kind === "roll" && m.view && !m.view.settled && (m.view.outcome === "complicated" || m.view.outcome === "failure") ? (
+              {m.kind === "roll" && m.view && !m.view.settled && (m.view.outcome === "complicated" || m.view.outcome === "failure") && canCallDeed(game, p).ok ? (
                 <p data-roll-deed-note="" className="text-xs text-parchment-dim">Spends 3 Deeds (once per Act); unlocked milestone perks stay active.</p>
               ) : null}
             </div>

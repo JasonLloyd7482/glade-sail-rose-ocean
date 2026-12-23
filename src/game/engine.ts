@@ -1774,7 +1774,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.416",
+    displayVersion: "1.417",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -4361,6 +4361,47 @@ function spendCabCane(g: Game, p: Player, ctx: RollCtx, approach: Approach | und
   if (cabCane) p.flags = p.flags.filter((f) => f !== cabCane);
 }
 
+function spendColdClarity(g: Game, p: Player, approach: Approach | undefined) {
+  if (g.season === "freeze" && approach?.test?.skill === "investigation" && !p.flags.includes(`freeze-clarity:${g.day}`)) {
+    p.flags.push(`freeze-clarity:${g.day}`);
+  }
+}
+
+function spendCastRollFlags(g: Game, p: Player, modal: { ctx: RollCtx }, approach: Approach | undefined) {
+  if (!approach?.test) return;
+  const test = approach.test;
+  if (leadSiteId(g) === p.site && !p.flags.includes("lead-used")) p.flags.push("lead-used");
+  if (p.flags.includes("quiet-next")) p.flags = p.flags.filter((f) => f !== "quiet-next");
+  const perilHere = p.flags.find((f) => f.startsWith("dist-peril:"));
+  if (perilHere && areaOf(p.site) === perilHere.slice("dist-peril:".length)) p.flags = p.flags.filter((f) => f !== perilHere);
+  if (p.flags.includes("advantage")) p.flags = p.flags.filter((f) => f !== "advantage");
+  if (p.flags.includes("disadvantage")) p.flags = p.flags.filter((f) => f !== "disadvantage");
+  if (artBuff(p, "scholar", g.day) && (test.stat === "LOR" || test.skill === "ancient")) consumeArtBuff(p, "scholar", g.day);
+  if (artBuff(p, "occultist", g.day) && (test.skill === "occult" || test.skill === "ancient" || approach.id === "ward" || approach.id === "banish" || modal.ctx.type === "ritual")) consumeArtBuff(p, "occultist", g.day);
+  if (artBuff(p, "inspector", g.day) && !(approach.cost?.s)) consumeArtBuff(p, "inspector", g.day);
+  if (artBuff(p, "officer", g.day) && (modal.ctx.type === "confront" || approach.id === "force" || modal.ctx.type === "hazard")) consumeArtBuff(p, "officer", g.day);
+  if (artBuff(p, "medium", g.day) && (test.skill === "mesmerism" || test.skill === "occult")) consumeArtBuff(p, "medium", g.day);
+  if (artBuff(p, "antiquarian", g.day) && (test.skill === "investigation" || test.skill === "ancient")) consumeArtBuff(p, "antiquarian", g.day);
+  if (artBuff(p, "apothecary", g.day) && (test.skill === "medicine" || test.stat === "WIL")) consumeArtBuff(p, "apothecary", g.day);
+  if (artBuff(p, "agent", g.day) && (test.skill === "investigation" || test.skill === "stealth")) consumeArtBuff(p, "agent", g.day);
+  if (artBuff(p, "keeper", g.day) && (test.skill === "intimidation" || test.skill === "mesmerism" || modal.ctx.type === "calm")) consumeArtBuff(p, "keeper", g.day);
+  consumePart3ArtPlus(p, test.stat, test.skill, modal.ctx, approach);
+  if (p.traits.includes("of-quarter") && test.skill === "survival" && (modal.ctx.type === "hazard" || modal.ctx.type === "encounter") && !p.flags.includes(`of-quarter:${g.act}`)) p.flags.push(`of-quarter:${g.act}`);
+  consumeV1412RollFlags(g, p, test.stat, test.skill, modal.ctx);
+  if (p.traits.includes("md-trance") && p.flags.includes(`night-fail:${g.day - 1}`) && !p.flags.includes(`md-trance-done:${g.day}`)) p.flags.push(`md-trance-done:${g.day}`);
+  if (p.flags.includes("brandy-1")) p.flags = p.flags.filter((f) => f !== "brandy-1");
+  const omenReady = `watch-omen-ready:${p.site}:${g.day}`;
+  if (p.flags.includes(omenReady)) p.flags = p.flags.filter((f) => f !== omenReady);
+  if (approach.id === "jaw" && !p.flags.includes("jaw-used")) p.flags.push("jaw-used");
+}
+
+function spendAcceptedRoll(g: Game, p: Player, modal: { ctx: RollCtx }, approach: Approach | undefined) {
+  spendPrepared(p, approach);
+  spendCabCane(g, p, modal.ctx, approach);
+  spendColdClarity(g, p, approach);
+  spendCastRollFlags(g, p, modal, approach);
+}
+
 function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, category?: Category, stance: FightStance = "hold") {
   const p = P(g);
   let adv = false;
@@ -4676,32 +4717,8 @@ export function cast(g0: Game, approachId: string, lead: boolean, stance: FightS
     }
     let outcome = judgeFace(prep.score, prep.peril, face);
     if (forced && outcome !== forced) outcome = forced;
-    if (leadSiteId(g) === p.site && !p.flags.includes("lead-used")) p.flags.push("lead-used");
-    if (p.flags.includes("quiet-next")) p.flags = p.flags.filter((f) => f !== "quiet-next");
-    const perilHere = p.flags.find((f) => f.startsWith("dist-peril:"));
-    if (perilHere && areaOf(p.site) === perilHere.slice("dist-peril:".length)) p.flags = p.flags.filter((f) => f !== perilHere);
     if (face === 12) noteTerm(g, p, "natural12");
     p.lastTest = { stat: test.stat, ...(test.skill ? { skill: test.skill } : {}), action: modal.ctx.type };
-    if (p.flags.includes("advantage")) p.flags = p.flags.filter((f) => f !== "advantage");
-    if (p.flags.includes("disadvantage")) p.flags = p.flags.filter((f) => f !== "disadvantage");
-    if (artBuff(p, "scholar", g.day) && (test.stat === "LOR" || test.skill === "ancient")) consumeArtBuff(p, "scholar", g.day);
-    if (artBuff(p, "occultist", g.day) && (test.skill === "occult" || test.skill === "ancient" || approach.id === "ward" || approach.id === "banish" || modal.ctx.type === "ritual")) consumeArtBuff(p, "occultist", g.day);
-    if (artBuff(p, "inspector", g.day) && !(approach.cost?.s)) consumeArtBuff(p, "inspector", g.day);
-    if (artBuff(p, "officer", g.day) && (modal.ctx.type === "confront" || approach.id === "force" || modal.ctx.type === "hazard")) consumeArtBuff(p, "officer", g.day);
-    if (artBuff(p, "medium", g.day) && (test.skill === "mesmerism" || test.skill === "occult")) consumeArtBuff(p, "medium", g.day);
-    if (artBuff(p, "antiquarian", g.day) && (test.skill === "investigation" || test.skill === "ancient")) consumeArtBuff(p, "antiquarian", g.day);
-    if (artBuff(p, "apothecary", g.day) && (test.skill === "medicine" || test.stat === "WIL")) consumeArtBuff(p, "apothecary", g.day);
-    if (artBuff(p, "agent", g.day) && (test.skill === "investigation" || test.skill === "stealth")) consumeArtBuff(p, "agent", g.day);
-    if (artBuff(p, "keeper", g.day) && (test.skill === "intimidation" || test.skill === "mesmerism" || modal.ctx.type === "calm")) consumeArtBuff(p, "keeper", g.day);
-    consumePart3ArtPlus(p, test.stat, test.skill, modal.ctx, approach);
-    if (p.traits.includes("of-quarter") && test.skill === "survival" && (modal.ctx.type === "hazard" || modal.ctx.type === "encounter") && !p.flags.includes(`of-quarter:${g.act}`)) p.flags.push(`of-quarter:${g.act}`);
-    consumeV1412RollFlags(g, p, test.stat, test.skill, modal.ctx);
-    if (p.traits.includes("md-trance") && p.flags.includes(`night-fail:${g.day - 1}`) && !p.flags.includes(`md-trance-done:${g.day}`)) p.flags.push(`md-trance-done:${g.day}`);
-    if (p.flags.includes("brandy-1")) p.flags = p.flags.filter((f) => f !== "brandy-1");
-    const omenReady = `watch-omen-ready:${p.site}:${g.day}`;
-    if (p.flags.includes(omenReady)) p.flags = p.flags.filter((f) => f !== omenReady);
-    if (g.season === "freeze" && test.skill === "investigation" && !p.flags.includes(`freeze-clarity:${g.day}`)) p.flags.push(`freeze-clarity:${g.day}`);
-    if (approach.id === "jaw" && !p.flags.includes("jaw-used")) p.flags.push("jaw-used");
     const word = outcome === "full" ? "Full Success" : outcome === "complicated" ? "Complicated" : "Fail";
     const kept = prep.adv ? ("lower" as const) : prep.dis ? ("higher" as const) : undefined;
     const dieFace = dice.length > 1 ? `d12 ${prep.adv ? "advantage, keep lower" : "disadvantage, keep higher"}: ${dice[0]} and ${dice[1]} → ${face}.` : `d12 → ${face}.`;
@@ -5331,8 +5348,7 @@ function acceptNow(g0: Game): Game {
   const echoed = new Set<string>();
   if (isHoldMind(modal.cardId) && modal.ctx.type === "encounter" && approach.id === "A" && outcome === "failure") {
     const iso = isolated(g, p);
-    spendPrepared(p, approach);
-    spendCabCane(g, p, modal.ctx, approach);
+    spendAcceptedRoll(g, p, modal, approach);
     g.modal = {
       kind: "fork",
       title: "Hold your mind",
@@ -5419,8 +5435,7 @@ function acceptNow(g0: Game): Game {
   const paid = costPaidSentence(cost);
   if (paid) notes.push(paid);
   pay(g, p, cost);
-  spendPrepared(p, approach);
-  spendCabCane(g, p, modal.ctx, approach);
+  spendAcceptedRoll(g, p, modal, approach);
   if (modal.ctx.type === "site" && c5Offer(p.site, approach.id, outcome)) {
     noteChron(g, p, approach.label);
     openC5(g, p, approach.id, outcome);
