@@ -1,4 +1,4 @@
-import { AREA_NAME, isLondon, SKILL_NAME, STATE_LABEL, STAT_NAME, STATS } from "./labels";
+import { AREA_NAME, isLondon, LONDON, SKILL_NAME, SKILLS, STATE_LABEL, STAT_NAME, STATS } from "./labels";
 import { CARD_BY_ID, COMMISSION_BY_ID, COMMISSIONS, ENCOUNTERS, IMP_BY_ID, IMPERATIVES, PRESSURES } from "./cards";
 import { BACKSTORIES, COMP_BY_ID, COMPANIONS, PROF_BY_ID, PROFESSIONS, TRAITS, cabinetReady, callingArtFor, canTakeTrait, isCabinet, normalizePortraitVariant, pastEffect, trainOffer, traitHint, type CallingArtDef } from "./people";
 import { die, d12, int, pick, shuffle } from "./rng";
@@ -191,6 +191,45 @@ function stampDawn(g: Game, lines: string[]) {
   g.modal = { kind: "dawn", lines };
   g.dawnPaper = { day: g.day, lines: [...lines] };
   stampChronicleFillers(g);
+}
+
+function londonNeighbours(area: string): string[] {
+  const out: string[] = [];
+  for (const [a, b] of WALKS) {
+    if (a === area && (LONDON as readonly string[]).includes(b) && !out.includes(b)) out.push(b);
+    else if (b === area && (LONDON as readonly string[]).includes(a) && !out.includes(a)) out.push(a);
+  }
+  return out;
+}
+
+function worsenMood(mood: string | undefined): string | null {
+  const cur = mood || "tense";
+  if (!mood || cur === "hopeful" || cur === "resilient" || cur === "defiant" || cur === "tense") return "fearful";
+  if (cur === "fearful") return "desperate";
+  if (cur === "desperate") return "apathetic";
+  return null;
+}
+
+function moodWord(mood: string) {
+  return mood ? mood.charAt(0).toUpperCase() + mood.slice(1) : mood;
+}
+
+/** Dawn mood spread: at most one London neighbour, no RNG. Records mood-spread:<day> even when nothing moves. */
+function spreadDistrictMoods(g: Game): string | null {
+  if (g.day < 2) return null;
+  const mark = `mood-spread:${g.day}`;
+  if (g.flags.includes(mark)) return null;
+  g.flags.push(mark);
+  for (const source of LONDON) {
+    if ((g.moods[source] ?? "tense") !== "desperate") continue;
+    for (const neighbour of londonNeighbours(source)) {
+      const next = worsenMood(g.moods[neighbour]);
+      if (!next) continue;
+      g.moods[neighbour] = next;
+      return `The unease of ${AREA_NAME[source]} spreads: ${AREA_NAME[neighbour]} grows ${moodWord(next)}.`;
+    }
+  }
+  return null;
 }
 
 function calendarSeasonOf(g: Game): "spring" | "summer" | "autumn" | "winter" {
@@ -1735,7 +1774,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.414",
+    displayVersion: "1.415",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -4286,6 +4325,30 @@ function judgeFace(score: number, peril: number, face: number): "full" | "compli
   return outcome;
 }
 
+function strainTextOf(why: "" | "skill" | "stat" | "both") {
+  if (why === "skill") return "Strain −2: same skill as your last test";
+  if (why === "stat") return "Strain −2: same stat as your last test";
+  if (why === "both") return "Strain −2: same stat and skill as your last test";
+  return "";
+}
+
+function faceMemoryOf(p: Player, faceId: string): "warm" | "cold" | null {
+  if (p.flags.includes(`face-mem:${faceId}:warm`)) return "warm";
+  if (p.flags.includes(`face-mem:${faceId}:cold`)) return "cold";
+  return null;
+}
+
+function setFaceMemory(p: Player, faceId: string, mem: "warm" | "cold") {
+  p.flags = p.flags.filter((f) => f !== `face-mem:${faceId}:warm` && f !== `face-mem:${faceId}:cold`);
+  p.flags.push(`face-mem:${faceId}:${mem}`);
+}
+
+function preparedSkillOf(p: Player): SkillId | null {
+  const flag = p.flags.find((f) => f.startsWith("prepared:"));
+  const id = flag?.slice("prepared:".length) as SkillId | undefined;
+  return id && SKILL_NAME[id] ? id : null;
+}
+
 function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, category?: Category, stance: FightStance = "hold") {
   const p = P(g);
   let adv = false;
@@ -4302,7 +4365,7 @@ function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, c
   }
   const test = approach.test;
   if (!test) {
-    return { tested: false as const, score: 0, forYou: [] as string[], against: [] as string[], peril: 0, perilLines: [] as string[], penalties: [] as string[], adv, dis, strain: false };
+    return { tested: false as const, score: 0, forYou: [] as string[], against: [] as string[], peril: 0, perilLines: [] as string[], penalties: [] as string[], adv, dis, strain: false, strainWhy: "" as const, strainText: "" };
   }
   const broken = explainScore(g, p, test.stat, test.skill, { lead, force: approach.id === "force", ward: approach.id === "ward", hazard: ctx.type === "hazard", human: humanFaced(g, ctx), encounter: ctx.type === "encounter", confront: ctx.type === "confront" || ctx.type === "antagonist", cleanse: ctx.type === "ritual" && ctx.ritual === "cleanse", horror: ctx.type === "horror", friendly: category === "friendly", hire: false, imp: ctx.type === "imp", calm: ctx.type === "calm", ritual: ctx.type === "ritual", face: ctx.type === "face", evade: approach.id === "evade", search: ctx.type === "site", omen: approach.id === "ward" || g.omenSite === p.site, event: !!(ctx as { unsettlingId?: string }).unsettlingId || ctx.type === "encounter", breach: (ctx.type === "confront" || ctx.type === "horror") && !!manifest(g) });
   const peri = explainPeril(g, p, test.diff, {
@@ -4320,6 +4383,13 @@ function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, c
   const prev = p.lastTest;
   const repeats = !!prev && (prev.stat === test.stat || (!!test.skill && prev.skill === test.skill));
   const strain = !p.flags.includes("rerolling") && repeats;
+  let strainWhy: "" | "skill" | "stat" | "both" = "";
+  if (strain && prev) {
+    const sameStat = prev.stat === test.stat;
+    const sameSkill = !!test.skill && prev.skill === test.skill;
+    strainWhy = sameStat && sameSkill ? "both" : sameSkill ? "skill" : "stat";
+  }
+  const strainText = strainTextOf(strainWhy);
   let score = strain ? broken.score - 2 : broken.score;
   const forYou = broken.lines.filter((l) => !/−\d/.test(l));
   if (leadSiteId(g) === p.site && !p.flags.includes("lead-used")) {
@@ -4342,15 +4412,18 @@ function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, c
   if (cabCane && (ctx.type === "confront" || ctx.type === "horror")) {
     score += 1;
     forYou.push("Sword-Cane + Hansom Pass +1");
-    p.flags = p.flags.filter((f) => f !== cabCane);
+  }
+  if (test.skill && p.flags.includes(`prepared:${test.skill}`)) {
+    score += 1;
+    forYou.push(`Prepared: ${SKILL_NAME[test.skill]} +1`);
   }
   const perilArea = p.flags.find((f) => f.startsWith("dist-peril:"))?.slice("dist-peril:".length);
   if (perilArea && areaOf(p.site) === perilArea) {
     peri.total += 1;
-    peri.lines.push("+1 Peril");
+    peri.lines.push(perilArea === "docks" ? "Night in the Docks: +1 Peril" : "Night in Whitechapel: +1 Peril");
   }
   const against = [...penalties];
-  if (strain) against.push("Strain −2");
+  if (strain) against.push(strainText);
   against.push(...peri.lines);
   if (ctx.type === "confront" && approach.test && approach.id !== "evade") {
     if (stance === "press") {
@@ -4361,11 +4434,16 @@ function prepareTest(g: Game, approach: Approach, lead: boolean, ctx: RollCtx, c
       against.push("Stance: Give Ground (−1)");
     }
   }
+  if (ctx.type === "face" && faceMemoryOf(p, ctx.faceId) === "cold") {
+    const line = `${FACE_BY_ID[ctx.faceId].short} remembers how you pressed: −1`;
+    score -= 1;
+    against.push(line);
+  }
   if (g.modal?.kind === "roll" && isHoldMind(g.modal.cardId) && approach.id === "A" && p.flags.includes("tide-live")) {
     forYou.push("You know that voice now.");
-    return { tested: true as const, score: score + 1, forYou, against, peril: peri.total, perilLines: peri.lines, penalties, adv, dis, strain };
+    return { tested: true as const, score: score + 1, forYou, against, peril: peri.total, perilLines: peri.lines, penalties, adv, dis, strain, strainWhy, strainText };
   }
-  return { tested: true as const, score, forYou, against, peril: peri.total, perilLines: peri.lines, penalties, adv, dis, strain };
+  return { tested: true as const, score, forYou, against, peril: peri.total, perilLines: peri.lines, penalties, adv, dis, strain, strainWhy, strainText };
 }
 
 function namedWeatherMood(lines: string[]) {
@@ -4374,42 +4452,70 @@ function namedWeatherMood(lines: string[]) {
 function bareStat(line: string) {
   return /^(STR|PER|INT|WIL|CHA|LOR) \d+$/.test(line);
 }
+function previewBasis(g: Game, approach: Approach, modal: { ctx: RollCtx }): Game {
+  const basis = clone(g);
+  if (approach.test && g.terror >= 12 && modal.ctx.type === "imp" && modal.ctx.stageIndex === 3) {
+    hurt(basis, P(basis), 0, 2);
+  }
+  return basis;
+}
+
+function countOutcomes(score: number, peril: number, adv: boolean, dis: boolean) {
+  let full = 0;
+  let complicated = 0;
+  let failure = 0;
+  const add = (face: number) => {
+    const outcome = judgeFace(score, peril, face);
+    if (outcome === "full") full += 1;
+    else if (outcome === "complicated") complicated += 1;
+    else failure += 1;
+  };
+  const two = adv || dis;
+  if (two) {
+    for (let a = 1; a <= 12; a++) for (let b = 1; b <= 12; b++) add(adv ? Math.min(a, b) : Math.max(a, b));
+  } else {
+    for (let face = 1; face <= 12; face++) add(face);
+  }
+  return { full, complicated, failure, two };
+}
+
+function shownOutOf12(counts: { full: number; complicated: number; failure: number }, two: boolean) {
+  if (!two) return { full: counts.full, complicated: counts.complicated, failure: counts.failure };
+  const shown = {
+    full: Math.round((counts.full / 144) * 12),
+    complicated: Math.round((counts.complicated / 144) * 12),
+    failure: Math.round((counts.failure / 144) * 12),
+  };
+  const sum = shown.full + shown.complicated + shown.failure;
+  if (sum !== 12) {
+    const keys = (["full", "complicated", "failure"] as const).slice().sort((a, b) => shown[b] - shown[a]);
+    shown[keys[0]!] += 12 - sum;
+  }
+  return shown;
+}
+
+function oddsLine(shown: { full: number; complicated: number; failure: number }) {
+  return `Full Success ${shown.full} in 12, Complicated ${shown.complicated} in 12, Fail ${shown.failure} in 12.`;
+}
+
 export function previewRoll(g: Game, approachId: string, lead: boolean, stance: FightStance = "hold"): { odds: string; forYou: string[]; against: string[]; tested: boolean } {
   const modal = g.modal;
   if (!modal || modal.kind !== "roll") return { odds: "", forYou: [], against: [], tested: false };
   const approach = dressApproaches(g, modal.approaches, modal.category).find((a) => a.id === approachId);
   if (!approach) return { odds: "", forYou: [], against: [], tested: false };
-  let basis = g;
-  if (approach.test && g.terror >= 12 && modal.ctx.type === "imp" && modal.ctx.stageIndex === 3) {
-    basis = clone(g);
-    hurt(basis, P(basis), 0, 2);
-  }
+  const basis = previewBasis(g, approach, modal);
   const prep = prepareTest(basis, approach, lead, modal.ctx, modal.category, stance);
   const hold = isHoldMind(modal.cardId);
   if (!prep.tested) {
     if (hold && approach.id === "B") return { odds: HOLD_B_ODDS, forYou: [], against: [], tested: false };
     return { odds: "No roll. It succeeds.", forYou: [], against: [], tested: false };
   }
-  let full = 0;
-  let costly = 0;
-  let fail = 0;
-  const add = (face: number) => {
-    const outcome = judgeFace(prep.score, prep.peril, face);
-    if (outcome === "full") full += 1;
-    else if (outcome === "complicated") costly += 1;
-    else fail += 1;
-  };
-  const two = prep.adv || prep.dis;
-  if (two) {
-    for (let a = 1; a <= 12; a++) for (let b = 1; b <= 12; b++) add(prep.adv ? Math.min(a, b) : Math.max(a, b));
-  } else {
-    for (let face = 1; face <= 12; face++) add(face);
-  }
-  const d = two ? 144 : 12;
+  const counts = countOutcomes(prep.score, prep.peril, prep.adv, prep.dis);
+  const shown = shownOutOf12(counts, counts.two);
   const named = hold && approach.id === "A"
     ? [...prep.forYou.filter((l) => !bareStat(l)), ...prep.against].map((l) => l.replace(/\.+$/, ""))
     : namedWeatherMood([...prep.forYou, ...prep.against]);
-  const odds = `Clean success ${full} in ${d}, costly ${costly} in ${d}, fail ${fail} in ${d}.`;
+  const odds = oddsLine(shown);
   return { odds: named.length ? `${odds} ${named.join(". ")}.` : odds, forYou: prep.forYou, against: prep.against, tested: true };
 }
 
@@ -4423,11 +4529,7 @@ export function rollAnatomy(
   if (!modal || modal.kind !== "roll") return null;
   const approach = dressApproaches(g, modal.approaches, modal.category).find((a) => a.id === approachId);
   if (!approach) return null;
-  let basis = g;
-  if (approach.test && g.terror >= 12 && modal.ctx.type === "imp" && modal.ctx.stageIndex === 3) {
-    basis = clone(g);
-    hurt(basis, P(basis), 0, 2);
-  }
+  const basis = previewBasis(g, approach, modal);
   const prep = prepareTest(basis, approach, lead, modal.ctx, modal.category, stance);
   if (!prep.tested) return null;
   const bands = { full: [] as number[], complicated: [] as number[], failure: [] as number[] };
@@ -4437,10 +4539,10 @@ export function rollAnatomy(
   return { score: prep.score, peril: prep.peril, bands, adv: prep.adv, dis: prep.dis };
 }
 
-const PHEN_TAIL = "Full: +3 Deeds, a Seal, and a look at what comes next. Complicated: +2 Deeds and −1 Health, no Seal. Either one answers it. Fail: −2 Health, and it stays.";
-const PHEN_LAST = "This stakes your last Arcane: a Full or Complicated result breaks your complete Casebook set (−5 Deeds).";
+const PHEN_TAIL = "Full Success: +3 Deeds, a Seal, and a look at what comes next. Complicated: +2 Deeds and −1 Health, no Seal. Either one answers it. Fail: −2 Health, and it stays.";
+const PHEN_LAST = "This stakes your last Arcane: a Full or Complicated result breaks your complete Casebook set (−3 Deeds).";
 const PHEN_SOME = "This stakes 1 Arcane, spent only on a Full or Complicated result.";
-const PHEN_WARN = "A Full or Complicated result spends your last Arcane and breaks your complete Casebook set (−5 Deeds). A Fail keeps both, but costs 2 Health.";
+const PHEN_WARN = "A Full or Complicated result spends your last Arcane and breaks your complete Casebook set (−3 Deeds). A Fail keeps both, but costs 2 Health.";
 function isPhenomenon(modal: { kind?: string; title?: string; ctx?: { type?: string } } | null | undefined) {
   return !!modal && modal.kind === "roll" && modal.ctx?.type === "pressure" && modal.title === "A Strange Phenomenon";
 }
@@ -4539,6 +4641,9 @@ export function cast(g0: Game, approachId: string, lead: boolean, stance: FightS
   const prep = prepareTest(g, approach, lead, modal.ctx, modal.category, stance);
   if (prep.tested && approach.test) {
     const test = approach.test;
+    const cabCane = p.flags.find((f) => f.startsWith(`syn-cab-cane:${g.day}:${p.site}`));
+    if (cabCane && (modal.ctx.type === "confront" || modal.ctx.type === "horror")) p.flags = p.flags.filter((f) => f !== cabCane);
+    if (test.skill && p.flags.includes(`prepared:${test.skill}`)) p.flags = p.flags.filter((f) => f !== `prepared:${test.skill}`);
     if (p.flags.includes("rerolling")) p.flags = p.flags.filter((f) => f !== "rerolling");
     const forced = takeNextRoll();
     let seed = g.seed;
@@ -4588,7 +4693,7 @@ export function cast(g0: Game, approachId: string, lead: boolean, stance: FightS
     if (p.flags.includes(omenReady)) p.flags = p.flags.filter((f) => f !== omenReady);
     if (g.season === "freeze" && test.skill === "investigation" && !p.flags.includes(`freeze-clarity:${g.day}`)) p.flags.push(`freeze-clarity:${g.day}`);
     if (approach.id === "jaw" && !p.flags.includes("jaw-used")) p.flags.push("jaw-used");
-    const word = outcome === "full" ? "Full Success" : outcome === "complicated" ? "Complicated Success" : "Failure";
+    const word = outcome === "full" ? "Full Success" : outcome === "complicated" ? "Complicated" : "Fail";
     const kept = prep.adv ? ("lower" as const) : prep.dis ? ("higher" as const) : undefined;
     const dieFace = dice.length > 1 ? `d12 ${prep.adv ? "advantage, keep lower" : "disadvantage, keep higher"}: ${dice[0]} and ${dice[1]} → ${face}.` : `d12 → ${face}.`;
     const named = namedWeatherMood([...prep.forYou, ...prep.against]);
@@ -4602,7 +4707,7 @@ export function cast(g0: Game, approachId: string, lead: boolean, stance: FightS
       .filter(Boolean)
       .join(" ");
     const left = [sum, penMath, prep.strain ? "− 2" : ""].filter(Boolean).join(" ");
-    const strainBit = prep.strain ? " Strain −2 — the same muscle is tired." : "";
+    const strainBit = prep.strain ? ` ${prep.strainText}.` : "";
     const penBit = prep.penalties.length ? ` ${prep.penalties.join(". ")}.` : "";
     const extra = `${penBit}${strainBit}`.trim();
     const score = prep.score;
@@ -5017,6 +5122,15 @@ function applyOutcome(
     p.xp += 1;
     bonusXp = 1;
   }
+  let masteryNote = "";
+  if (approach.test?.skill && outcome === "full" && skillOf(p, approach.test.skill) >= 3) {
+    const mark = `mastery:${approach.test.skill}:${g.day}`;
+    if (!p.flags.includes(mark)) {
+      p.flags.push(mark);
+      p.xp += 1;
+      masteryNote = "Mastery: +1 XP.";
+    }
+  }
   if (ctx.type === "encounter" && outcome === "full") {
     const key = evOf(siteOf(p.site).type);
     gainEv(g, p, key, 1);
@@ -5104,6 +5218,7 @@ function applyOutcome(
   if (!notes.length && ctx.type !== "confront") notes.push(actProse(approach.label, outcome, siteOf(p.site).name, ctx.type));
   braveTheDark(g, p, ctx, outcome, notes);
   const folded = foldXp(notes, bonusXp);
+  if (masteryNote) folded.push(masteryNote);
   if (cardId?.startsWith("xn")) {
     const beat =
       outcome === "full"
@@ -5241,7 +5356,7 @@ function acceptNow(g0: Game): Game {
         title: "Casebook",
         text: CASE_WARN,
         options: [
-          { id: "case-spend", label: "Spend it", detail: "The set breaks. −5 Deeds." },
+          { id: "case-spend", label: "Spend it", detail: "The set breaks. −3 Deeds." },
           { id: "case-back", label: "Back out", detail: "Keep the set. The choice is still open." },
         ],
       };
@@ -5361,7 +5476,7 @@ function acceptNow(g0: Game): Game {
     page(p, g.day, HOLD_LOOKED);
     log(g, HOLD_LOOKED);
   } else {
-    const word = outcome === "full" ? "Full Success" : outcome === "complicated" ? "Complicated Success" : "Failure";
+    const word = outcome === "full" ? "Full Success" : outcome === "complicated" ? "Complicated" : "Fail";
     const tail = notes.filter((n) => /Standing|Infamy|deeds/.test(n));
     const head = notes.filter((n) => !/Standing|Infamy|deeds/.test(n));
     for (const n of head) {
@@ -8102,7 +8217,9 @@ export function debugJump(g0: Game, day: number, phase: "dawn" | "day" | "night"
   clearDaySpent(g);
   if (phase === "dawn") {
     assignOmen(g);
+    const spread = spreadDistrictMoods(g);
     const lines = ["The Morning Chronicle.", rumourLine(g.day), `Terror stands at ${g.terror}.`];
+    if (spread) lines.push(spread);
     maybeAssignOverseasOmen(g, lines);
     const lead = todayLead(g);
     if (lead) lines.push(lead.heading, lead.line);
@@ -9000,7 +9117,7 @@ function clearDaySpent(g: Game) {
     p.used = { ...emptyUsed(), primary: p.used.primary, confidence: p.used.confidence, rite: p.used.rite };
     p.lastTest = null;
     const actDay = g.day === 1 || g.day === 4 || g.day === 7;
-    p.flags = p.flags.filter((f) => !DAY_FLAGS.includes(f) && !USED_FLAGS.includes(f) && !f.startsWith("dist-peril:") && !f.startsWith("curio-bought-") && !f.startsWith("art-used:") && !(actDay && ACT_FLAGS.includes(f)));
+    p.flags = p.flags.filter((f) => !DAY_FLAGS.includes(f) && !USED_FLAGS.includes(f) && !f.startsWith("dist-peril:") && !f.startsWith("curio-bought-") && !f.startsWith("art-used:") && !f.startsWith("mastery:") && !f.startsWith("prepared:") && !f.startsWith("prepare-used:") && !(actDay && ACT_FLAGS.includes(f)));
     if (p.flags.includes("anchor")) p.flags = p.flags.filter((f) => f !== "anchor");
     g.seenToday[p.id] = [];
     for (const s of Object.values(g.sites)) s.slots = [];
@@ -9008,7 +9125,9 @@ function clearDaySpent(g: Game) {
   g.flags = g.flags.filter((f) => f !== "lose-hour" && f !== "lamplit");
 }
 function applyDawn(g: Game): string[] {
+  const spread = spreadDistrictMoods(g);
   const lines: string[] = [`Terror stands at ${g.terror}.`];
+  if (spread) lines.push(spread);
   if (g.day > 1) {
     g.weather.daysLeft -= 1;
     if (g.weather.daysLeft <= 0) {
@@ -9510,6 +9629,11 @@ function doActionNow(g0: Game, id: string): Game {
   }
   if (id === "rest") {
     g.modal = { kind: "rest" };
+    return g;
+  }
+  if (id === "prepare") {
+    if (p.hours < 1 || p.flags.includes(`prepare-used:${g.day}`) || preparedSkillOf(p)) return g0;
+    g.modal = { kind: "prepare" };
     return g;
   }
   if (id === "market") {
@@ -10601,6 +10725,35 @@ function netPurseSentence(a: Approach, outcome: "full" | "complicated" | "failur
   return `The +${gain} shillings follows the ${cost}s cost, so the purse changes by ${sign}${Math.abs(net)}s.`;
 }
 
+function stakeConsequence(g: Game, p: Player, a: Approach, outcome: "full" | "complicated" | "failure"): string {
+  const roll = g.modal?.kind === "roll" ? g.modal : null;
+  const ctx: RollCtx = roll?.ctx ?? { type: "site" };
+  const cardId = roll?.cardId;
+  let use = outcome;
+  let preface = "";
+  if (outcome === "complicated" && p.flags.includes("letter") && siteOf(p.site).type === "society") {
+    use = "full";
+    preface = "A letter in hand turns Complicated into Full Success. ";
+  }
+  const g2 = clone(g);
+  const pl = g2.players.find((x) => x.id === p.id) ?? g2.players[g2.active];
+  if (!pl) return `${preface}${actProse(a.label, outcome, siteOf(p.site).name, ctx.type)}`;
+  const produced = applyOutcome(g2, pl, a, use, ctx, cardId);
+  const bits = [...produced.notes].filter((n) => !/you braved the dark/i.test(n));
+  const net = netPurseSentence(a, use);
+  if (net) bits.push(net);
+  let body = bits.filter(Boolean).reduce((acc, bit) => {
+    if (!acc) return bit;
+    return /[.!?]$/.test(acc) ? `${acc} ${bit}` : `${acc}. ${bit}`;
+  }, "");
+  if (!body) body = actProse(a.label, outcome, siteOf(p.site).name, ctx.type);
+  if (use === "full" && a.test?.skill && skillOf(p, a.test.skill) >= 3 && !p.flags.includes(`mastery:${a.test.skill}:${g.day}`)) {
+    body = body.replace(/\.?\s*Mastery: \+1 XP\.?$/, "").replace(/\.$/, "");
+    body = body ? `${body}, Mastery: +1 XP` : "Mastery: +1 XP";
+  }
+  return `${preface}${body}`;
+}
+
 export function listedStakes(g: Game, p: Player, a: Approach): string {
   if (a.full.some((e) => e.op === "loan")) {
     if (a.blocked) return "";
@@ -10609,38 +10762,86 @@ export function listedStakes(g: Game, p: Player, a: Approach): string {
   }
   const roll = g.modal?.kind === "roll" ? g.modal : null;
   if (roll && isPhenomenon(roll)) return "";
-  const ctx: RollCtx = roll?.ctx ?? { type: "site" };
   const cardId = roll?.cardId;
-  const one = (label: string, outcome: "full" | "complicated" | "failure") => {
-    let use = outcome;
-    let preface = "";
-    if (outcome === "complicated" && p.flags.includes("letter") && siteOf(p.site).type === "society") {
-      use = "full";
-      preface = "A letter in hand turns Complicated into Full Success. ";
-    }
-    const g2 = clone(g);
-    const pl = g2.players.find((x) => x.id === p.id) ?? g2.players[g2.active];
-    if (!pl) return `${label}: ${actProse(a.label, outcome, siteOf(p.site).name, ctx.type)}`;
-    const produced = applyOutcome(g2, pl, a, use, ctx, cardId);
-    const bits = [...produced.notes].filter((n) => !/you braved the dark/i.test(n));
-    const net = netPurseSentence(a, use);
-    if (net) bits.push(net);
-    const body = bits.filter(Boolean).reduce((acc, bit) => {
-      if (!acc) return bit;
-      return /[.!?]$/.test(acc) ? `${acc} ${bit}` : `${acc}. ${bit}`;
-    }, "");
-    return `${label}: ${preface}${body || actProse(a.label, outcome, siteOf(p.site).name, ctx.type)}`;
-  };
+  const one = (label: string, outcome: "full" | "complicated" | "failure") => `${label}: ${stakeConsequence(g, p, a, outcome)}`;
   const sentence = (s: string) => (s.trim().endsWith(".") ? s.trim() : `${s.trim()}.`);
   const cost = costPaidSentence(a.cost);
   const costBit = cost ? ` Cost either way: ${cost}.` : "";
   if (!a.test) {
     if (cardId && isHoldMind(cardId) && a.id === "B") return "";
     if (a.stakeText?.full) return `${sentence(a.stakeText.full)}${costBit}`;
-    const full = one("Full", "full");
+    const full = one("Full Success", "full");
     return `${sentence(full)}${costBit}`;
   }
-  return `${sentence(one("Full", "full"))} ${sentence(one("Complicated", "complicated"))} ${sentence(one("Fail", "failure"))}${costBit}`;
+  return `${sentence(one("Full Success", "full"))} ${sentence(one("Complicated", "complicated"))} ${sentence(one("Fail", "failure"))}${costBit}`;
+}
+
+function cardTestLine(a: Approach) {
+  if (!a.test) return a.cost ? "No test" : "No test";
+  const skill = a.test.skill ? ` + ${SKILL_NAME[a.test.skill]}` : "";
+  return `${a.test.stat}${skill}`;
+}
+
+export function rollCard(g: Game, approachId: string, lead: boolean, stance: FightStance = "hold"): {
+  tested: boolean;
+  testLine: string;
+  score: number;
+  peril: number;
+  helps: string[];
+  lowersScore: string[];
+  raisesPeril: string[];
+  strain: boolean;
+  strainText: string;
+  adv: boolean;
+  dis: boolean;
+  counts: { full: number; complicated: number; failure: number };
+  shown: { full: number; complicated: number; failure: number };
+  rows: { outcome: "full" | "complicated" | "failure"; label: string; consequence: string }[];
+  costLine: string;
+} | null {
+  const modal = g.modal;
+  if (!modal || modal.kind !== "roll") return null;
+  const approach = dressApproaches(g, modal.approaches, modal.category).find((a) => a.id === approachId);
+  if (!approach) return null;
+  const basis = previewBasis(g, approach, modal);
+  const prep = prepareTest(basis, approach, lead, modal.ctx, modal.category, stance);
+  if (!prep.tested) return null;
+  const countsRaw = countOutcomes(prep.score, prep.peril, prep.adv, prep.dis);
+  const counts = { full: countsRaw.full, complicated: countsRaw.complicated, failure: countsRaw.failure };
+  const shown = shownOutOf12(counts, countsRaw.two);
+  const lowersScore = [...prep.penalties];
+  if (prep.strain) lowersScore.push(prep.strainText);
+  if (modal.ctx.type === "confront" && approach.test && approach.id !== "evade" && stance === "give-ground") {
+    lowersScore.push("Stance: Give Ground (−1)");
+  }
+  if (modal.ctx.type === "face" && faceMemoryOf(P(basis), modal.ctx.faceId) === "cold") {
+    lowersScore.push(`${FACE_BY_ID[modal.ctx.faceId].short} remembers how you pressed: −1`);
+  }
+  const p = P(g);
+  const labels = { full: "Full Success", complicated: "Complicated", failure: "Fail" } as const;
+  const rows = (["full", "complicated", "failure"] as const).map((outcome) => ({
+    outcome,
+    label: labels[outcome],
+    consequence: isPhenomenon(modal) ? "" : stakeConsequence(g, p, approach, outcome),
+  }));
+  const cost = costPaidSentence(approach.cost);
+  return {
+    tested: true,
+    testLine: cardTestLine(approach),
+    score: prep.score,
+    peril: prep.peril,
+    helps: prep.forYou,
+    lowersScore,
+    raisesPeril: prep.perilLines,
+    strain: prep.strain,
+    strainText: prep.strainText,
+    adv: prep.adv,
+    dis: prep.dis,
+    counts,
+    shown,
+    rows,
+    costLine: cost ? `Cost either way: ${cost}.` : "",
+  };
 }
 
 export function buy(g0: Game, index: number): Game {
@@ -10953,7 +11154,7 @@ function deliverNow(g0: Game, id: string): Game {
       title: "Casebook",
       text: CASE_WARN,
       options: [
-        { id: "case-deliver", label: "Spend it", detail: "The set breaks. −5 Deeds." },
+        { id: "case-deliver", label: "Spend it", detail: "The set breaks. −3 Deeds." },
         { id: "case-back", label: "Back out", detail: "Keep the set." },
       ],
     };
@@ -11543,7 +11744,7 @@ export function callDeed(g0: Game, mode: CallDeedMode): Game {
   if (modal.view.outcome === "complicated") {
     modal.view.outcome = "full";
     modal.view.notes = [...modal.view.notes, "Called in a Deed (−3 Deeds): Complicated elevated to Full Success. Unlocked milestones remain active."];
-    if (modal.view.formula) modal.view.formula = modal.view.formula.replace(/Complicated Success/g, "Full Success");
+    if (modal.view.formula) modal.view.formula = modal.view.formula.replace(/Complicated Success/g, "Full Success").replace(/Complicated/g, "Full Success");
     modal.view.prose = "The complicated success is called in as a full success.";
     log(g, `${p.name}: Called in a Deed (−3 Deeds): Complicated elevated to Full Success. Unlocked milestones remain active.`);
     journal(g, p, "Called in a Deed (−3 Deeds): Complicated elevated to Full Success. Unlocked milestones remain active.");
@@ -11988,14 +12189,18 @@ function faceFavourNow(g0: Game, which?: "sell" | "buy"): Game {
   const rec = faceRec(g, modal.faceId);
   if (!def || rec.closed || rec.lastUsedDay === g.day || p.hours < 1) return g0;
   const cheap = faceFavourFree(rec);
+  const mem = faceMemoryOf(p, def.id);
+  const regard = mem === "warm" ? ` ${def.short} remembers your kindness.` : mem === "cold" ? ` ${def.short} remembers how you pressed.` : "";
   if (def.id === "crouch") {
     if (!cheap && p.shillings < 1) return g0;
     takeHours(g, p, 1);
     if (!cheap) loseMoney(p, 1);
-    gainEv(g, p, "T", 1);
+    const testimony = mem === "warm" ? 2 : mem === "cold" ? 0 : 1;
+    if (testimony) gainEv(g, p, "T", testimony);
     if (!p.flags.includes("crouch-ride")) p.flags.push("crouch-ride");
     rec.lastUsedDay = g.day;
-    journal(g, p, "Barnaby Crouch takes the shortcut. +1 Testimony. The next Travel leg today costs no Hours.");
+    const gain = testimony ? ` +${testimony} Testimony.` : "";
+    journal(g, p, `Barnaby Crouch takes the shortcut.${gain} The next Travel leg today costs no Hours.${regard}`);
     g.modal = null;
     return endAction(g);
   }
@@ -12003,22 +12208,25 @@ function faceFavourNow(g0: Game, which?: "sell" | "buy"): Game {
     if (!cheap && p.shillings < 1) return g0;
     takeHours(g, p, 1);
     if (!cheap) loseMoney(p, 1);
-    heal(p, 0, 2);
+    const sanity = mem === "warm" ? 3 : mem === "cold" ? 1 : 2;
+    heal(p, 0, sanity);
     const before = g.standing.mayfair?.[p.id] ?? 0;
     addStanding(g, p, "mayfair", 1);
     const after = g.standing.mayfair?.[p.id] ?? 0;
     if (after <= before) gainEv(g, p, "T", 1);
     rec.lastUsedDay = g.day;
-    journal(g, p, after > before ? "Nellie Finch's posy steadies the nerves. +2 Sanity, +1 Standing in Mayfair & Belgravia." : "Nellie Finch's posy steadies the nerves. +2 Sanity, +1 Testimony.");
+    journal(g, p, after > before ? `Nellie Finch's posy steadies the nerves. +${sanity} Sanity, +1 Standing in Mayfair & Belgravia.${regard}` : `Nellie Finch's posy steadies the nerves. +${sanity} Sanity, +1 Testimony.${regard}`);
     g.modal = null;
     return endAction(g);
   }
   if (def.id === "holt") {
     takeHours(g, p, 1);
-    heal(p, 0, cheap ? 2 : 1);
+    const base = cheap ? 2 : 1;
+    const sanity = Math.max(0, mem === "warm" ? base + 1 : mem === "cold" ? base - 1 : base);
+    if (sanity) heal(p, 0, sanity);
     p.reagents += 1;
     rec.lastUsedDay = g.day;
-    journal(g, p, cheap ? "Reverend Holt blesses the chalk. +2 Sanity, +1 Reagent." : "Reverend Holt blesses the chalk. +1 Sanity, +1 Reagent.");
+    journal(g, p, `Reverend Holt blesses the chalk. +${sanity} Sanity, +1 Reagent.${regard}`);
     g.modal = null;
     return endAction(g);
   }
@@ -12028,10 +12236,11 @@ function faceFavourNow(g0: Game, which?: "sell" | "buy"): Game {
     const pickKey = keys.sort((a, b) => (b === "C" ? chartHave(p) : p.evidence[b]) - (a === "C" ? chartHave(p) : p.evidence[a]))[0]!;
     takeHours(g, p, 1);
     gainEv(g, p, pickKey, -1);
-    p.shillings += cheap ? 4 : 3;
+    const pay = (cheap ? 4 : 3) + (mem === "warm" ? 1 : mem === "cold" ? -1 : 0);
+    p.shillings += pay;
     p.reagents += 1;
     rec.lastUsedDay = g.day;
-    journal(g, p, `Gideon Brass buys a spare lead. +${cheap ? 4 : 3}s, +1 Reagent.`);
+    journal(g, p, `Gideon Brass buys a spare lead. +${pay}s, +1 Reagent.${regard}`);
     g.modal = null;
     return endAction(g);
   }
@@ -12041,9 +12250,11 @@ function faceFavourNow(g0: Game, which?: "sell" | "buy"): Game {
     takeHours(g, p, 1);
     loseMoney(p, cost);
     gainEv(g, p, "A", 1);
-    p.xp += 1;
+    const xp = mem === "warm" ? 2 : mem === "cold" ? 0 : 1;
+    if (xp) p.xp += xp;
     rec.lastUsedDay = g.day;
-    journal(g, p, `Gideon Brass sells a pawned curiosity. −${cost}s, +1 Arcane, +1 XP.`);
+    const xpBit = xp ? `, +${xp} XP` : "";
+    journal(g, p, `Gideon Brass sells a pawned curiosity. −${cost}s, +1 Arcane${xpBit}.${regard}`);
     g.modal = null;
     return endAction(g);
   }
@@ -12082,6 +12293,7 @@ function settleFaceFail(g: Game, p: Player, faceId: FaceId, outcome: "full" | "c
   const rec = faceRec(g, faceId);
   if (rec.stance !== "compromised" || g.flags.includes(`face-burn:${faceId}`)) return;
   g.flags.push(`face-burn:${faceId}`);
+  setFaceMemory(p, faceId, "cold");
   hurt(g, p, 0, 1);
   addTerror(g, 1, "Something behind their eyes noticed you looking.");
   notes.push("Something behind their eyes noticed you looking. −1 Sanity, +1 Terror.");
@@ -12103,6 +12315,7 @@ function settleFaceRead(g: Game, faceId: FaceId, outcome: "full" | "complicated"
   journal(g, p, `${def.short} is ${rec.stance}.`);
   if (rec.stance === "steadfast") {
     rec.resolved = true;
+    setFaceMemory(p, faceId, "warm");
     addStanding(g, p, def.area, 1);
     addDeeds(g, p, 1, `${def.short} is Steadfast`);
     g.notice = `${def.short} is Steadfast. +1 Standing, +1 Deeds, and their favour now comes cheaper.`;
@@ -12157,6 +12370,7 @@ function settleFaceFork(g: Game, id: string): Game {
     addStanding(g, p, def.area, 1);
     gainEv(g, p, "T", 1);
     journal(g, p, `${def.short}'s debt is settled. They stand easier.`);
+    setFaceMemory(p, faceId, "warm");
   } else if (id === "face-press") {
     rec.resolved = true;
     if (faceId === "crouch") {
@@ -12173,6 +12387,7 @@ function settleFaceFork(g: Game, id: string): Game {
     addDeeds(g, p, 1, `${def.short} is pressed`);
     addStanding(g, p, def.area, -1);
     journal(g, p, `${def.short} gives up what they know, and likes you less for asking.`);
+    setFaceMemory(p, faceId, "cold");
   } else if (id === "face-break") {
     if (p.reagents < 1) return g;
     p.reagents -= 1;
@@ -12182,12 +12397,14 @@ function settleFaceFork(g: Game, id: string): Game {
     addTerror(g, -1, "The hold is broken.");
     addDeeds(g, p, 3, `${def.short} is freed`);
     journal(g, p, `${def.short} is free of the hold. The parish can breathe.`);
+    setFaceMemory(p, faceId, "warm");
   } else if (id === "face-expose") {
     rec.resolved = true;
     rec.closed = true;
     addDeeds(g, p, 2, `${def.short} is exposed`);
     addStanding(g, p, def.area, 1);
     journal(g, p, `${def.short} is exposed to the parish. Their door stays shut.`);
+    setFaceMemory(p, faceId, "cold");
   } else return g;
   g.modal = null;
   return endAction(g);
@@ -12288,6 +12505,14 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
   add("site", s.actionName, siteDetail, siteOn);
   const inv = paidHours(g, 2, p);
   add("investigate", "Investigate", p.hours >= inv ? `${inv}h — another encounter, or a hidden door.${extendedRisk(g, inv)}` : "Needs 2 hours.", p.hours >= inv);
+  const waiting = preparedSkillOf(p);
+  const prepareUsed = p.flags.includes(`prepare-used:${g.day}`);
+  const prepareDetail = waiting
+    ? `Prepared: ${SKILL_NAME[waiting]} +1 on your next ${SKILL_NAME[waiting]} test.`
+    : prepareUsed
+      ? "Once a day, already used."
+      : "1h — once a day. Your next test of one Skill gets +1.";
+  add("prepare", "Prepare (1h)", prepareDetail, !waiting && !prepareUsed && p.hours >= 1);
   add("rest", "Rest", p.hours >= inv ? `${inv}h — recover health or sanity.${extendedRisk(g, inv)}` : "needs 2 hours", p.hours >= inv);
   const marketWhy = !s.market
     ? "No stall at this place."
@@ -12984,6 +13209,29 @@ export function passDayReminder(g: Game): string | null {
   if (lockedNames.length) bits.push(`District Lockdown: ${lockedNames.join(", ")} (Walks +1h, Market +1s)`);
   if (g.act >= 3 || g.terror >= 10 || g.flags.includes("forced-reckoning")) bits.push(endingForecast(g));
   return bits.length ? bits.join(" · ") : null;
+}
+
+export function faceRegardLine(p: Player, faceId: string): string | null {
+  const def = FACE_BY_ID[faceId as FaceId];
+  const mem = faceMemoryOf(p, faceId);
+  if (!def || !mem) return null;
+  return mem === "warm" ? `${def.short} remembers your kindness.` : `${def.short} remembers how you pressed.`;
+}
+
+export function prepareSkill(g0: Game, skill: string): Game {
+  const g = clone(g0);
+  if (g.modal?.kind !== "prepare" || g.phase !== "day") return g0;
+  const p = P(g);
+  const id = skill as SkillId;
+  if (!SKILL_NAME[id] || p.hours < 1 || p.flags.includes(`prepare-used:${g.day}`) || preparedSkillOf(p)) return g0;
+  takeHours(g, p, 1);
+  p.flags = p.flags.filter((f) => !f.startsWith("prepared:"));
+  p.flags.push(`prepare-used:${g.day}`);
+  p.flags.push(`prepared:${id}`);
+  const name = SKILL_NAME[id];
+  log(g, `${p.name} prepares ${name}. −1 Hour. Next ${name} test: +1.`);
+  g.modal = null;
+  return g;
 }
 
 export function faceMemoryLine(g: Game, faceId: string, p: Player): string | null {

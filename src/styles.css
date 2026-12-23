@@ -2107,6 +2107,23 @@ html {
   padding-right: 0.35rem;
   color: #1f1a16;
 }
+/* === v1.415 Chronicle skyline: painted background behind the img === */
+[data-chronicle-masthead] .lh-chronicle-skyline {
+  background-image: url("/plates/chronicle-masthead.png");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  aspect-ratio: 1200 / 240;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+}
+[data-chronicle-masthead] .lh-chronicle-skyline img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .lh-pawn-halo {
   filter:
     drop-shadow(0 0 6px rgba(212, 165, 92, 0.58))

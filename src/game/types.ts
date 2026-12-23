@@ -541,6 +541,7 @@ export type Modal =
   | { kind: "travel" }
   | { kind: "market" }
   | { kind: "rest" }
+  | { kind: "prepare" }
   | { kind: "train" }
   | { kind: "ritual" }
   | { kind: "hire" }

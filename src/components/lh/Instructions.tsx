@@ -79,7 +79,7 @@ export const MANUAL_PAGES: ManualPage[] = [
     note: "Ada's coat has seven hours in the pocket. She means to spend them before the lamps are lit.",
     quick: [
       "A solo investigator has 7 Hours. At two or more seats, each has 6.",
-      "Strain is two tests in a row. The second is Strain −2.",
+      "Strain is two tests using the same stat or skill in a row. The second is Strain −2.",
       "The lamplighters pass along the cobbles — London is After Dark.",
       "Safe lodging is a bed you can pay for. Exposed lodging lets the night tax Health or Sanity.",
       "The first to pass takes the lamp and 1 shilling. One night adds at most +4 Terror.",
@@ -184,34 +184,39 @@ export const MANUAL_PAGES: ManualPage[] = [
   },
   {
     id: 5,
-    title: "Reading a Roll & Odds",
+    title: "Reading a Roll: Odds, Peril & Strain",
     note: "Ada's first test is Forensics. The card tells her the odds before the die is cast.",
     rules: [
-      "Clean success 8 in 12, costly 2 in 12, fail 2 in 12",
+      "Full Success 8 in 12, Complicated 2 in 12, Fail 2 in 12",
       "(These are the odds for Ada's Score 9 test below.)",
-      "Clean success is a Full Success. Costly is a Complicated result: you get what you came for, but it costs you.",
-      "Score is your Primary, plus the Skill if one applies, plus anything listed under *For you*. A Primary is a stat. A Skill is training. Target is the die, plus Peril when something stands *Against you*.",
+      "Complicated means you get what you came for, but it costs you.",
+      "Score is your Primary, plus the Skill if one applies, plus anything under Helps. Target is the die, plus Peril from anything under Hurts that raises Peril.",
       "INT stands for Intelligence.",
       "INT 7 + Forensics +1 + Police Surgeon's Friend +1 = Score 9 vs Target 3 (die 3): Full Success",
       "You want the die low: if your Score beats the Target, that is a Full Success. If the Score equals the Target, or the Target is only 1 higher than the Score, that is Complicated. If the Target is 2 or more higher than the Score, that is a Fail.",
+      "A natural 1 is never a Fail; it counts as Complicated at worst. A natural 12 always fails.",
+      "Peril comes from what raises it: Terror, the dark, Isolation, the site, the district's mood, and the card. Strain lowers your Score instead.",
+      "Each tested choice shows its roll card: what is tested, your Score and the Peril, what Helps, what Hurts, and three rows that pair each chance with what happens.",
+      "Strain: two tests using the same stat or skill in a row. The second is Strain −2, shown under Hurts before you choose.",
+      "With advantage or disadvantage you roll two dice. The odds are shown out of 12.",
+      "After a Fail, Reroll, once may appear if a Trait, Boon or companion allows it. At a Society site, a Letter of Introduction can turn a Complicated result into a Full Success.",
       "On a harder test, say Score 7 After Dark:",
       "Score 7 vs Target 5 (die 4 + Peril 1): Full Success",
       "You are Isolated when you are alone (no companion, no other investigator here) at a site that isn't marked **Crowded**, or at any site that is Abandoned, Infested, or Corrupted. A crowd won't save you there. Isolated After Dark (2 Hours or fewer left): +1 Peril on every roll. In Clear & Cold: that +1 Peril lasts all day. Not alone? Then nothing is against you for Isolation, and Show the roll may correctly say *Nothing is against you*.",
       "A Crowded mark with a moon empties After Dark. Once a day, a Full Success on a Site Action or Search while Isolated After Dark earns +1 Evidence of that site's kind.",
       "Stealth 4 or higher may Slip away from one encounter a day, never from a Manifestation.",
       "Some rewards offer a fork: Play it safe keeps the usual reward; Press your luck adds a bonus for the cost shown on the button.",
-      "Each tested choice shows its Roll Anatomy: your Score, the Peril, and which die faces give a Full Success, a Complicated result or a Fail.",
     ],
     rows: [
-      { pin: 1, label: "Clean success 8 in 12, costly 2 in 12, fail 2 in 12" },
+      { pin: 1, label: "Full Success 8 in 12, Complicated 2 in 12, Fail 2 in 12" },
       { pin: 2, label: "INT stands for Intelligence" },
       { pin: 3, label: "Score 9 vs Target 3 · Full Success" },
       { pin: 4, label: "Score 7 vs Target 5 · Full Success" },
       { pin: 5, label: "Slip away" },
     ],
     bubbles: [
-      { pin: 1, text: "These are the odds for Ada's Score 9 test. Costly means Complicated." },
-      { pin: 2, text: "Score is the Primary, plus the Skill, plus anything listed under For you. Target is the die, plus Peril." },
+      { pin: 1, text: "These are the odds for Ada's Score 9 test. Complicated means you get what you came for, but it costs you." },
+      { pin: 2, text: "Score is the Primary, plus the Skill, plus anything under Helps. Target is the die, plus Peril." },
       { pin: 3, text: "INT 7 + Forensics +1 + Police Surgeon's Friend +1 = Score 9 vs Target 3 (die 3): Full Success." },
       { pin: 4, text: "On a harder test, Score 7 vs Target 5 (die 4 + Peril 1): Full Success." },
       { pin: 5, text: "Stealth 4 or higher may Slip away from one encounter a day, never from a Manifestation." },
@@ -313,16 +318,36 @@ export const MANUAL_PAGES: ManualPage[] = [
   },
   {
     id: 10,
-    title: "Reading a Roll & Managing Peril",
-    note: "The die is small. The margin is everything.",
+    title: "A London That Remembers, Mastery & Preparation — Edition v1.415",
+    note: "New depth added in Edition v1.415.",
     rules: [
-      "Roll a d12 and add Peril. That total is the Target. Compare it with your Score.",
-      "Full Success: your Score beats the Target. Complicated: the Score equals the Target or is 1 lower. Fail: the Target is 2 or more higher.",
-      "A natural 1 is never a Fail; it counts as Complicated at worst. A natural 12 always fails.",
-      "Peril comes from what stands Against you: Terror, the dark, Isolation, the site, and the card.",
-      "The Roll Anatomy under each choice lists which die faces give each result.",
-      "After a Fail, Reroll, once may appear if a Trait, Boon or companion allows it. At a Society site, a Letter of Introduction can turn a Complicated result into a Full Success.",
-      "Strain: two tests using the same stat or skill in a row. The second is Strain −2.",
+      "A Familiar Face remembers how you treated them. Settle a debt, break a hold, or find them Steadfast, and they remember your kindness. Press them or expose them, and they remember how you pressed. The Face's card says which. Their next favour to you gives one more of its main reward for kindness, or one less for a remembered slight.",
+      "From Day 2, at Dawn, the unease of a Desperate district can spread to one neighbouring district, which grows one step worse. The Morning Chronicle prints one line when this happens.",
+      "When a Skill is 3 or higher, your first Full Success with that Skill each Day gives +1 XP. The Full Success row on the roll card shows Mastery: +1 XP when it applies.",
+      "Once a day, Prepare (1h) lets you spend 1 hour on one Skill. Your next test of that Skill gets +1, shown under Helps on the roll card. An unused preparation lasts until Dawn.",
+      "At an Institution, Train shows each Skill's step, such as Train Forensics 2 → 3, and the XP it costs.",
+    ],
+    sections: [
+      {
+        heading: "Familiar Faces remember you",
+        text: "A Familiar Face remembers how you treated them. Settle a debt, break a hold, or find them Steadfast, and they remember your kindness. Press them or expose them, and they remember how you pressed. The Face's card says which. Their next favour to you gives one more of its main reward for kindness, or one less for a remembered slight.",
+      },
+      {
+        heading: "Moods spread",
+        text: "From Day 2, at Dawn, the unease of a Desperate district can spread to one neighbouring district, which grows one step worse. The Morning Chronicle prints one line when this happens.",
+      },
+      {
+        heading: "Mastery",
+        text: "When a Skill is 3 or higher, your first Full Success with that Skill each Day gives +1 XP. The Full Success row on the roll card shows Mastery: +1 XP when it applies.",
+      },
+      {
+        heading: "Prepare",
+        text: "Once a day, Prepare (1h) lets you spend 1 hour on one Skill. Your next test of that Skill gets +1, shown under Helps on the roll card. An unused preparation lasts until Dawn.",
+      },
+      {
+        heading: "Training",
+        text: "At an Institution, Train shows each Skill's step, such as Train Forensics 2 → 3, and the XP it costs.",
+      },
     ],
   },
   {
@@ -426,7 +451,7 @@ export const MANUAL_PAGES: ManualPage[] = [
     rules: [
       "Callings 8–14 each offer a once-per-day, 0-Hour Signature Calling Art: Close Ranks (Officer), Part the Veil (Medium), Provenance Ledger (Antiquarian), Bitter Draught (Apothecary), Dead Drop (Inquiry Agent), Iron Keys & Quiet Voice (Asylum Keeper), and False Manifest (Smuggler).",
       "The Mourning Inheritance Telegram shows the fallen investigator's full purse including vaulted shillings, half of each Evidence type rounded up, Deeds, a surviving Companion, and an heirloom Relic — printing Heirloom Relic: none when no relic is held — and names the fallen investigator's Last Lead site, then offers two rich successor cards.",
-      "A Confrontation opens with a Narrator Tell and a pre-roll stance: Press (+1 roll, +1 harm on Failure), Hold (balanced), or Give Ground (−1 roll, −1 harm on Failure, clean disengage on Complicated). Roll Anatomy odds update as you toggle.",
+      "A Confrontation opens with a Narrator Tell and a pre-roll stance: Press (+1 roll, +1 harm on Fail), Hold (balanced), or Give Ground (−1 roll, −1 harm on Fail, clean disengage on Complicated). Roll Anatomy odds update as you toggle.",
       "The Morning Chronicle prints a BLOC TENSION wire for one London district rivalry. Gaining Standing in one district cools the rival by 1 Standing and never adds Infamy. Two new seasons, The Cholera Fog and The Comet of '56, join the year.",
     ],
     sections: [
@@ -440,7 +465,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Fight Tells & Pre-Roll Stances",
-        text: "A Confrontation opens with a Narrator Tell and a pre-roll stance: Press (+1 roll, +1 harm on Failure), Hold (balanced), or Give Ground (−1 roll, −1 harm on Failure, clean disengage on Complicated). Roll Anatomy odds update as you toggle.",
+        text: "A Confrontation opens with a Narrator Tell and a pre-roll stance: Press (+1 roll, +1 harm on Fail), Hold (balanced), or Give Ground (−1 roll, −1 harm on Fail, clean disengage on Complicated). Roll Anatomy odds update as you toggle.",
       },
       {
         heading: "Shifting Allegiances (Bloc Tension) & New Seasons",
@@ -574,8 +599,8 @@ export const MANUAL_PAGES: ManualPage[] = [
   }),
   taught({
     id: 21,
-    title: "The Morning Chronicle & Your Investigator's Desk — Edition v1.414",
-    note: "Fixes to the Title music, The Morning Chronicle, and Character Creation in Edition v1.414.",
+    title: "The Roll Card & A Living London — Edition v1.415",
+    note: "Clearer skill checks and a London that remembers, in Edition v1.415.",
     sections: [
       {
         heading: "The Morning Chronicle",
@@ -592,6 +617,14 @@ export const MANUAL_PAGES: ManualPage[] = [
       {
         heading: "Sound on the Title Screen",
         text: "If the Title music has not started, click anywhere for music. While it is waiting, the first click on Sound: on or Music: on starts the music and leaves that control on.",
+      },
+      {
+        heading: "The Roll Card",
+        text: "Every tested choice now shows its roll card: what is tested, your Score and the Peril, Helps, Hurts, and three rows that pair each chance with what happens. The three results are Full Success, Complicated, and Fail.",
+      },
+      {
+        heading: "A Living London",
+        text: "Familiar Faces remember how you treated them, and a Desperate district's unease can spread to a neighbour at Dawn.",
       },
     ],
   }),

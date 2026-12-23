@@ -208,7 +208,7 @@ export const VEILED_TRUTHS: Record<"H1" | "H2" | "H3" | "H4" | "G1" | "G2" | "G3
       name: "Clay That Remembers",
       vignette: "The wedged script is appearing in the wet mortar of London's new sewers.",
       headline: "BRICKLAYERS REPORT STRANGE WEDGE-MARKS IN THAMES EMBANKMENT CLAY.",
-      rule: "Full Success on Ancient Languages or Forensics awards +1 Testimony; Complicated Success at Terror 6+ inflicts −1 Sanity.",
+      rule: "Full Success on Ancient Languages or Forensics awards +1 Testimony; Complicated at Terror 6+ costs −1 Sanity.",
     },
     {
       id: "G4-customs",

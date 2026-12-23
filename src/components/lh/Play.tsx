@@ -53,6 +53,7 @@ import {
   presentLetter,
   previewRoll,
   rollAnatomy,
+  rollCard,
   openPaper,
   closePaper,
   reagentReading,
@@ -62,6 +63,7 @@ import {
   reroll,
   rerollReady,
   rest,
+  prepareSkill,
   reveal,
   rollApproaches,
   sellItem,
@@ -93,6 +95,7 @@ import {
   buyDailyCurio,
   hasSetAsideEncounter,
   faceMemoryLine,
+  faceRegardLine,
   formatJournalEntry,
   cityWhisper,
   isDistrictLockedDown,
@@ -112,7 +115,7 @@ import {
   DEED_MILESTONES,
   type FightStance,
 } from "@/game/engine";
-import { AREA_NAME, isLondon, LONDON, REGIONS, SEASON_PLATE_ID, SKILL_NAME, STATE_LABEL, STAT_NAME, TYPE_LABEL, WAVE_A_PLATE_ALT } from "@/game/labels";
+import { AREA_NAME, isLondon, LONDON, REGIONS, SEASON_PLATE_ID, SKILL_NAME, SKILLS, STATE_LABEL, STAT_NAME, TYPE_LABEL, WAVE_A_PLATE_ALT } from "@/game/labels";
 import { SeatDebug } from "@/components/lh/SeatDebug";
 import { WithEvidence, readLedger, shillings } from "@/components/lh/EvidenceNote";
 import { Instructions } from "@/components/lh/Instructions";
@@ -377,7 +380,7 @@ function guidedFirstDayStep(g: Game, p: Player, paperOpened: boolean): { step: n
   const chronicleSeen = paperOpened || g.modal?.kind === "paper";
   const commissionSeen = p.commissions.length > 0 || g.flags.includes("day1-goal-done");
   const moved = p.hours < 6 || p.visited.length > 1;
-  const rolled = g.log.some((l) => /Full Success|Complicated Success|Failure/.test(l.text));
+  const rolled = g.log.some((l) => /Full Success|Complicated Success|Complicated|Failure|Fail/.test(l.text));
   if (!chronicleSeen && !commissionSeen) {
     return { step: 1, title: "Read the Chronicle & Opening Commission", cue: "Open the Morning Chronicle, then take the first Commission if one is waiting." };
   }
@@ -399,8 +402,8 @@ function outcomeBeatClass(view: { formula?: string; outcome: "full" | "complicat
 
 function outcomeWord(o: "full" | "complicated" | "failure") {
   if (o === "full") return "Full Success";
-  if (o === "complicated") return "Complicated Success";
-  return "Failure";
+  if (o === "complicated") return "Complicated";
+  return "Fail";
 }
 
 function isVpNotice(text: string) {
@@ -694,6 +697,17 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
   useEffect(() => {
     if (game.modal?.kind === "roll" && !game.flags.includes("seen-term:peril")) go(notePreviewTerms);
   }, [game, go]);
+  useEffect(() => {
+    try {
+      if (!chronicleSkyline) {
+        chronicleSkyline = new Image();
+        chronicleSkyline.src = "/plates/chronicle-masthead.png";
+      }
+      if (typeof chronicleSkyline.decode === "function") void chronicleSkyline.decode().catch(() => {});
+    } catch {
+      /* The CSS background still paints the skyline. */
+    }
+  }, []);
   const [phoneSlot, setPhoneSlot] = useState<HTMLDivElement | null>(null);
   const hintContextKey = `${game.day}:${game.phase}:${game.modal?.kind ?? "none"}`;
   const [hintPausedKey, setHintPausedKey] = useState<string | null>(null);
@@ -1756,6 +1770,8 @@ function italicShipName(text: string) {
   );
 }
 
+let chronicleSkyline: HTMLImageElement | null = null;
+
 function ChronicleBroadsheet({
   game,
   mode,
@@ -1798,15 +1814,20 @@ function ChronicleBroadsheet({
             </>
           ) : null}
           <div className="lh-broadsheet-masthead" data-chronicle-masthead="">
-            <img
-              src="/plates/chronicle-masthead.png"
-              alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
-              width={1200}
-              height={240}
-              loading="eager"
-              decoding="sync"
-              className="mx-auto block h-auto w-full max-w-[460px] select-none"
-            />
+            <div className="lh-chronicle-skyline" data-chronicle-skyline="">
+              <img
+                src="/plates/chronicle-masthead.png"
+                alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
+                width={1200}
+                height={240}
+                loading="eager"
+                decoding="sync"
+                className="mx-auto block h-auto w-full max-w-[460px] select-none"
+                onError={(e) => {
+                  e.currentTarget.style.visibility = "hidden";
+                }}
+              />
+            </div>
             <p className="mt-1 text-center font-display text-2xl tracking-[0.16em] text-[#1f1a16] sm:text-3xl">THE MORNING CHRONICLE</p>
           </div>
         </div>
@@ -2100,9 +2121,11 @@ function Modals({
             <div className="grid gap-2">
               {approaches.map((a) => {
                 const preview = previewRoll(game, a.id, assist, fightStance);
+                const card = a.test ? rollCard(game, a.id, assist, fightStance) : null;
                 const phen = phenomenonCopy(game, a.id);
                 const face = holdMindOption(m.cardId, a);
                 const blocked = !!a.blocked || !afford(p, a.cost);
+                const hurtsEmpty = !!card && !card.lowersScore.length && !card.raisesPeril.length;
                 return (
                   <button
                     key={a.id}
@@ -2123,39 +2146,94 @@ function Modals({
                     {a.detail ? <span className="mt-0.5 block text-sm leading-snug text-parchment-dim">{a.detail}</span> : null}
                     {approachHint(game, a) ? <span className="mt-0.5 block text-sm leading-snug text-copper">{approachHint(game, a)}</span> : null}
                     {a.blocked ? <span className="mt-1 block text-sm text-parchment-dim">{a.blocked}</span> : null}
-                    <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen ? phen.odds : preview.odds}</span>
-                    {preview.tested ? (() => {
-                      const anat = rollAnatomy(game, a.id, assist, fightStance);
-                      if (!anat) return null;
-                      return (
-                        <div className="mt-1 border-l-2 border-copper/60 pl-2 text-sm leading-snug text-parchment-dim">
-                          <p>Your Score {anat.score} · <TermPill id="peril">Peril</TermPill> {anat.peril}.</p>
-                          {anat.adv || anat.dis ? (
-                            <p>{anat.adv ? "Advantage: two dice, the lower counts." : "Disadvantage: two dice, the higher counts."}</p>
-                          ) : (
+                    {card ? (
+                      <div className="mt-1 space-y-1 break-words text-sm leading-snug text-parchment">
+                        <p data-roll-card-test="" className="font-display text-sm text-parchment">
+                          <WithEvidence text={testLine(a)} /> · Score {card.score}
+                        </p>
+                        <p>Your Score {card.score} · <TermPill id="peril">Peril</TermPill> {card.peril}.</p>
+                        <p data-roll-helps="">
+                          <span className="font-display text-copper">Helps</span>
+                          {": "}
+                          {card.helps.length ? card.helps.join(" · ") : "Nothing adds."}
+                        </p>
+                        <div data-roll-hurts="">
+                          <p>
+                            <span className="font-display text-copper">Hurts</span>
+                            {hurtsEmpty ? ": Nothing is against you." : ""}
+                          </p>
+                          {card.lowersScore.length ? <p>Lowers your Score: {card.lowersScore.join(" · ")}</p> : null}
+                          {card.raisesPeril.length ? <p>Raises Peril: {card.raisesPeril.join(" · ")}</p> : null}
+                        </div>
+                        {card.rows.map((row) => (
+                          <p key={row.outcome} data-roll-outcome={row.outcome}>
+                            <span className="font-display text-copper">{row.label}</span>
+                            {` ${card.shown[row.outcome]} in 12`}
+                            {row.consequence ? `: ${row.consequence}` : ""}
+                          </p>
+                        ))}
+                        {card.costLine ? <p>{card.costLine}</p> : null}
+                        {card.adv || card.dis ? (
+                          <>
+                            <p>{card.adv ? "Advantage: two dice, the lower counts." : "Disadvantage: two dice, the higher counts."}</p>
+                            <p>Odds shown out of 12, from two dice.</p>
+                          </>
+                        ) : (() => {
+                          const anat = rollAnatomy(game, a.id, assist, fightStance);
+                          if (!anat) return null;
+                          return (
                             <>
                               {anat.bands.full.length ? <p>Full Success: die {faceRanges(anat.bands.full)}</p> : null}
                               {anat.bands.complicated.length ? <p>Complicated: die {faceRanges(anat.bands.complicated)}</p> : null}
                               {anat.bands.failure.length ? <p>Fail: die {faceRanges(anat.bands.failure)}</p> : null}
                             </>
-                          )}
-                        </div>
-                      );
-                    })() : null}
-                    {phen ? <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen.stake}</span> : null}
-                    {a.blocked && a.full.some((e) => e.op === "loan") ? null : (
-                      <span className="mt-1 block break-words text-sm leading-snug text-parchment">{stakesOf(game, p, a)}</span>
+                          );
+                        })()}
+                        {phen ? <p>{phen.stake}</p> : null}
+                        {phen?.warn ? <p>{phen.warn}</p> : null}
+                      </div>
+                    ) : (
+                      <>
+                        <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen ? phen.odds : preview.odds}</span>
+                        {preview.tested ? (() => {
+                          const anat = rollAnatomy(game, a.id, assist, fightStance);
+                          if (!anat) return null;
+                          return (
+                            <div className="mt-1 border-l-2 border-copper/60 pl-2 text-sm leading-snug text-parchment-dim">
+                              <p>Your Score {anat.score} · <TermPill id="peril">Peril</TermPill> {anat.peril}.</p>
+                              {anat.adv || anat.dis ? (
+                                <p>{anat.adv ? "Advantage: two dice, the lower counts." : "Disadvantage: two dice, the higher counts."}</p>
+                              ) : (
+                                <>
+                                  {anat.bands.full.length ? <p>Full Success: die {faceRanges(anat.bands.full)}</p> : null}
+                                  {anat.bands.complicated.length ? <p>Complicated: die {faceRanges(anat.bands.complicated)}</p> : null}
+                                  {anat.bands.failure.length ? <p>Fail: die {faceRanges(anat.bands.failure)}</p> : null}
+                                </>
+                              )}
+                            </div>
+                          );
+                        })() : null}
+                        {phen ? <span className="mt-1 block break-words text-sm leading-snug text-parchment">{phen.stake}</span> : null}
+                        {a.blocked && a.full.some((e) => e.op === "loan") ? null : (
+                          <span className="mt-1 block break-words text-sm leading-snug text-parchment">{stakesOf(game, p, a)}</span>
+                        )}
+                      </>
                     )}
                     {showRoll && preview.tested ? (
                       <div className="mt-2 space-y-1 border-t border-line pt-2 text-sm">
                         <p className="text-parchment-dim"><WithEvidence text={testLine(a)} /></p>
-                        <p className="font-display text-xs tracking-[0.16em] text-copper">For you</p>
+                        <p className="font-display text-xs tracking-[0.16em] text-copper">Helps</p>
                         <ul className="text-parchment-dim">
-                          {preview.forYou.length ? preview.forYou.map((l) => <li key={l}>{l}</li>) : <li>Nothing adds.</li>}
+                          {(card?.helps ?? preview.forYou).length ? (card?.helps ?? preview.forYou).map((l) => <li key={l}>{l}</li>) : <li>Nothing adds.</li>}
                         </ul>
-                        <p className="font-display text-xs tracking-[0.16em] text-copper">Against you</p>
+                        <p className="font-display text-xs tracking-[0.16em] text-copper">Hurts</p>
                         <ul className="text-parchment-dim">
-                          {preview.against.length ? preview.against.map((l) => <li key={l}>{l}</li>) : <li>Nothing is against you.</li>}
+                          {card && (card.lowersScore.length || card.raisesPeril.length) ? (
+                            <>
+                              {card.lowersScore.length ? <li>Lowers your Score: {card.lowersScore.join(" · ")}</li> : null}
+                              {card.raisesPeril.length ? <li>Raises Peril: {card.raisesPeril.join(" · ")}</li> : null}
+                            </>
+                          ) : preview.against.length ? preview.against.map((l) => <li key={l}>{l}</li>) : <li>Nothing is against you.</li>}
                         </ul>
                       </div>
                     ) : null}
@@ -2212,19 +2290,27 @@ function Modals({
             ) : null}
             {view.formula?.startsWith("No roll") ? null : (
               <>
-                <p className="font-display text-xs tracking-[0.16em] text-copper">For you</p>
+                <p className="font-display text-xs tracking-[0.16em] text-copper">Helps</p>
                 <ul className="text-sm text-parchment-dim">
                   {view.scoreLines.map((l) => (
                     <li key={l}>{l}</li>
                   ))}
                 </ul>
-                <p className="font-display text-xs tracking-[0.16em] text-copper">Against you</p>
+                <p className="font-display text-xs tracking-[0.16em] text-copper">Hurts</p>
                 <ul className="text-sm text-parchment-dim">
-                  {(view.againstLines ?? view.perilLines).length ? (
-                    (view.againstLines ?? view.perilLines).map((l) => <li key={l}>{l}</li>)
-                  ) : (
-                    <li>Nothing is against you.</li>
-                  )}
+                  {(() => {
+                    const peril = new Set(view.perilLines);
+                    const against = view.againstLines ?? view.perilLines;
+                    const lowers = against.filter((l) => !peril.has(l));
+                    const raises = view.perilLines;
+                    if (!lowers.length && !raises.length) return <li>Nothing is against you.</li>;
+                    return (
+                      <>
+                        {lowers.length ? <li>Lowers your Score: {lowers.join(" · ")}</li> : null}
+                        {raises.length ? <li>Raises Peril: {raises.join(" · ")}</li> : null}
+                      </>
+                    );
+                  })()}
                 </ul>
               </>
             )}
@@ -2306,6 +2392,9 @@ function Modals({
             {faceMemoryLine(game, m.faceId, p)}
           </blockquote>
         ) : null}
+        {faceRegardLine(p, m.faceId) ? (
+          <p data-face-regard="" className="text-sm italic text-copper">{faceRegardLine(p, m.faceId)}</p>
+        ) : null}
         <p>{faceGreeting(m.faceId, p, game)}</p>
         {rec && !rec.uncovered ? <p className="italic text-parchment-dim">{faceTell(m.faceId, rec.stance)}</p> : null}
         {rec?.closed ? <p>Their door stays shut.</p> : (
@@ -2374,6 +2463,22 @@ function Modals({
     );
   }
 
+  if (m.kind === "prepare") {
+    return (
+      <Shell title="Prepare" onClose={() => go(closeModal)}>
+        <p>Spend 1 hour to prepare one Skill. Your next test of that Skill gets +1.</p>
+        <div className="grid gap-2">
+          {SKILLS.map((s) => (
+            <button key={s.id} type="button" className="min-h-11 w-full border border-line px-3 text-left" onClick={() => go((g) => prepareSkill(g, s.id))}>
+              Prepare {s.name}
+            </button>
+          ))}
+        </div>
+        <Btn onClick={() => go(closeModal)}>Close</Btn>
+      </Shell>
+    );
+  }
+
   if (m.kind === "market") {
     return (
       <Shell title="The market" onClose={() => go(closeModal)}>
@@ -2437,7 +2542,7 @@ function Modals({
             const note = offer.barred ? "Quick Study: not for skills you started at 3+" : "";
             return (
               <button key={id} type="button" disabled={p.xp < offer.cost || cur >= 10} title={note || undefined} className="min-h-11 border border-line px-3 text-left disabled:opacity-35" onClick={() => go((g) => train(g, "skill", id))}>
-                {offer.barred ? `${name} ${cur} → ${cur + 1} · ${offer.cost} XP · Quick Study: not for skills you started at 3+` : `${name} ${cur} → ${cur + 1} · ${offer.cost} XP${offer.named ? " · Quick Study" : ""}${offer.bethlem ? " · Bethlem" : ""}`}
+                {offer.barred ? `Train ${name} ${cur} → ${cur + 1} · ${offer.cost} XP · Quick Study: not for skills you started at 3+` : `Train ${name} ${cur} → ${cur + 1} · ${offer.cost} XP${offer.named ? " · Quick Study" : ""}${offer.bethlem ? " · Bethlem" : ""}`}
               </button>
             );
           })}
