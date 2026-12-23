@@ -247,12 +247,15 @@ function pickChronicleFillers(g: Game, seen: string[]): { ids: string[]; cycled:
 
 export function chronicleFillerIds(g: Game): string[] {
   if (g.chronicleFillers?.day === g.day && Array.isArray(g.chronicleFillers.ids)) return g.chronicleFillers.ids;
-  return pickChronicleFillers(g, g.seenChronicleIds ?? []).ids;
+  return pickChronicleFillers(g, [...(g.seenChronicleIds ?? []), ...(g.chronicleFillers?.ids ?? [])]).ids;
 }
 
 export function stampChronicleFillers(g: Game): void {
   if (g.chronicleFillers?.day === g.day) return;
   const seen = [...(g.seenChronicleIds ?? [])];
+  for (const id of g.chronicleFillers?.ids ?? []) {
+    if (!seen.includes(id)) seen.push(id);
+  }
   const picked = pickChronicleFillers(g, seen);
   if (picked.cycled) g.seenChronicleIds = [];
   else g.seenChronicleIds = seen;
@@ -1732,7 +1735,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.413",
+    displayVersion: "1.414",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -8119,6 +8122,7 @@ export function debugJump(g0: Game, day: number, phase: "dawn" | "day" | "night"
     g.flags.push("telegram-ready");
     g.modal = { kind: "night" };
   }
+  if (phase === "day" || phase === "night") stampChronicleFillers(g);
   return g;
 }
 
@@ -11923,6 +11927,7 @@ export function sheetHooks(p: Player): { name: string; spent: boolean }[] {
 export function openPaper(g0: Game): Game {
   const g = clone(g0);
   if (g.modal || g.phase !== "day") return g0;
+  if (g.chronicleFillers?.day !== g.day) stampChronicleFillers(g);
   g.modal = { kind: "paper" };
   return g;
 }

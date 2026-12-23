@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { getAudioPrefs, isAudioRunning, playSfx, setAudioPrefs, subscribeAudio, unlockAudio } from "@/game/sound";
+import { audioWasRunningBeforeGesture, getAudioPrefs, isAudioRunning, playSfx, setAudioPrefs, subscribeAudio, unlockAudio } from "@/game/sound";
 
 function snap() {
   const p = getAudioPrefs();
@@ -19,8 +19,8 @@ export function SoundToggles() {
         aria-pressed={sound}
         className="min-h-11 whitespace-nowrap border border-line px-2 sm:px-3 font-display text-xs sm:text-sm text-parchment"
         onClick={() => {
-          if (sound && !isAudioRunning()) {
-            unlockAudio(); // wake the music; keep Sound on
+          if (sound && !audioWasRunningBeforeGesture()) {
+            unlockAudio(); // this press woke the music; keep Sound on
             return;
           }
           const next = !sound;
@@ -51,7 +51,7 @@ export function SoundToggles() {
             aria-pressed={music}
             className="min-h-11 whitespace-nowrap border border-line px-2 sm:px-3 font-display text-xs sm:text-sm text-parchment"
             onClick={() => {
-              if (music && !isAudioRunning()) {
+              if (music && !audioWasRunningBeforeGesture()) {
                 unlockAudio();
                 return;
               }

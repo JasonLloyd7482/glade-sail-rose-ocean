@@ -58,7 +58,7 @@ import { Asset3D } from "@/components/lh/Asset3D";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.413";
+const VER = "1.414";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -409,7 +409,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "413" || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -511,6 +511,23 @@ function writeLive(snap: Omit<Held, "seat">) {
   } catch {
     /* this tab still shows the board; the next action tries again */
   }
+}
+
+function ThisRunSeasonPlate({ plateId }: { plateId: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
+  return (
+    <figure data-season-plate={plateId} className="mt-3 overflow-hidden border border-copper/40 bg-ink">
+      <img
+        src={`/plates/${plateId}.jpg`}
+        alt={WAVE_A_PLATE_ALT[plateId] ?? ""}
+        loading="eager"
+        decoding="sync"
+        className="block h-auto w-full object-cover"
+        onError={() => setBroken(true)}
+      />
+    </figure>
+  );
 }
 
 export function GameApp() {
@@ -1300,7 +1317,7 @@ export function GameApp() {
     const endingTagline = res.tagline ?? (res.tier ? ENDING_TAGLINES[res.tier] : undefined);
     const seasonPlate = game.season ? SEASON_PLATE_ID[game.season] : undefined;
     return (
-      <main className="min-h-screen px-3 py-8">
+      <main className="min-h-screen overflow-x-clip px-3 py-8">
         <div className="mx-auto max-w-2xl">
           <figure data-ending-plate={plateId} className="mb-5 overflow-hidden border border-copper/40 bg-ink">
             <img
@@ -1309,7 +1326,7 @@ export function GameApp() {
               className="block aspect-[16/9] w-full object-cover"
             />
           </figure>
-          <div className="lh-lantern-halo mb-4 flex justify-center">
+          <div className="lh-lantern-halo mx-auto mb-4 flex w-fit justify-center">
             <Asset3D
               src={res.tier === "triumph" || res.tier === "pyrrhic" || res.veil ? "/assets/3d/gas-lantern-lit.webp" : "/assets/3d/gas-lantern-low.webp"}
               alt="Watchman's gas-lantern"
@@ -1367,11 +1384,7 @@ export function GameApp() {
           </div>
           <aside data-this-run="" className="mt-6 break-words border border-copper/50 p-4 text-base leading-snug">
             <p className="font-display text-base tracking-[0.22em] text-copper">THIS RUN</p>
-            {seasonPlate ? (
-              <figure data-season-plate={seasonPlate} className="mt-3 overflow-hidden border border-copper/40 bg-ink">
-                <img src={`/plates/${seasonPlate}.jpg`} alt={WAVE_A_PLATE_ALT[seasonPlate] ?? ""} className="block aspect-[16/9] w-full object-cover" />
-              </figure>
-            ) : null}
+            {seasonPlate ? <ThisRunSeasonPlate plateId={seasonPlate} /> : null}
             <p className="mt-2 text-base text-parchment">{IMP_BY_ID[game.heartId]?.name ?? "A heart in London"}. {IMP_BY_ID[game.globalId]?.name ?? "A doom abroad"}.</p>
             {game.season ? <p data-season-stamp="" className="mt-2 text-base text-parchment">{seasonStamp(game.season)}</p> : null}
             {game.players.map((pl) => {
@@ -2343,7 +2356,7 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 <div className="flex items-start gap-2">
                   <Asset3D src="/assets/3d/wax-seal.webp" alt="Dark-wax seal" asset="wax-seal" className="h-10 w-10 sm:h-12 sm:w-12" fallback={<div className="lh-wax-seal" aria-hidden="true" />} />
                   <div className="lh-mat-parchment w-20">
-                    <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} className="aspect-[3/4] w-full object-cover object-top" />
+                    <img src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="sync" className="block aspect-[3/4] w-full object-cover object-top" />
                   </div>
                 </div>
               </div>
@@ -2356,20 +2369,6 @@ function Create({ game, go, stars, setStars, tossing, onAskCancel, onKeep, onDis
                 <div><dt className="font-display text-[#4e4237]">Opening Post</dt><dd>{SITE_BY_ID[activeProf.start]?.name}</dd></div>
               </dl>
               {successor && fallen ? <p className="mt-3 text-sm text-[#3a3129]">{inheritLine(fallen)} The one who fell does not.</p> : <p className="mt-3 italic text-[#3a3129]">No encounter fires until the day begins. The sealed letter stays sealed.</p>}
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" className="lh-parchment-btn px-3 font-display" onClick={() => go((g) => draftStep(g, "train"))}>← Edit Training</button>
-                <button type="button" disabled={!ready} className="lh-parchment-btn-primary min-h-11 flex-1 px-4 font-display disabled:opacity-40" onClick={() => { playSfx("ink"); go(confirmInvestigator); }}>
-                  {successor ? "Take up the coat" : game.players.length + 1 < game.playerCount ? `Seat Investigator ${game.players.length + 1}` : "Begin the First Dawn"}
-                </button>
-              </div>
-            </div>
-            <div className="border-t border-[#8a7c6a] bg-[#efe5d1] p-3 text-[#1f1a16] lg:hidden">
-              <div className="flex gap-2">
-                <button type="button" className="lh-parchment-btn px-3 font-display" onClick={() => go((g) => draftStep(g, "train"))}>← Edit Training</button>
-                <button type="button" disabled={!ready} className="lh-parchment-btn-primary flex-1 px-3 font-display disabled:opacity-40" onClick={() => { playSfx("ink"); go(confirmInvestigator); }}>
-                  {successor ? "Take up the coat" : "Begin the First Dawn"}
-                </button>
-              </div>
             </div>
           </section>
         ) : null}

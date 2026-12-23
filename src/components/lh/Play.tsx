@@ -1786,14 +1786,25 @@ function ChronicleBroadsheet({
       >
         <div className="relative shrink-0 px-4 pt-3">
           {mode === "paper" ? (
-            <button type="button" className="absolute right-3 top-3 min-h-11 border border-[#1f1a16] px-3 font-display text-sm text-[#1f1a16]" onClick={onClose}>
-              Close
-            </button>
+            <>
+              <div className="mb-2 flex justify-end sm:hidden">
+                <button type="button" className="min-h-11 border border-[#1f1a16] px-3 font-display text-sm text-[#1f1a16]" onClick={onClose}>
+                  Close
+                </button>
+              </div>
+              <button type="button" className="absolute right-3 top-3 hidden min-h-11 border border-[#1f1a16] px-3 font-display text-sm text-[#1f1a16] sm:inline-flex sm:items-center" onClick={onClose}>
+                Close
+              </button>
+            </>
           ) : null}
           <div className="lh-broadsheet-masthead" data-chronicle-masthead="">
             <img
               src="/plates/chronicle-masthead.png"
               alt={WAVE_A_PLATE_ALT["chronicle-masthead"]}
+              width={1200}
+              height={240}
+              loading="eager"
+              decoding="sync"
               className="mx-auto block h-auto w-full max-w-[460px] select-none"
             />
             <p className="mt-1 text-center font-display text-2xl tracking-[0.16em] text-[#1f1a16] sm:text-3xl">THE MORNING CHRONICLE</p>
@@ -1818,8 +1829,8 @@ function ChronicleBroadsheet({
             </div>
           ) : null}
           {game.day === 1 && game.season && SEASON_PLATE_ID[game.season] ? (
-            <figure data-season-plate={SEASON_PLATE_ID[game.season]} className="mb-3 border border-[rgba(31,26,22,0.45)] bg-[#f5ecd9] p-1">
-              <img src={`/plates/${SEASON_PLATE_ID[game.season]}.jpg`} alt={WAVE_A_PLATE_ALT[SEASON_PLATE_ID[game.season]!] ?? ""} className="max-h-40 w-full object-cover sm:max-h-48" />
+            <figure data-season-plate={SEASON_PLATE_ID[game.season]} className="lh-chronicle-season-plate mb-3 border border-[rgba(31,26,22,0.45)] bg-[#f5ecd9] p-1">
+              <img src={`/plates/${SEASON_PLATE_ID[game.season]}.jpg`} alt={WAVE_A_PLATE_ALT[SEASON_PLATE_ID[game.season]!] ?? ""} className="block h-auto w-full max-h-48 object-cover sm:max-h-56" />
             </figure>
           ) : null}
           <div className="grid gap-5 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
@@ -1855,7 +1866,7 @@ function ChronicleBroadsheet({
               {fillers.map((article) => (
                 <article key={article.id} data-chronicle-filler={article.id} className="border-t border-[#1f1a16]/25 pt-3">
                   <h3 className="font-display text-xs font-bold uppercase tracking-[0.12em] text-[#1f1a16]">{article.headline}</h3>
-                  <p className="mt-1 text-[0.92rem] leading-snug text-[#2c241d]">{italicShipName(article.body)}</p>
+                  <p className="mt-1 text-[0.92rem] leading-snug text-[#1f1a16] sm:text-[#2c241d]">{italicShipName(article.body)}</p>
                 </article>
               ))}
             </div>

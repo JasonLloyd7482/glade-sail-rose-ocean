@@ -1686,6 +1686,18 @@ export function tryAutoplayAudio(): void {
   }
 }
 
+let runningBeforeGesture = false;
+let gestureNoted = false;
+
+export function audioWasRunningBeforeGesture(): boolean {
+  try {
+    if (!gestureNoted) return isAudioRunning();
+    return runningBeforeGesture;
+  } catch {
+    return false;
+  }
+}
+
 export function bindAudioUnlock() {
   if (unlockBound || typeof window === "undefined") return;
   unlockBound = true;
@@ -1693,7 +1705,11 @@ export function bindAudioUnlock() {
   const detach = () => {
     for (const ev of events) window.removeEventListener(ev, onGesture, true);
   };
-  const onGesture = () => {
+  const onGesture = (ev: Event) => {
+    if (ev.type !== "click" || !gestureNoted) {
+      runningBeforeGesture = !!ctx && ctx.state === "running";
+      gestureNoted = true;
+    }
     unlockAudio();
     if (ctx && ctx.state === "running") {
       detach();
@@ -1705,6 +1721,8 @@ export function bindAudioUnlock() {
   };
   try {
     for (const ev of events) window.addEventListener(ev, onGesture, { capture: true, passive: true });
+    window.addEventListener("click", () => { gestureNoted = false; }, false);
+    window.addEventListener("pointercancel", () => { gestureNoted = false; });
     document.addEventListener("visibilitychange", onVis);
   } catch {
     /* ignore */

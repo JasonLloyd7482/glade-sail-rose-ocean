@@ -574,8 +574,8 @@ export const MANUAL_PAGES: ManualPage[] = [
   }),
   taught({
     id: 21,
-    title: "The Morning Chronicle & Your Investigator's Desk — Edition v1.413",
-    note: "A redesigned newspaper and a clearer play screen added in Edition v1.413.",
+    title: "The Morning Chronicle & Your Investigator's Desk — Edition v1.414",
+    note: "Fixes to the Title music, The Morning Chronicle, and Character Creation in Edition v1.414.",
     sections: [
       {
         heading: "The Morning Chronicle",
@@ -591,7 +591,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "Sound on the Title Screen",
-        text: "If the Title music has not started, click anywhere for music. While it is waiting, clicking Sound: on wakes the music instead of turning Sound off.",
+        text: "If the Title music has not started, click anywhere for music. While it is waiting, the first click on Sound: on or Music: on starts the music and leaves that control on.",
       },
     ],
   }),

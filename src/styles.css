@@ -1819,7 +1819,7 @@ html {
 
 /* === v1.411 390px character creation overflow === */
 @media (max-width: 390px) {
-  .lh-cc-shell { overflow-x: hidden; max-width: 100vw; }
+  .lh-cc-shell { overflow-x: clip; max-width: 100vw; }
   .lh-cc-shell .mx-auto { max-width: 100%; }
   .lh-cc-shell img,
   .lh-cc-shell button,
@@ -1837,6 +1837,7 @@ html {
 [data-chronicle-masthead] img { image-rendering: auto; max-width: 540px; width: 100%; height: auto; }
 [data-ending-plate],
 [data-season-plate] { border: 1px solid rgba(194, 133, 75, 0.45); border-radius: 0; aspect-ratio: 16 / 9; overflow: hidden; }
+[data-season-plate].lh-chronicle-season-plate { aspect-ratio: auto; }
 
 /* === v1.410 Chronicle masthead parchment band === */
 [data-chronicle-masthead].lh-chronicle-masthead {
