@@ -1,4 +1,6 @@
-import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, hasSetAsideEncounter, isDistrictLockedDown, isDistrictLockdownRisk, lampSites, livingScarsForSite, moonMark, plans, resumeEncounter, streetFrame, travelLabelFor } from "@/game/engine";
+import { useState } from "react";
+import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, faceMemoryOf, faceRegardLine, hasSetAsideEncounter, isDistrictLockedDown, isDistrictLockdownRisk, lampSites, livingScarsForSite, moonMark, plans, resumeEncounter, streetFrame, travelLabelFor } from "@/game/engine";
+import boardAnchors from "../../../public/assets/3d/board/board-anchors.json";
 import { faceAtSite, faceBadgeStatus } from "@/game/faces";
 import { TermPill } from "@/components/lh/GlossarySheet";
 import { Asset3D } from "@/components/lh/Asset3D";
@@ -11,6 +13,23 @@ import { CrowdedWord, CrowdStrip, CrowdStrips, EmptiesMoon, EMPTIES_NOTE, shilli
 
 const NORTH = ["mayfair", "city", "whitechapel"] as const;
 const SOUTH = ["southwark", "docks"] as const;
+
+type BoardAnchors = {
+  version: number;
+  image: { width: number; height: number };
+  districts: Record<string, { label: [number, number]; polygon: number[][]; sites: Record<string, [number, number]> }>;
+  rotunda?: { district: string; landmark: [number, number] };
+};
+
+function anchorsReady(raw: unknown): raw is BoardAnchors {
+  if (!raw || typeof raw !== "object") return false;
+  const data = raw as BoardAnchors;
+  if (data.version !== 1 || !data.districts) return false;
+  return [...NORTH, ...SOUTH].every((id) => {
+    const d = data.districts[id];
+    return !!d && Array.isArray(d.label) && d.label.length === 2 && d.sites && typeof d.sites === "object";
+  });
+}
 
 function sitesIn(game: Game, area: string) {
   return SITES.filter((s) => s.area === area && (!s.hidden || game.hidden[s.id]));
@@ -62,16 +81,83 @@ export function LondonMap({
   const lamps = new Set(lampSites(game));
   const faceHere = faceAtSite(siteFocus.id);
   const omenHere = game.omenSite === siteFocus.id || game.omenSite === hereId;
+  const [boardFailed, setBoardFailed] = useState(false);
+  const [boardReady, setBoardReady] = useState(false);
+  const anchors = anchorsReady(boardAnchors) ? boardAnchors : null;
+  const showBoard = !!anchors && !boardFailed && boardReady;
+  const regard = faceHere && player ? faceRegardLine(player, faceHere.id) : null;
 
   return (
     <CrowdStrips>
     <div className={`lh-table ${dusk ? "is-dusk" : ""}`} data-london-map="" data-oak="" data-dusk={dusk ? "1" : "0"} data-dread={dread}>
-      <div className="lh-sheet relative">
+      <div className={`lh-sheet relative ${showBoard ? "has-board-render" : ""}`}>
         <div className="lh-thames-mist" aria-hidden="true" />
         <div className={`lh-weather is-${game.weather.id}`} data-weather-layer={game.weather.id} aria-hidden="true" />
         <p className="lh-compass" aria-hidden="true">
           N
         </p>
+        {anchors && !boardFailed ? (
+          <div className={`lh-board-stage ${showBoard ? "" : "is-loading"}`}>
+            <picture>
+              <source media="(max-width: 640px)" srcSet={dusk ? "/assets/3d/board/london-board-dusk-sm.webp" : "/assets/3d/board/london-board-day-sm.webp"} />
+              <img
+                src={dusk ? "/assets/3d/board/london-board-dusk.webp" : "/assets/3d/board/london-board-day.webp"}
+                srcSet={dusk ? "/assets/3d/board/london-board-dusk-sm.webp 900w, /assets/3d/board/london-board-dusk.webp 1800w" : "/assets/3d/board/london-board-day-sm.webp 900w, /assets/3d/board/london-board-day.webp 1800w"}
+                sizes="(max-width: 640px) 100vw, 900px"
+                alt=""
+                aria-hidden="true"
+                data-board-render={dusk ? "dusk" : "day"}
+                loading="eager"
+                decoding="async"
+                className="lh-board-image"
+                onLoad={() => setBoardReady(true)}
+                onError={() => {
+                  setBoardFailed(true);
+                  setBoardReady(false);
+                }}
+              />
+            </picture>
+            {showBoard ? (
+              <div className="lh-board-overlay">
+                {[...NORTH, ...SOUTH].map((id) => {
+                  const spot = anchors.districts[id];
+                  const sites = sitesIn(game, id);
+                  const picked = sites.some((s) => s.id === siteFocus.id);
+                  const locked = isDistrictLockedDown(game, id);
+                  const risk = isDistrictLockdownRisk(game, id);
+                  return (
+                    <div key={id} className="lh-board-district" data-district={id} data-shape={id}>
+                      <button
+                        type="button"
+                        className="lh-district-name lh-board-label"
+                        data-area={id}
+                        aria-pressed={picked}
+                        style={{ left: `${spot.label[0] * 100}%`, top: `${spot.label[1] * 100}%` }}
+                        onClick={() => {
+                          const sid = firstSite(game, id, hereId);
+                          if (sid) onFocus({ kind: "site", id: sid });
+                        }}
+                      >
+                        {AREA_NAME[id]}
+                        {locked ? <span className="lh-lockdown-badge">LOCKDOWN</span> : null}
+                        {risk ? <span className="lh-lockdown-badge" data-lockdown-risk="1">2/3 Worsened — Lockdown Risk</span> : null}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+            {showBoard ? (
+              <div className="lh-board-sites">
+                {[...NORTH, ...SOUTH].map((id) => (
+                  <District key={id} area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} lamps={lamps} travelOpen={!!travelOpen} mapPulse={mapPulse ?? null} compact anchors={anchors.districts[id].sites as unknown as Record<string, [number, number]>} />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {!showBoard ? (
+          <>
         <div className="grid items-start gap-3 sm:grid-cols-3">
           {NORTH.map((id) => (
             <District key={id} area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} lamps={lamps} travelOpen={!!travelOpen} mapPulse={mapPulse ?? null} />
@@ -90,6 +176,17 @@ export function LondonMap({
             </div>
           ))}
         </div>
+          </>
+        ) : (
+          <>
+            <svg className="lh-thames lh-thames-kept" data-thames="" viewBox="0 0 600 72" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 40 C 70 8, 130 64, 210 34 S 340 6, 430 38 S 520 66, 600 28 L 600 52 C 520 78, 430 48, 340 62 S 140 28, 0 58 Z" />
+              <text x="300" y="46">
+                The Thames
+              </text>
+            </svg>
+          </>
+        )}
       </div>
 
       <div className="lh-map-card mt-3 p-3" data-map-card="">
@@ -117,6 +214,24 @@ export function LondonMap({
           <p key={pl.id}>Here fell {pl.name}.</p>
         ))}
         {faceHere ? <p><TermPill id="familiar_face">Familiar Face</TermPill>: {faceHere.name}</p> : null}
+        {regard ? <p data-face-memory-card="">{regard}</p> : null}
+        {showBoard ? (
+          <>
+            <p className="mt-2 text-sm">{TYPE_LABEL[siteFocus.type]} · {STATE_LABEL[rt?.state ?? "normal"]}</p>
+            {game.season === "cordon" && area === "docks" ? <p data-map-tag="cordon" className="lh-pressure text-xs">Cordon: +1 Hr on foot</p> : null}
+            {game.season === "banks" && siteFocus.id === "L-TC1" ? <p data-map-tag="banks" className="lh-pressure text-xs">Run on the Banks: The City is Fearful</p> : null}
+            {(() => {
+              const rtFocus = game.sites[siteFocus.id];
+              const man = rtFocus?.manifestation ? MANIFESTS.find((m) => m.id === rtFocus.manifestation?.id) : undefined;
+              const foe = game.antagonists.find((a) => a.gone === 0 && a.site === siteFocus.id);
+              const crisis = game.pressures.find((pr) => pr.site === siteFocus.id || (pr.id === "P1" && pr.area === siteFocus.area));
+              const crisisName = crisis ? PRESSURES.find((x) => x.id === crisis.id)?.name : "";
+              const crisisReward = crisis ? (PRESSURES.find((x) => x.id === crisis.id)?.reward ?? "").replace(/\.$/, "") : "";
+              const note = [man?.name, foe ? ANTAGONISTS.find((a) => a.id === foe.id)?.name : "", crisisName, crisisReward ? `Reward: ${crisisReward}` : ""].filter(Boolean).join(" · ");
+              return note ? <p className="lh-pressure text-xs">{note}</p> : null;
+            })()}
+          </>
+        ) : null}
         {omenHere ? (
           <p className="mt-2 border border-copper p-2 text-sm">
             <TermPill id="omen">Omen</TermPill> watches this site — tonight's Omen is drawn here. Place a <TermPill id="ward">Ward</TermPill> before nightfall to turn it aside.
@@ -192,6 +307,9 @@ function District({
   lamps,
   travelOpen,
   mapPulse,
+  compact,
+  hideName,
+  anchors,
 }: {
   area: string;
   game: Game;
@@ -202,6 +320,9 @@ function District({
   lamps: Set<string>;
   travelOpen: boolean;
   mapPulse: { siteId: string; kind: "ward" | "breach" } | null;
+  compact?: boolean;
+  hideName?: boolean;
+  anchors?: Record<string, [number, number]>;
 }) {
   const sites = sitesIn(game, area);
   const picked = sites.some((s) => s.id === focusId);
@@ -209,6 +330,7 @@ function District({
   const risk = isDistrictLockdownRisk(game, area);
   return (
     <div className={`lh-district ${picked ? "is-on" : ""} ${locked ? "is-lockdown" : ""}`} data-district={area} data-shape={area} data-lockdown={locked ? "1" : undefined} data-lockdown-risk={risk ? "1" : undefined}>
+      {hideName || compact ? null : (
       <div>
         <button
           type="button"
@@ -225,6 +347,7 @@ function District({
           {risk ? <span className="lh-lockdown-badge" data-lockdown-risk="1">2/3 Worsened — Lockdown Risk</span> : null}
         </button>
       </div>
+      )}
       <div className="mt-2 grid gap-2">
         {sites.map((s) => {
           const rt = game.sites[s.id];
@@ -247,6 +370,8 @@ function District({
           const livingScars = livingScarsForSite(game, s.id);
           const face = faceAtSite(s.id);
           const faceStance = face ? faceBadgeStatus(game.faces?.byId[face.id]) : null;
+          const memory = face && game.players[game.active] ? faceMemoryOf(game.players[game.active], face.id) : null;
+          const chipAt = compact && anchors?.[s.id] ? anchors[s.id] : null;
           const lamped = lamps.has(s.id);
           const pulsed = mapPulse?.siteId === s.id ? mapPulse.kind : "";
           const threat = !!rt?.manifestation || game.omenSite === s.id;
@@ -266,7 +391,8 @@ function District({
               data-face-site={face?.id}
               data-gaslamp-spotlight={threat ? "threat" : travelSpot ? "travel" : undefined}
               aria-pressed={on}
-              className={`lh-site ${on ? "is-on" : ""} ${here ? "is-here" : ""} ${lamped ? "lh-map-lamp" : ""} ${travelOpen && lamped ? "is-travel" : ""} ${pulsed === "ward" ? "lh-pulse-ward" : ""} ${pulsed === "breach" ? "lh-pulse-breach" : ""} ${travelSpot || threat ? "lh-gaslamp-spot" : ""}`}
+              className={`lh-site ${compact ? "lh-site-chip" : ""} ${on ? "is-on" : ""} ${here ? "is-here" : ""} ${lamped ? "lh-map-lamp" : ""} ${travelOpen && lamped ? "is-travel" : ""} ${pulsed === "ward" ? "lh-pulse-ward" : ""} ${pulsed === "breach" ? "lh-pulse-breach" : ""} ${travelSpot || threat ? "lh-gaslamp-spot" : ""}`}
+              style={chipAt ? { left: `${chipAt[0] * 100}%`, top: `${chipAt[1] * 100}%` } : undefined}
               onClick={() => onFocus({ kind: "site", id: s.id })}
             >
               {here ? <Asset3D src="/assets/3d/investigator-pawn.webp" alt="" asset="investigator-pawn" className="lh-pawn-halo pointer-events-none absolute -top-2 right-1 h-8 w-auto sm:h-10" /> : null}
@@ -277,6 +403,7 @@ function District({
               {game.omenSite === s.id ? <i className="lh-omen-seal" aria-label="Omen watches this site" /> : null}
               {face ? <i className="lh-face-dot" aria-hidden="true" /> : null}
               {face && faceStance ? <span className="lh-face-stance-pill" data-face-stance={faceStance.label.toLowerCase().replace(/\s+/g, "-")}>{faceStance.label}</span> : null}
+              {memory ? <span className="lh-face-stance-pill lh-face-memory-mark" data-face-memory-mark={memory}>{memory === "warm" ? "Remembers kindness" : "Remembers the pressing"}</span> : null}
               {livingScars.includes("fallen-cross") ? <i className="lh-scar-fallen" aria-label="Fallen investigator mourning mark">†</i> : null}
               {livingScars.includes("riot") ? <i className="lh-scar-riot" aria-label="Street unrest cross-out" /> : null}
               {scars.includes("warded") ? <i className="lh-scar-ward" aria-hidden="true" /> : null}

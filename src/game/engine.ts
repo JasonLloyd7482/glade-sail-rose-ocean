@@ -1774,7 +1774,7 @@ export function newGame(playerCount: 1 | 2 | 3 | 4, heartId: string, globalId: s
 export function fresh(seed = (Date.now() ^ 0x9e3779b9) >>> 0): Game {
   return {
     version: 1,
-    displayVersion: "1.418",
+    displayVersion: "1.419",
     seed: seed || 1,
     screen: "setup",
     playerCount: 1,
@@ -4332,7 +4332,7 @@ function strainTextOf(why: "" | "skill" | "stat" | "both") {
   return "";
 }
 
-function faceMemoryOf(p: Player, faceId: string): "warm" | "cold" | null {
+export function faceMemoryOf(p: Player, faceId: string): "warm" | "cold" | null {
   if (p.flags.includes(`face-mem:${faceId}:warm`)) return "warm";
   if (p.flags.includes(`face-mem:${faceId}:cold`)) return "cold";
   return null;
@@ -9664,6 +9664,11 @@ function doActionNow(g0: Game, id: string): Game {
     g.modal = { kind: "prepare" };
     return g;
   }
+  if (id === "exchange") {
+    if (!exchangeOpen(g, p)) return g0;
+    g.modal = { kind: "exchange" };
+    return g;
+  }
   if (id === "market") {
     if (!siteOf(p.site).market || p.hours < 1) return g0;
     p.flags = p.flags.filter((f) => f !== "market-paid");
@@ -12553,6 +12558,16 @@ export function actions(g: Game): { id: string; label: string; detail: string; e
       ? "Once a day, already used."
       : "1h — once a day. Your next test of one Skill gets +1.";
   add("prepare", "Prepare (1h)", prepareDetail, !waiting && !prepareUsed && p.hours >= 1);
+  if ((s.type === "society" || s.type === "institution") && !p.atSea) {
+    const used = p.flags.includes(`evidence-trade:act${g.act}`);
+    const canGive = (["T", "F", "A", "C"] as const).some((k) => p.evidence[k] >= 2);
+    const exchangeDetail = used
+      ? "Once an Act, already used."
+      : !canGive
+        ? "You need 2 Evidence of one kind."
+        : "Once an Act — trade 2 Evidence of one kind for 1 of another kind.";
+    add("exchange", "Exchange Evidence", exchangeDetail, !used && canGive && p.alive && !p.passed && !hasSetAsideEncounter(g));
+  }
   add("rest", "Rest", p.hours >= inv ? `${inv}h — recover health or sanity.${extendedRisk(g, inv)}` : "needs 2 hours", p.hours >= inv);
   const marketWhy = !s.market
     ? "No stall at this place."
@@ -13256,6 +13271,52 @@ export function faceRegardLine(p: Player, faceId: string): string | null {
   const mem = faceMemoryOf(p, faceId);
   if (!def || !mem) return null;
   return mem === "warm" ? `${def.short} remembers your kindness.` : `${def.short} remembers how you pressed.`;
+}
+
+type EvidenceKey = "T" | "F" | "A" | "C";
+
+function exchangeOpen(g: Game, p: Player) {
+  if (g.phase !== "day" || !p.alive || p.passed || p.atSea || hasSetAsideEncounter(g)) return false;
+  const s = siteOf(p.site);
+  if (s.type !== "society" && s.type !== "institution") return false;
+  if (p.flags.includes(`evidence-trade:act${g.act}`)) return false;
+  return (["T", "F", "A", "C"] as const).some((k) => p.evidence[k] >= 2);
+}
+
+export function exchangeBreaksCasebook(p: Player, give: EvidenceKey, receive: EvidenceKey): boolean {
+  if (give === receive || p.evidence[give] < 2) return false;
+  const before = caseSets(p);
+  const next = { ...p, evidence: { ...p.evidence, [give]: p.evidence[give] - 2, [receive]: p.evidence[receive] + 1 } };
+  return before > 0 && caseSets(next) < before;
+}
+
+export function confirmExchange(g0: Game, give: string, receive: string): Game {
+  return vpCall(g0, () => confirmExchangeNow(g0, give, receive));
+}
+
+function confirmExchangeNow(g0: Game, give: string, receive: string): Game {
+  const g = clone(g0);
+  if (g.modal?.kind !== "exchange") return g0;
+  const p = P(g);
+  const keys: EvidenceKey[] = ["T", "F", "A", "C"];
+  if (!keys.includes(give as EvidenceKey) || !keys.includes(receive as EvidenceKey)) return g0;
+  const from = give as EvidenceKey;
+  const to = receive as EvidenceKey;
+  if (!exchangeOpen(g, p) || from === to || p.evidence[from] < 2) return g0;
+  const beforeSets = caseSets(p);
+  p.evidence[from] -= 2;
+  p.evidence[to] += 1;
+  const afterSets = caseSets(p);
+  if (afterSets < beforeSets) {
+    for (let i = 0; i < beforeSets - afterSets; i++) noteCause(p, "casebooks", -3, "−3 Deeds: your Casebook set is no longer complete");
+  } else if (afterSets > beforeSets) {
+    for (let i = 0; i < afterSets - beforeSets; i++) noteCause(p, "casebooks", 3, "+3 Deeds: your Casebook set is complete");
+  }
+  const flag = `evidence-trade:act${g.act}`;
+  if (!p.flags.includes(flag)) p.flags.push(flag);
+  log(g, `${p.name} exchanges 2 ${evidenceKind(from)} for 1 ${evidenceKind(to)}.`);
+  g.modal = null;
+  return g;
 }
 
 export function prepareSkill(g0: Game, skill: string): Game {

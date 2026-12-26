@@ -1,0 +1,345 @@
+{
+  "stage": 1,
+  "checks": [
+    {
+      "name": "no FONT objects",
+      "value": 0,
+      "result": "PASS"
+    },
+    {
+      "name": "camera elevation",
+      "value": 56.0,
+      "result": "PASS"
+    },
+    {
+      "name": "camera azimuth",
+      "value": 22.0,
+      "result": "PASS"
+    },
+    {
+      "name": "camera lens",
+      "value": 58.0,
+      "result": "PASS"
+    },
+    {
+      "name": "board corners in frame",
+      "value": [
+        [
+          0.2531,
+          0.9559
+        ],
+        [
+          0.9016,
+          0.6011
+        ],
+        [
+          0.1225,
+          0.3807
+        ],
+        [
+          0.6954,
+          0.1167
+        ]
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "mayfair label inside platform",
+      "value": [
+        -10.3,
+        6.55
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-MB1 inside platform",
+      "value": [
+        -12.6,
+        4.2
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-MB2 inside platform",
+      "value": [
+        -10.6,
+        4.15
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-MB3 inside platform",
+      "value": [
+        -8.5,
+        4.2
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-MBH inside platform",
+      "value": [
+        -11.5,
+        5.35
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "city label inside platform",
+      "value": [
+        -0.6,
+        4.7
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-TC1 inside platform",
+      "value": [
+        -4.6,
+        3.5
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-TC2 inside platform",
+      "value": [
+        -2.5,
+        3.4
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-TC3 inside platform",
+      "value": [
+        -0.3,
+        3.45
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-TC4 inside platform",
+      "value": [
+        1.8,
+        3.6
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-TCH inside platform",
+      "value": [
+        2.4,
+        5.0
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "whitechapel label inside platform",
+      "value": [
+        11.35,
+        4.85
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-WC1 inside platform",
+      "value": [
+        7.4,
+        4.4
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-WC2 inside platform",
+      "value": [
+        9.5,
+        4.35
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-WC3 inside platform",
+      "value": [
+        11.6,
+        4.4
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-WCH inside platform",
+      "value": [
+        12.6,
+        5.7
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "southwark label inside platform",
+      "value": [
+        -8.4,
+        -3.8
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-SB1 inside platform",
+      "value": [
+        -12.3,
+        -3.45
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-SB2 inside platform",
+      "value": [
+        -9.9,
+        -3.5
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-SB3 inside platform",
+      "value": [
+        -7.5,
+        -3.45
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-SB4 inside platform",
+      "value": [
+        -5.1,
+        -3.4
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-SBH inside platform",
+      "value": [
+        -11.2,
+        -5.0
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "docks label inside platform",
+      "value": [
+        10.8,
+        -3.3
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-DL1 inside platform",
+      "value": [
+        8.3,
+        -3.35
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-DL2 inside platform",
+      "value": [
+        10.1,
+        -3.85
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-DL3 inside platform",
+      "value": [
+        12.0,
+        -4.55
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-DL4 inside platform",
+      "value": [
+        10.4,
+        -6.85
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "L-DLH inside platform",
+      "value": [
+        12.7,
+        -6.15
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "label reading order",
+      "value": {
+        "mayfair": [
+          0.2665,
+          0.4426
+        ],
+        "city": [
+          0.4555,
+          0.3975
+        ],
+        "whitechapel": [
+          0.6622,
+          0.2938
+        ],
+        "southwark": [
+          0.3683,
+          0.6673
+        ],
+        "docks": [
+          0.7207,
+          0.472
+        ]
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "rotunda lower-right quarter",
+      "value": [
+        0.7637,
+        0.5583
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "mayfair label soft range",
+      "value": [
+        0.2665,
+        0.4426
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "city label soft range",
+      "value": [
+        0.4555,
+        0.3975
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "whitechapel label soft range",
+      "value": [
+        0.6622,
+        0.2938
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "southwark label soft range",
+      "value": [
+        0.3683,
+        0.6673
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "docks label soft range",
+      "value": [
+        0.7207,
+        0.472
+      ],
+      "result": "PASS"
+    }
+  ]
+}

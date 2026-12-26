@@ -2131,3 +2131,146 @@ html {
     drop-shadow(0 2px 3px rgba(0, 0, 0, 0.78));
 }
 
+.lh-board-stage {
+  position: relative;
+  width: 100%;
+}
+.lh-board-stage.is-loading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.has-board-render .lh-compass {
+  top: auto;
+  right: auto;
+  bottom: 0.35rem;
+  left: 0.45rem;
+  color: #1f1a16;
+}
+.lh-board-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  pointer-events: none;
+}
+.lh-board-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lh-board-label {
+  position: absolute;
+  z-index: 3;
+  width: auto;
+  max-width: 42%;
+  min-height: 2.75rem;
+  padding: 0.2rem 0.45rem;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  background: #e7d7bc;
+  color: #1f1a16;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  text-align: center;
+}
+.lh-table.is-dusk .lh-board-label,
+.lh-table.is-dusk .has-board-render .lh-district-name {
+  color: #1f1a16;
+}
+.lh-board-sites {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  aspect-ratio: 3 / 2;
+  z-index: 3;
+  pointer-events: none;
+}
+.has-board-render .lh-board-sites {
+  /* chips sit on the rendered board */
+}
+.lh-board-sites .lh-district {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  pointer-events: none;
+}
+.lh-board-sites .lh-site-chip {
+  position: absolute;
+  z-index: 3;
+  width: max-content;
+  max-width: 9.5rem;
+  min-height: 2.75rem;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  background: rgba(231, 215, 188, 0.92);
+  color: #1f1a16;
+}
+.lh-board-sites .lh-site-chip .text-parchment,
+.lh-board-sites .lh-site-chip .font-display {
+  color: #1f1a16;
+}
+.lh-board-sites .lh-site-chip .lh-subline,
+.lh-board-sites .lh-site-chip .lh-pressure,
+.lh-board-sites .lh-site-chip [data-map-tag] {
+  display: none;
+}
+.lh-thames-kept {
+  visibility: hidden;
+  height: 0;
+  margin: 0;
+}
+.lh-face-memory-mark {
+  margin-left: 0.25rem;
+}
+@media (max-width: 639px) {
+  .lh-board-label {
+    max-width: 46%;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+  .lh-board-sites {
+    position: static;
+    pointer-events: auto;
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+  .lh-board-sites .lh-district {
+    position: relative;
+    inset: auto;
+    pointer-events: auto;
+    border: 1px solid rgba(36, 32, 28, 0.42);
+    background: rgba(42, 38, 34, 0.05);
+    padding: 0.55rem;
+  }
+  .lh-board-sites .lh-site-chip {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    width: 100%;
+    max-width: none;
+    transform: none;
+    background: transparent;
+  }
+  .lh-board-sites .lh-site-chip .lh-subline,
+  .lh-board-sites .lh-site-chip .lh-pressure,
+  .lh-board-sites .lh-site-chip [data-map-tag] {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lh-board-image,
+  .lh-board-label,
+  .lh-site-chip {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+

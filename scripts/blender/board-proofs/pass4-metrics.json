@@ -1,0 +1,36 @@
+{
+  "day": {
+    "concept": {
+      "mean_luminance": 0.1604,
+      "warm_cool": 0.0939,
+      "edge_density": 0.1423
+    },
+    "render": {
+      "mean_luminance": 0.2874,
+      "warm_cool": 0.0639,
+      "edge_density": 0.0334
+    }
+  },
+  "dusk": {
+    "concept": {
+      "mean_luminance": 0.1604,
+      "warm_cool": 0.0939,
+      "edge_density": 0.1423
+    },
+    "render": {
+      "mean_luminance": 0.228,
+      "warm_cool": 0.0036,
+      "edge_density": 0.0316
+    }
+  },
+  "day_render": {
+    "mean_luminance": 0.2874,
+    "warm_cool": 0.0639,
+    "edge_density": 0.0334
+  },
+  "dusk_render": {
+    "mean_luminance": 0.228,
+    "warm_cool": 0.0036,
+    "edge_density": 0.0316
+  }
+}

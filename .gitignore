@@ -7,3 +7,4 @@ dist/
 .env.*
 .vercel/
 .env*
+scripts/blender/_tmp_board/

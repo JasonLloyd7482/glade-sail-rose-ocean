@@ -42,10 +42,10 @@ const seatDebug = read("src/components/lh/SeatDebug.tsx");
 const articles = read("src/game/chronicleArticles.ts");
 const slotSeat = read("src/game/slotSeat.ts");
 
-check('VER = "1.418"', gameApp.includes('VER = "1.418"'));
-check('displayVersion: "1.418"', engine.includes('displayVersion: "1.418"'));
-check('APP_NAME = "London Horror v1.418"', rootTsx.includes('APP_NAME = "London Horror v1.418"'));
-check("SeatDebug.tsx contains v1.418 Helpers", seatDebug.includes("v1.418 Helpers"));
+check('VER = "1.419"', gameApp.includes('VER = "1.419"'));
+check('displayVersion: "1.419"', engine.includes('displayVersion: "1.419"'));
+check('APP_NAME = "London Horror v1.419"', rootTsx.includes('APP_NAME = "London Horror v1.419"'));
+check("SeatDebug.tsx contains v1.419 Helpers", seatDebug.includes("v1.419 Helpers"));
 check('loadableVersion contains "1." + "417"', gameApp.includes('v === "1." + "417"'));
 check('loadableVersion contains "1." + "416"', gameApp.includes('v === "1." + "416"'));
 check('loadableVersion contains "1." + "415"', gameApp.includes('v === "1." + "415"'));
@@ -57,10 +57,10 @@ check("types.ts still has version: 1", /version:\s*1;/.test(types));
 check("Instructions.tsx has id: 21,", instr.includes("id: 21,"));
 const pageCount = (instr.match(/^\s+id: \d+,/gm) || []).length;
 check("MANUAL_PAGES has 21 pages", pageCount === 21);
-check("Page 10 title contains Edition v1.418", /id: 10,[\s\S]*?title: "[^"]*Edition v1\.418"/.test(instr));
-check("Page 21 title contains Edition v1.418", /id: 21,[\s\S]*?title: "[^"]*Edition v1\.418"/.test(instr));
-check("Page 10 note is the v1.418 fix note", instr.includes("Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.418."));
-check("Page 21 note ends in Edition v1.418.", instr.includes("Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.418."));
+check("Page 10 title contains Edition v1.419", /id: 10,[\s\S]*?title: "[^"]*Edition v1\.419"/.test(instr));
+check("Page 21 title contains Edition v1.419", /id: 21,[\s\S]*?title: "[^"]*Edition v1\.419"/.test(instr));
+check("Page 10 note is the v1.419 note", instr.includes("The new London board, Evidence exchange, and clearer roll cards in Edition v1.419."));
+check("Page 21 note ends in Edition v1.419.", instr.includes("The new London board, Evidence exchange, and clearer roll cards in Edition v1.419."));
 check("Page 10 no longer says New depth added in Edition v1.415.", !instr.includes("New depth added in Edition v1.415."));
 check(
   "Page 10 Prepare text includes the Cold Clarity reroll sentence",
@@ -95,7 +95,7 @@ check("Character Creation portraits do not use decoding sync", !/loading="eager"
 check("Character Creation portraits use decoding async", gameApp.includes('loading="eager" decoding="async"'));
 const preloadFx = gameApp.match(/useEffect\(\(\) => \{\s*const id = activeProf\?\.id;[\s\S]*?\}, \[activeProf\?\.id, activeVariant\]\);/);
 check("preload effect does not loop over every variant of every shown Calling", !!preloadFx && !preloadFx[0].includes("shown.map") && !preloadFx[0].includes("PORTRAIT_VARIANTS"));
-check("Step II dossier portrait is fetchPriority high", gameApp.includes('decoding="async" fetchPriority="high" className="lh-cc-portrait'));
+check("Step II dossier portrait is fetchPriority high", gameApp.includes('src={portraitThumbFor(activeProf.id, activeVariant)}') && gameApp.includes('fetchPriority="high"'));
 check("styles.css still gives creation portraits the parchment placeholder", styles.includes(".lh-step1-portrait") && styles.includes("background-color: #e7d7bc") && styles.includes(".lh-cc-portrait"));
 
 check("sound.ts exports audioWasRunningBeforeGesture", /export function audioWasRunningBeforeGesture/.test(sound));
@@ -154,13 +154,13 @@ const thumbSigOk = thumbs.every((n) => {
 check("each thumbnail starts with the WebP signature", thumbSigOk);
 check("Step I Calling cards use portraitThumbFor", /lh-step1-portrait[\s\S]{0,220}portraitThumbFor|portraitThumbFor[\s\S]{0,220}lh-step1-portrait/.test(gameApp));
 check("switcher thumbnails use portraitThumbFor", gameApp.includes("portraitThumbFor(activeProf.id, v)"));
-check("some Step I cards use loading lazy", gameApp.includes('portraitThumbFor(p.id, variant)} alt="" loading="lazy"'));
+check("lower Step I cards use loading eager and fetchPriority low", gameApp.includes('loading="eager" decoding="async" fetchPriority="low"'));
 check("first Step I cards use fetchPriority high", gameApp.includes('data-cc-eager-portrait=""') && gameApp.includes('loading="eager" decoding="async" fetchPriority="high"'));
 check("preload effect no longer reads document.readyState", !!preloadFx && !preloadFx[0].includes("document.readyState") && !preloadFx[0].includes("window.addEventListener(\"load\""));
 check("preload effect waits for on-screen Step I portrait load events", !!preloadFx && preloadFx[0].includes("data-cc-eager-portrait") && preloadFx[0].includes('addEventListener("load"') && preloadFx[0].includes('addEventListener("error"'));
 check("people.ts exports portraitThumbFor", people.includes("export function portraitThumbFor"));
-check("Step I hero keeps original portraitFor and loading lazy", /lh-step1-hero[\s\S]{0,400}portraitFor\(activeProf\.id, activeVariant\)[\s\S]{0,120}loading="lazy"/.test(gameApp));
-check("Step II dossier keeps original jpg", gameApp.includes('src={portraitFor(activeProf.id, activeVariant)} alt={portraitAltFor(activeProf.id, activeVariant)} loading="eager" decoding="async" fetchPriority="high" className="lh-cc-portrait'));
+check("Step I hero shows portraitThumbFor first and upgrades to portraitFor", gameApp.includes("function Step1HeroPortrait") && gameApp.includes("portraitThumbFor(id, variant)") && gameApp.includes("portraitFor(id, variant)"));
+check("Step II dossier uses portraitThumbFor", gameApp.includes("src={portraitThumbFor(activeProf.id, activeVariant)}") && gameApp.includes("fallbackThumb(e, portraitFor(activeProf.id, activeVariant))"));
 
 function bundleEntry(entry, outfile) {
   const require = createRequire(path.join(root, "package.json"));

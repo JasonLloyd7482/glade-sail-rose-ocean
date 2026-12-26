@@ -318,8 +318,8 @@ export const MANUAL_PAGES: ManualPage[] = [
   },
   {
     id: 10,
-    title: "A London That Remembers, Mastery & Preparation — Edition v1.418",
-    note: "Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.418.",
+    title: "A London That Remembers, Mastery & Preparation — Edition v1.419",
+    note: "The new London board, Evidence exchange, and clearer roll cards in Edition v1.419.",
     rules: [
       "A Familiar Face remembers how you treated them. Settle a debt, break a hold, or find them Steadfast, and they remember your kindness. Press them or expose them, and they remember how you pressed. The Face's card says which. Their next favour to you gives one more of its main reward for kindness, or one less for a remembered slight.",
       "From Day 2, at Dawn, the unease of a Desperate district can spread to one neighbouring district, which grows one step worse. The Morning Chronicle prints one line when this happens.",
@@ -599,8 +599,8 @@ export const MANUAL_PAGES: ManualPage[] = [
   }),
   taught({
     id: 21,
-    title: "The Roll Card & A Living London — Edition v1.418",
-    note: "Fixes to saving, Character Creation portraits, and Cold Clarity in Edition v1.418.",
+    title: "The Roll Card & A Living London — Edition v1.419",
+    note: "The new London board, Evidence exchange, and clearer roll cards in Edition v1.419.",
     sections: [
       {
         heading: "The Morning Chronicle",
@@ -620,11 +620,23 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "The Roll Card",
-        text: "Every tested choice now shows its roll card: what is tested, your Score and the Peril, Helps, Hurts, and three rows that pair each chance with what happens. The three results are Full Success, Complicated, and Fail.",
+        text: "Every tested choice now shows its roll card: what is tested, your Score and the Peril, Helps, Hurts, and three rows that pair each chance with what happens. The three results are Full Success, Complicated, and Fail. When a choice carries six or more helps and hurts, the roll card lists each one on its own line.",
       },
       {
         heading: "A Living London",
         text: "Familiar Faces remember how you treated them, and a Desperate district's unease can spread to a neighbour at Dawn.",
+      },
+      {
+        heading: "The London Board",
+        text: "The London board is drawn as an antique wooden board with the Thames winding through it and each district raised on its own platform. District names and sites work as before.",
+      },
+      {
+        heading: "Exchange Evidence",
+        text: "Once an Act, at a Society site or an Institution, you may trade 2 Evidence of one kind for 1 of another kind. It costs no Hours. If the trade would break your complete Casebook set, the exchange warns you first (−3 Deeds).",
+      },
+      {
+        heading: "Familiar Faces Remember",
+        text: "When a Familiar Face remembers your kindness or how you pressed, their site on the board shows Remembers kindness or Remembers the pressing.",
       },
     ],
   }),

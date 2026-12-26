@@ -1,0 +1,70 @@
+{
+  "stage": 2,
+  "checks": [
+    {
+      "name": "no FONT objects",
+      "value": 0,
+      "result": "PASS"
+    },
+    {
+      "name": "BUILDINGS_MAYFAIR object count",
+      "value": 216,
+      "result": "PASS"
+    },
+    {
+      "name": "BUILDINGS_CITY object count",
+      "value": 207,
+      "result": "PASS"
+    },
+    {
+      "name": "BUILDINGS_WHITECHAPEL object count",
+      "value": 306,
+      "result": "PASS"
+    },
+    {
+      "name": "BUILDINGS_SOUTHWARK object count",
+      "value": 157,
+      "result": "PASS"
+    },
+    {
+      "name": "BUILDINGS_DOCKS object count",
+      "value": 131,
+      "result": "PASS"
+    },
+    {
+      "name": "ROTUNDA object count",
+      "value": 20,
+      "result": "PASS"
+    },
+    {
+      "name": "no unmodified 8-vertex cubes",
+      "value": 0,
+      "result": "PASS"
+    },
+    {
+      "name": "mayfair label kept clear",
+      "value": false,
+      "result": "PASS"
+    },
+    {
+      "name": "city label kept clear",
+      "value": false,
+      "result": "PASS"
+    },
+    {
+      "name": "whitechapel label kept clear",
+      "value": false,
+      "result": "PASS"
+    },
+    {
+      "name": "southwark label kept clear",
+      "value": false,
+      "result": "PASS"
+    },
+    {
+      "name": "docks label kept clear",
+      "value": false,
+      "result": "PASS"
+    }
+  ]
+}

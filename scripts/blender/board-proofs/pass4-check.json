@@ -1,0 +1,73 @@
+{
+  "stage": 4,
+  "checks": [
+    {
+      "name": "no FONT objects",
+      "value": 0,
+      "result": "PASS"
+    },
+    {
+      "name": "london-board-day.webp exists and sized",
+      "value": {
+        "size": [
+          1800,
+          1200
+        ],
+        "bytes": 60470
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "london-board-dusk.webp exists and sized",
+      "value": {
+        "size": [
+          1800,
+          1200
+        ],
+        "bytes": 60174
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "london-board-day-sm.webp exists and sized",
+      "value": {
+        "size": [
+          900,
+          600
+        ],
+        "bytes": 22194
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "london-board-dusk-sm.webp exists and sized",
+      "value": {
+        "size": [
+          900,
+          600
+        ],
+        "bytes": 21770
+      },
+      "result": "PASS"
+    },
+    {
+      "name": "anchors unchanged from stage 1",
+      "value": "ecc8e305dc6ad18831aee346706681f33600c6c9dba6c7865163408ae160828b",
+      "result": "PASS"
+    },
+    {
+      "name": "day dusk luminance difference",
+      "value": 0.2067,
+      "result": "PASS"
+    },
+    {
+      "name": "camera matches lock",
+      "value": [
+        -17.166767120361328,
+        -42.489234924316406,
+        67.94001770019531
+      ],
+      "result": "PASS"
+    }
+  ]
+}

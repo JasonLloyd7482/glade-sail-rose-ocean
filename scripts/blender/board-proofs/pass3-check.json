@@ -1,0 +1,20 @@
+{
+  "stage": 3,
+  "checks": [
+    {
+      "name": "no FONT objects",
+      "value": 0,
+      "result": "PASS"
+    },
+    {
+      "name": "every visible mesh has a material",
+      "value": [],
+      "result": "PASS"
+    },
+    {
+      "name": "roughness at least 0.25",
+      "value": [],
+      "result": "PASS"
+    }
+  ]
+}

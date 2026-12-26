@@ -20,6 +20,8 @@ import {
   chooseHeir,
   chooseSpread,
   closeModal,
+  confirmExchange,
+  exchangeBreaksCasebook,
   commissionReady,
   confirmTravel,
   decline,
@@ -911,7 +913,7 @@ export function Play({ game, go, retire, saveAndReturn, version, saveNote, onSav
           return;
         }
         if (m.kind === "face") go(closeFace);
-        else if (["help", "sheet", "journal", "case", "paper", "travel", "market", "rest", "train", "ritual", "hire", "holding", "contracts"].includes(m.kind)) go(closeModal);
+        else if (["help", "sheet", "journal", "case", "paper", "travel", "market", "rest", "prepare", "exchange", "train", "ritual", "hire", "holding", "contracts"].includes(m.kind)) go(closeModal);
         return;
       }
       const k = e.key.toLowerCase();
@@ -2152,19 +2154,48 @@ function Modals({
                           <WithEvidence text={testLine(a)} /> · Score {card.score}
                         </p>
                         <p>Your Score {card.score} · <TermPill id="peril">Peril</TermPill> {card.peril}.</p>
-                        <p data-roll-helps="">
-                          <span className="font-display text-copper">Helps</span>
-                          {": "}
-                          {card.helps.length ? card.helps.join(" · ") : "Nothing adds."}
-                        </p>
-                        <div data-roll-hurts="">
-                          <p>
-                            <span className="font-display text-copper">Hurts</span>
-                            {hurtsEmpty ? ": Nothing is against you." : ""}
-                          </p>
-                          {card.lowersScore.length ? <p>Lowers your Score: {card.lowersScore.join(" · ")}</p> : null}
-                          {card.raisesPeril.length ? <p>Raises Peril: {card.raisesPeril.join(" · ")}</p> : null}
-                        </div>
+                        {(() => {
+                          const modCount = card.helps.length + card.lowersScore.length + card.raisesPeril.length;
+                          const compact = modCount >= 6;
+                          return (
+                            <div data-roll-mods-compact={compact ? String(modCount) : undefined}>
+                              {compact ? (
+                                <>
+                                  <p data-roll-helps="">
+                                    <span className="font-display text-copper">Helps</span>
+                                  </p>
+                                  {card.helps.length ? card.helps.map((line) => <p key={line} className="break-words">{line}</p>) : <p>Nothing adds.</p>}
+                                  <div data-roll-hurts="">
+                                    <p>
+                                      <span className="font-display text-copper">Hurts</span>
+                                      {hurtsEmpty ? ": Nothing is against you." : ""}
+                                    </p>
+                                    {card.lowersScore.length ? <p>Lowers your Score:</p> : null}
+                                    {card.lowersScore.map((line) => <p key={line} className="break-words">{line}</p>)}
+                                    {card.raisesPeril.length ? <p>Raises Peril:</p> : null}
+                                    {card.raisesPeril.map((line) => <p key={line} className="break-words">{line}</p>)}
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <p data-roll-helps="">
+                                    <span className="font-display text-copper">Helps</span>
+                                    {": "}
+                                    {card.helps.length ? card.helps.join(" · ") : "Nothing adds."}
+                                  </p>
+                                  <div data-roll-hurts="">
+                                    <p>
+                                      <span className="font-display text-copper">Hurts</span>
+                                      {hurtsEmpty ? ": Nothing is against you." : ""}
+                                    </p>
+                                    {card.lowersScore.length ? <p>Lowers your Score: {card.lowersScore.join(" · ")}</p> : null}
+                                    {card.raisesPeril.length ? <p>Raises Peril: {card.raisesPeril.join(" · ")}</p> : null}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })()}
                         {card.rows.map((row) => (
                           <p key={row.outcome} data-roll-outcome={row.outcome}>
                             <span className="font-display text-copper">{row.label}</span>
@@ -2287,8 +2318,15 @@ function Modals({
             ) : view.dice.length === 1 ? (
               <p className="text-sm text-parchment-dim">d12 → {view.dice[0]}.</p>
             ) : null}
-            {view.formula?.startsWith("No roll") ? null : (
-              <>
+            {view.formula?.startsWith("No roll") ? null : (() => {
+              const peril = new Set(view.perilLines);
+              const against = view.againstLines ?? view.perilLines;
+              const lowers = against.filter((l) => !peril.has(l));
+              const raises = view.perilLines;
+              const modCount = view.scoreLines.length + lowers.length + raises.length;
+              const compact = modCount >= 6;
+              return (
+              <div data-roll-mods-compact={compact ? String(modCount) : undefined}>
                 <p className="font-display text-xs tracking-[0.16em] text-copper">Helps</p>
                 <ul className="text-sm text-parchment-dim">
                   {view.scoreLines.map((l) => (
@@ -2297,22 +2335,23 @@ function Modals({
                 </ul>
                 <p className="font-display text-xs tracking-[0.16em] text-copper">Hurts</p>
                 <ul className="text-sm text-parchment-dim">
-                  {(() => {
-                    const peril = new Set(view.perilLines);
-                    const against = view.againstLines ?? view.perilLines;
-                    const lowers = against.filter((l) => !peril.has(l));
-                    const raises = view.perilLines;
-                    if (!lowers.length && !raises.length) return <li>Nothing is against you.</li>;
-                    return (
-                      <>
-                        {lowers.length ? <li>Lowers your Score: {lowers.join(" · ")}</li> : null}
-                        {raises.length ? <li>Raises Peril: {raises.join(" · ")}</li> : null}
-                      </>
-                    );
-                  })()}
+                  {!lowers.length && !raises.length ? <li>Nothing is against you.</li> : compact ? (
+                    <>
+                      {lowers.length ? <li>Lowers your Score:</li> : null}
+                      {lowers.map((l) => <li key={l} className="break-words">{l}</li>)}
+                      {raises.length ? <li>Raises Peril:</li> : null}
+                      {raises.map((l) => <li key={l} className="break-words">{l}</li>)}
+                    </>
+                  ) : (
+                    <>
+                      {lowers.length ? <li>Lowers your Score: {lowers.join(" · ")}</li> : null}
+                      {raises.length ? <li>Raises Peril: {raises.join(" · ")}</li> : null}
+                    </>
+                  )}
                 </ul>
-              </>
-            )}
+              </div>
+              );
+            })()}
             {view.glitch ? <p className="text-bruise">{view.glitch}</p> : null}
             <p data-result-pending="">Not yet applied. Accept to apply.</p>
             <div className="flex flex-wrap gap-2">
@@ -2460,6 +2499,10 @@ function Modals({
         </div>
       </Shell>
     );
+  }
+
+  if (m.kind === "exchange") {
+    return <ExchangeModal game={game} go={go} />;
   }
 
   if (m.kind === "prepare") {
@@ -3126,6 +3169,66 @@ function Modals({
   return (
     <Shell title="A moment" onClose={() => go(closeModal)}>
       <p>The street waits.</p>
+    </Shell>
+  );
+}
+
+const EXCHANGE_KINDS = [
+  ["T", "Testimony"],
+  ["F", "Forensic"],
+  ["A", "Arcane"],
+  ["C", "Chart"],
+] as const;
+
+function ExchangeModal({ game, go }: { game: Game; go: (fn: (g: Game) => Game) => void }) {
+  const p = game.players[game.active];
+  const [give, setGive] = useState<(typeof EXCHANGE_KINDS)[number][0] | null>(null);
+  const [receive, setReceive] = useState<(typeof EXCHANGE_KINDS)[number][0] | null>(null);
+  const giveName = EXCHANGE_KINDS.find(([k]) => k === give)?.[1];
+  const receiveName = EXCHANGE_KINDS.find(([k]) => k === receive)?.[1];
+  const breaks = !!(p && give && receive && exchangeBreaksCasebook(p, give, receive));
+  return (
+    <Shell title="Exchange Evidence" onClose={() => go(closeModal)}>
+      <p>Give 2 Evidence of one kind and receive 1 of another kind. Once an Act.</p>
+      <p className="mt-3 font-display text-sm">Give 2</p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {EXCHANGE_KINDS.map(([key, name]) => (
+          <button
+            key={key}
+            type="button"
+            disabled={!p || p.evidence[key] < 2}
+            aria-pressed={give === key}
+            className="min-h-11 border border-line px-3 py-2 text-left disabled:opacity-40"
+            onClick={() => {
+              setGive(key);
+              if (receive === key) setReceive(null);
+            }}
+          >
+            {name} ({p?.evidence[key] ?? 0})
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 font-display text-sm">Receive 1</p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {EXCHANGE_KINDS.map(([key, name]) => (
+          <button
+            key={key}
+            type="button"
+            disabled={give === key}
+            aria-pressed={receive === key}
+            className="min-h-11 border border-line px-3 py-2 text-left disabled:opacity-40"
+            onClick={() => setReceive(key)}
+          >
+            {name} ({p?.evidence[key] ?? 0})
+          </button>
+        ))}
+      </div>
+      {giveName && receiveName ? <p className="mt-3">Give 2 {giveName} · Receive 1 {receiveName}</p> : null}
+      {breaks ? <p className="mt-2 text-sm text-copper">Spending this breaks your complete Casebook set (−3 Deeds).</p> : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Btn disabled={!give || !receive} onClick={() => { if (give && receive) go((g) => confirmExchange(g, give, receive)); }}>Exchange</Btn>
+        <Btn onClick={() => go(closeModal)}>Close</Btn>
+      </div>
     </Shell>
   );
 }
