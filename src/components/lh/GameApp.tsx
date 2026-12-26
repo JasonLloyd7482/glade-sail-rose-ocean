@@ -59,7 +59,7 @@ import { Asset3D } from "@/components/lh/Asset3D";
 const LEGACY = "londonhorror.save.v1";
 const CLEARED = "londonhorror.legacy.cleared";
 const SLOTS_KEY = "londonhorror.slots.v1";
-const VER = "1.419";
+const VER = "1.420";
 const TRAITS_LINE = "Band I is a modest gift or trouble; Band II is stronger. Training is spending Experience to raise a Skill.";
 const LAST_SCENARIO = "londonhorror.last.scenario";
 const UNREADABLE = "This save can't be read. Start fresh.";
@@ -295,12 +295,12 @@ function persistSlots(slots: SlotRec[], forceEmpty: number[] = []) {
   const raw = readRawSlots();
   const kept: unknown[] = [null, null, null];
   slots.slice(0, 3).forEach((s, i) => {
-    if (forceEmpty.includes(i)) {
-      kept[i] = null;
-      return;
-    }
     if (foreignSeatRecord(raw[i])) {
       kept[i] = raw[i];
+      return;
+    }
+    if (forceEmpty.includes(i)) {
+      kept[i] = null;
       return;
     }
     const keptSlot = keepableRec(s);
@@ -665,7 +665,7 @@ function playable(rec: SlotRec) {
 }
 function loadableVersion(v: string | undefined) {
   try {
-    return v === VER || v === "1." + "418" || v === "1." + "417" || v === "1." + "416" || v === "1." + "415" || v === "1." + "414" || v === "1." + "413" || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
+    return v === VER || v === "1." + "419" || v === "1." + "418" || v === "1." + "417" || v === "1." + "416" || v === "1." + "415" || v === "1." + "414" || v === "1." + "413" || v === "1." + "412" || v === "1." + "411" || v === "1." + "410" || v === "1." + "409" || v === "1." + "408" || v === "1." + "407" || v === "1." + "406" || v === "1." + "405" || v === "1." + "404" || v === "1." + "403" || v === "1." + "402" || v === "1." + "401" || v === "1." + "371" || v === "1." + "370" || v === "1." + "369" || v === "1." + "368" || v === "1." + "367" || v === "1." + "366" || v === "1." + "365" || v === "1." + "364" || v === "1." + "363" || v === "1." + "362" || v === "1." + "361" || v === "1." + "360" || v === "1." + "359" || v === "1." + "358" || v === "1." + "357" || v === "1." + "356" || v === "1." + "355" || v === "1." + "354" || v === "1." + "353" || v === "1." + "352" || v === "1." + "351" || v === "1." + "350" || v === "1." + "349" || v === "1." + "348" || v === "1." + "347" || v === "1." + "346" || v === "1." + "345" || v === "1." + "344" || v === "1." + "343" || v === "1." + "342" || v === "1." + "341" || v === "1." + "340" || v === "1." + "339" || v === "1." + "338" || v === "1." + "337" || v === "1." + "336" || v === "1." + "335" || v === "1." + "334" || v === "1." + "333" || v === "1." + "332" || v === "1." + "331" || v === "1." + "330" || v === "1." + "329" || v === "1." + "328" || v === "1." + "327" || v === "1." + "326";
   } catch {
     return false;
   }
@@ -1207,14 +1207,14 @@ export function GameApp() {
     stampFlags();
   };
 
-  const eraseSlot = (index: number) => {
+  const eraseSlot = (index: number): boolean => {
     const next = readStore();
     next[index] = null;
-    if (!writeStore(next, [index])) return;
+    if (!writeStore(next, [index])) return false;
     clearBackupSlot(index);
     try {
       const live = readLive();
-      if (live && live.slotIndex === index) {
+      if (live && (live.slotIndex === index || slotIndex === index)) {
         sessionStorage.setItem(liveKey(), JSON.stringify({ ...live, slotIndex: null, view: live.view === "table" ? "title" : live.view }));
       }
     } catch {
@@ -1224,18 +1224,26 @@ export function GameApp() {
     notes[index] = null;
     writeGuard(notes);
     writeDraftSlot(index, null);
-    setSlots(next);
+    const raw = readRawSlots()[index];
+    const wiped = raw == null || foreignSeatRecord(raw);
+    if (!wiped) return false;
+    setSlots(readStore());
     setGuard(guardNotes());
     setDrafts(readDrafts());
-      setDropped(draftRetire());
+    setDropped(draftRetire());
     if (tossSlot === index) setTossSlot(null);
     if (slotIndex === index) setSlotIndex(null);
     stampFlags();
+    return true;
   };
 
   const retire = () => {
+    const targetIndex = slotIndex ?? readLive()?.slotIndex ?? null;
+    if (targetIndex !== null && !eraseSlot(targetIndex)) {
+      setSaveError(SAVE_FAILED);
+      return;
+    }
     held = null;
-    if (slotIndex !== null) eraseSlot(slotIndex);
     const next = fresh(1);
     held = { seat: seatAttr(), view: "title", game: next, slotIndex: null, count, heart, global, stars };
     stampFlags();

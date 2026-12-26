@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { BoardViewer, type BoardPin } from "@/components/lh/BoardViewer";
 import { actions, confirmTravel, crowdNow, doAction, dreadBand, EMPTY_STREET, faceMemoryOf, faceRegardLine, hasSetAsideEncounter, isDistrictLockedDown, isDistrictLockdownRisk, lampSites, livingScarsForSite, moonMark, plans, resumeEncounter, streetFrame, travelLabelFor } from "@/game/engine";
 import boardAnchors from "../../../public/assets/3d/board/board-anchors.json";
 import { faceAtSite, faceBadgeStatus } from "@/game/faces";
@@ -83,80 +84,165 @@ export function LondonMap({
   const omenHere = game.omenSite === siteFocus.id || game.omenSite === hereId;
   const [boardFailed, setBoardFailed] = useState(false);
   const [boardReady, setBoardReady] = useState(false);
+  const [glbFailed, setGlbFailed] = useState(false);
+  const [glbReady, setGlbReady] = useState(false);
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [hoverAt, setHoverAt] = useState<{ x: number; y: number } | null>(null);
   const anchors = anchorsReady(boardAnchors) ? boardAnchors : null;
-  const showBoard = !!anchors && !boardFailed && boardReady;
+  const showFallback = glbFailed && !!anchors && !boardFailed;
+  const showBoard = showFallback && boardReady;
+  const showModel = !glbFailed;
+  const showStage = showModel || showFallback;
   const regard = faceHere && player ? faceRegardLine(player, faceHere.id) : null;
+  const revealed = SITES.filter((s) => LONDON.includes(s.area as (typeof LONDON)[number]) && (!s.hidden || game.hidden[s.id]));
+  const pins: BoardPin[] = revealed.map((s) => ({
+    id: s.id,
+    name: s.name,
+    here: hereId === s.id,
+    omen: game.omenSite === s.id || !!game.sites[s.id]?.manifestation,
+    unread: false,
+    reachable: lamps.has(s.id),
+  }));
+  const hoverSite = hoverId ? SITES.find((s) => s.id === hoverId && (!s.hidden || game.hidden[s.id])) : null;
+
+  useEffect(() => {
+    const clear = () => {
+      setHoverId(null);
+      setHoverAt(null);
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") clear();
+    };
+    const onDown = (ev: PointerEvent) => {
+      const t = ev.target as HTMLElement | null;
+      if (t?.closest?.(".lh-board-pin, .lh-board-popover, .lh-board-canvas")) return;
+      clear();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    setHoverId(null);
+    setHoverAt(null);
+  }, [game.modal, focus?.id, dusk]);
 
   return (
     <CrowdStrips>
     <div className={`lh-table ${dusk ? "is-dusk" : ""}`} data-london-map="" data-oak="" data-dusk={dusk ? "1" : "0"} data-dread={dread}>
-      <div className={`lh-sheet relative ${showBoard ? "has-board-render" : ""}`}>
+      <div className={`lh-sheet relative ${showStage ? "has-board-render" : ""}`}>
         <div className="lh-thames-mist" aria-hidden="true" />
         <div className={`lh-weather is-${game.weather.id}`} data-weather-layer={game.weather.id} aria-hidden="true" />
-        <p className="lh-compass" aria-hidden="true">
-          N
-        </p>
-        {anchors && !boardFailed ? (
-          <div className={`lh-board-stage ${showBoard ? "" : "is-loading"}`}>
-            <picture>
-              <source media="(max-width: 640px)" srcSet={dusk ? "/assets/3d/board/london-board-dusk-sm.webp" : "/assets/3d/board/london-board-day-sm.webp"} />
-              <img
-                src={dusk ? "/assets/3d/board/london-board-dusk.webp" : "/assets/3d/board/london-board-day.webp"}
-                srcSet={dusk ? "/assets/3d/board/london-board-dusk-sm.webp 900w, /assets/3d/board/london-board-dusk.webp 1800w" : "/assets/3d/board/london-board-day-sm.webp 900w, /assets/3d/board/london-board-day.webp 1800w"}
-                sizes="(max-width: 640px) 100vw, 900px"
-                alt=""
-                aria-hidden="true"
-                data-board-render={dusk ? "dusk" : "day"}
-                loading="eager"
-                decoding="async"
-                className="lh-board-image"
-                onLoad={() => setBoardReady(true)}
-                onError={() => {
-                  setBoardFailed(true);
-                  setBoardReady(false);
+        {showStage ? (
+          <div className="lh-board-stage">
+            {showModel ? (
+              <BoardViewer
+                dusk={dusk}
+                paused={!!game.modal}
+                pins={pins}
+                onFail={() => {
+                  setGlbFailed(true);
+                  setGlbReady(false);
                 }}
+                onReady={() => setGlbReady(true)}
+                onHover={(id, x, y) => {
+                  setHoverId(id);
+                  setHoverAt(id ? { x, y } : null);
+                }}
+                onPick={(id) => onFocus({ kind: "site", id })}
               />
-            </picture>
-            {showBoard ? (
-              <div className="lh-board-overlay">
-                {[...NORTH, ...SOUTH].map((id) => {
-                  const spot = anchors.districts[id];
-                  const sites = sitesIn(game, id);
-                  const picked = sites.some((s) => s.id === siteFocus.id);
-                  const locked = isDistrictLockedDown(game, id);
-                  const risk = isDistrictLockdownRisk(game, id);
-                  return (
-                    <div key={id} className="lh-board-district" data-district={id} data-shape={id}>
-                      <button
-                        type="button"
-                        className="lh-district-name lh-board-label"
-                        data-area={id}
-                        aria-pressed={picked}
-                        style={{ left: `${spot.label[0] * 100}%`, top: `${spot.label[1] * 100}%` }}
-                        onClick={() => {
-                          const sid = firstSite(game, id, hereId);
-                          if (sid) onFocus({ kind: "site", id: sid });
-                        }}
-                      >
-                        {AREA_NAME[id]}
-                        {locked ? <span className="lh-lockdown-badge">LOCKDOWN</span> : null}
-                        {risk ? <span className="lh-lockdown-badge" data-lockdown-risk="1">2/3 Worsened — Lockdown Risk</span> : null}
-                      </button>
-                    </div>
-                  );
-                })}
+            ) : (
+              <div className="lh-board-viewport">
+                <picture>
+                  <source media="(max-width: 640px)" srcSet={dusk ? "/assets/3d/board/london-board-dusk-sm.webp" : "/assets/3d/board/london-board-day-sm.webp"} />
+                  <img
+                    src={dusk ? "/assets/3d/board/london-board-dusk.webp" : "/assets/3d/board/london-board-day.webp"}
+                    srcSet={dusk ? "/assets/3d/board/london-board-dusk-sm.webp 900w, /assets/3d/board/london-board-dusk.webp 1800w" : "/assets/3d/board/london-board-day-sm.webp 900w, /assets/3d/board/london-board-day.webp 1800w"}
+                    sizes="(max-width: 640px) 100vw, 900px"
+                    alt=""
+                    aria-hidden="true"
+                    data-board-render={dusk ? "dusk" : "day"}
+                    loading="eager"
+                    decoding="async"
+                    className="lh-board-image"
+                    onLoad={() => setBoardReady(true)}
+                    onError={() => {
+                      setBoardFailed(true);
+                      setBoardReady(false);
+                    }}
+                  />
+                </picture>
+                <p className="lh-compass" aria-hidden="true">
+                  N
+                </p>
+                {showBoard && anchors
+                  ? revealed.map((s) => {
+                      const spot = anchors.districts[s.area]?.sites[s.id];
+                      if (!spot) return null;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className={`lh-board-pin ${hereId === s.id ? "is-here" : ""} ${game.omenSite === s.id ? "is-omen" : ""} ${lamps.has(s.id) ? "is-reachable" : ""}`}
+                          data-site={s.id}
+                          aria-label={s.name}
+                          style={{ left: `${spot[0] * 100}%`, top: `${spot[1] * 100}%` }}
+                          onPointerEnter={(ev) => {
+                            setHoverId(s.id);
+                            setHoverAt({ x: ev.clientX, y: ev.clientY });
+                          }}
+                          onPointerLeave={() => {
+                            setHoverId(null);
+                            setHoverAt(null);
+                          }}
+                          onClick={() => onFocus({ kind: "site", id: s.id })}
+                        />
+                      );
+                    })
+                  : null}
               </div>
+            )}
+            {hoverSite && hoverAt ? (
+              <SitePopover game={game} siteId={hoverSite.id} hours={hours} x={hoverAt.x} y={hoverAt.y} />
             ) : null}
-            {showBoard ? (
-              <div className="lh-board-sites">
-                {[...NORTH, ...SOUTH].map((id) => (
-                  <District key={id} area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} lamps={lamps} travelOpen={!!travelOpen} mapPulse={mapPulse ?? null} compact anchors={anchors.districts[id].sites as unknown as Record<string, [number, number]>} />
-                ))}
-              </div>
-            ) : null}
+            <div className="lh-district-jump">
+              {[...NORTH, ...SOUTH].map((id) => {
+                const sites = sitesIn(game, id);
+                const picked = sites.some((s) => s.id === siteFocus.id);
+                const locked = isDistrictLockedDown(game, id);
+                const risk = isDistrictLockdownRisk(game, id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className="lh-district-name"
+                    data-area={id}
+                    data-district={id}
+                    aria-pressed={picked}
+                    onClick={() => {
+                      const sid = firstSite(game, id, hereId);
+                      if (sid) onFocus({ kind: "site", id: sid });
+                    }}
+                  >
+                    {AREA_NAME[id]}
+                    {locked ? <span className="lh-lockdown-badge">LOCKDOWN</span> : null}
+                    {risk ? <span className="lh-lockdown-badge" data-lockdown-risk="1">2/3 Worsened — Lockdown Risk</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="lh-board-sites">
+              {[...NORTH, ...SOUTH].map((id) => (
+                <District key={id} area={id} game={game} hours={hours} focusId={siteFocus.id} hereId={hereId} onFocus={onFocus} lamps={lamps} travelOpen={!!travelOpen} mapPulse={mapPulse ?? null} />
+              ))}
+            </div>
           </div>
         ) : null}
-        {!showBoard ? (
+        {!showStage ? (
           <>
         <div className="grid items-start gap-3 sm:grid-cols-3">
           {NORTH.map((id) => (
@@ -187,6 +273,11 @@ export function LondonMap({
             </svg>
           </>
         )}
+        {showStage ? (
+          <svg className="lh-thames lh-thames-kept" data-thames="" viewBox="0 0 600 72" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 40 C 70 8, 130 64, 210 34 S 340 6, 430 38 S 520 66, 600 28 L 600 52 C 520 78, 430 48, 340 62 S 140 28, 0 58 Z" />
+          </svg>
+        ) : null}
       </div>
 
       <div className="lh-map-card mt-3 p-3" data-map-card="">
@@ -215,7 +306,7 @@ export function LondonMap({
         ))}
         {faceHere ? <p><TermPill id="familiar_face">Familiar Face</TermPill>: {faceHere.name}</p> : null}
         {regard ? <p data-face-memory-card="">{regard}</p> : null}
-        {showBoard ? (
+        {showStage ? (
           <>
             <p className="mt-2 text-sm">{TYPE_LABEL[siteFocus.type]} · {STATE_LABEL[rt?.state ?? "normal"]}</p>
             {game.season === "cordon" && area === "docks" ? <p data-map-tag="cordon" className="lh-pressure text-xs">Cordon: +1 Hr on foot</p> : null}
@@ -294,6 +385,41 @@ export function LondonMap({
       </div>
     </div>
     </CrowdStrips>
+  );
+}
+
+function SitePopover({ game, siteId, hours, x, y }: { game: Game; siteId: string; hours: number; x: number; y: number }) {
+  const site = SITES.find((s) => s.id === siteId);
+  if (!site) return null;
+  const rt = game.sites[site.id];
+  const state = rt?.state ?? "normal";
+  const crowded = crowdNow(site, state, hours);
+  const moon = moonMark(site, state);
+  const player = game.players[game.active];
+  const here = !!player && !player.atSea && player.site === site.id;
+  const face = faceAtSite(site.id);
+  const memory = face && player ? faceMemoryOf(player, face.id) : null;
+  const man = rt?.manifestation ? MANIFESTS.find((m) => m.id === rt.manifestation?.id) : undefined;
+  const foe = game.antagonists.find((a) => a.gone === 0 && a.site === site.id);
+  const crisis = game.pressures.find((pr) => pr.site === site.id || (pr.id === "P1" && pr.area === site.area));
+  const crisisName = crisis ? PRESSURES.find((p) => p.id === crisis.id)?.name : "";
+  const note = [man?.name, foe ? ANTAGONISTS.find((a) => a.id === foe.id)?.name : "", crisisName].filter(Boolean).join(" · ");
+  const left = Math.min(Math.max(12, x + 14), (typeof window !== "undefined" ? window.innerWidth : 800) - 252);
+  const top = Math.min(Math.max(12, y + 14), (typeof window !== "undefined" ? window.innerHeight : 600) - 160);
+  return (
+    <div className="lh-board-popover" style={{ left, top }} role="tooltip">
+      <p className="lh-board-popover-kicker">{AREA_NAME[site.area]}</p>
+      <p className="lh-board-popover-title">{site.name}</p>
+      <p className="lh-board-popover-meta">
+        {TYPE_LABEL[site.type]} · {STATE_LABEL[state]}
+        {crowded ? " · Crowded" : ""}
+        {moon ? " · Empties after dark" : ""}
+        {rt?.ward ? " · Warded" : ""}
+        {here ? " · You" : ""}
+      </p>
+      {note ? <p className="lh-board-popover-event">{note}</p> : null}
+      {memory ? <p className="lh-board-popover-meta">{memory === "warm" ? "Remembers kindness" : "Remembers the pressing"}</p> : null}
+    </div>
   );
 }
 

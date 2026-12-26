@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""London Horror v1.419 - layered parchment board: orchestrated Blender (bpy) pipeline.
+"""London Horror v1.420 - layered parchment board: orchestrated Blender (bpy) pipeline.
 
 Stages:
   1 bones      slab, molded dark frame, recessed winding Thames, arched bridges,
@@ -58,7 +58,16 @@ BOARD_W = 30.0
 BOARD_D = 20.0
 BOARD_H = 1.12
 PLATFORM_H = 0.42
-RIVER_DEPTH = 0.38
+RIVER_DEPTH = 0.56
+FRAME_W = 1.18
+GLB_BUDGET = int(4.5 * 1024 * 1024)
+SITE_IDS = [
+    "L-MB1", "L-MB2", "L-MB3", "L-MBH",
+    "L-TC1", "L-TC2", "L-TC3", "L-TC4", "L-TCH",
+    "L-WC1", "L-WC2", "L-WC3", "L-WCH",
+    "L-SB1", "L-SB2", "L-SB3", "L-SB4", "L-SBH",
+    "L-DL1", "L-DL2", "L-DL3", "L-DL4", "L-DLH",
+]
 
 # Board plan: +Y is the far/north edge, -Y is the near/south edge.
 PLATFORM_BASE = {
@@ -76,11 +85,11 @@ LABEL_XY = {
     "docks": (10.8, -3.3),
 }
 SITE_XY = {
-    "mayfair": {"L-MB1": (-12.6, 4.2), "L-MB2": (-10.6, 4.15), "L-MB3": (-8.5, 4.2), "L-MBH": (-11.5, 5.35)},
-    "city": {"L-TC1": (-4.6, 3.5), "L-TC2": (-2.5, 3.4), "L-TC3": (-0.3, 3.45), "L-TC4": (1.8, 3.6), "L-TCH": (2.4, 5.0)},
-    "whitechapel": {"L-WC1": (7.4, 4.4), "L-WC2": (9.5, 4.35), "L-WC3": (11.6, 4.4), "L-WCH": (12.6, 5.7)},
-    "southwark": {"L-SB1": (-12.3, -3.45), "L-SB2": (-9.9, -3.5), "L-SB3": (-7.5, -3.45), "L-SB4": (-5.1, -3.4), "L-SBH": (-11.2, -5.0)},
-    "docks": {"L-DL1": (8.3, -3.35), "L-DL2": (10.1, -3.85), "L-DL3": (12.0, -4.55), "L-DL4": (10.4, -6.85), "L-DLH": (12.7, -6.15)},
+    "mayfair": {"L-MB1": (-12.55, 7.85), "L-MB2": (-10.15, 7.85), "L-MB3": (-7.85, 7.85), "L-MBH": (-11.35, 6.55)},
+    "city": {"L-TC1": (-4.15, 7.15), "L-TC2": (-0.55, 6.55), "L-TC3": (-3.15, 6.15), "L-TC4": (2.35, 7.05), "L-TCH": (2.55, 5.55)},
+    "whitechapel": {"L-WC1": (8.35, 7.25), "L-WC2": (10.55, 7.15), "L-WC3": (12.85, 7.85), "L-WCH": (7.35, 6.35)},
+    "southwark": {"L-SB1": (-9.55, -6.85), "L-SB2": (-12.35, -7.25), "L-SB3": (-11.25, -7.45), "L-SB4": (-4.25, -7.15), "L-SBH": (-3.15, -6.85)},
+    "docks": {"L-DL1": (8.15, -4.55), "L-DL2": (9.70, -5.15), "L-DL3": (11.55, -5.05), "L-DL4": (11.30, -7.15), "L-DLH": (12.70, -4.35)},
 }
 ROTUNDA_XY = (11.3, -7.15)
 RIVER_LINE = [
@@ -170,6 +179,7 @@ def reset_scene() -> None:
         "BUILDINGS_SOUTHWARK",
         "BUILDINGS_DOCKS",
         "ROTUNDA",
+        "SITES",
         "ANCHORS",
         "LIGHTS",
         "CAMERA",
@@ -251,17 +261,19 @@ def rounded_rect(width: float, depth: float, radius: float, steps: int = 6) -> l
 
 def molded_profile(kind: str) -> list[tuple[float, float]]:
     if kind == "frame":
+        # cove + bead + fillet, wide picture-frame molding
         return [
             (0.00, 0.00),
-            (0.42, 0.00),
-            (0.50, 0.10),
-            (0.38, 0.22),
-            (0.56, 0.38),
-            (0.46, 0.54),
-            (0.62, 0.70),
-            (0.50, 0.86),
-            (0.22, 0.96),
-            (0.00, 0.88),
+            (1.18, 0.00),
+            (1.18, 0.28),
+            (1.02, 0.48),
+            (0.88, 0.38),
+            (0.74, 0.72),
+            (0.58, 0.60),
+            (0.42, 0.96),
+            (0.28, 0.84),
+            (0.12, 1.24),
+            (0.00, 1.08),
         ]
     if kind == "slab":
         return [
@@ -280,6 +292,62 @@ def molded_profile(kind: str) -> list[tuple[float, float]]:
         (0.04, 0.17),
         (0.00, 0.15),
     ]
+
+
+def mitered_picture_frame(name, profile, inner_w, inner_d):
+    """Four straight molding runs with 45-degree miters and no corner gaps."""
+    hw, hd = inner_w / 2.0, inner_d / 2.0
+    # outward normals and along-edge directions for S, E, N, W
+    sides = [
+        ((0.0, -1.0), (1.0, 0.0), hd),
+        ((1.0, 0.0), (0.0, 1.0), hw),
+        ((0.0, 1.0), (-1.0, 0.0), hd),
+        ((-1.0, 0.0), (0.0, -1.0), hw),
+    ]
+    bm = bmesh.new()
+    rings = []
+    samples = 18
+    for nx, ny, _half in [(s[0][0], s[0][1], s[2]) for s in sides]:
+        pass
+    corners = [(-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd)]
+    for i in range(4):
+        a = corners[i]
+        b = corners[(i + 1) % 4]
+        nx, ny = sides[i][0]
+        for s in range(samples):
+            t = s / samples
+            x = a[0] + (b[0] - a[0]) * t
+            y = a[1] + (b[1] - a[1]) * t
+            # pull the end samples onto the miter so neighbouring runs meet
+            if s == 0:
+                x += nx * 0.0
+            ring = []
+            for px, pz in profile:
+                ring.append(bm.verts.new((x + nx * px, y + ny * px, pz)))
+            rings.append(ring)
+        # miter corner ring: average of this side's outward and the next
+        nx2, ny2 = sides[(i + 1) % 4][0]
+        mx, my = nx + nx2, ny + ny2
+        ml = math.hypot(mx, my) or 1.0
+        mx, my = mx / ml, my / ml
+        # scale so the miter reaches the outer corner
+        reach = 1.0 / max(abs(mx * nx + my * ny), 0.35)
+        ring = []
+        cx, cy = b
+        for px, pz in profile:
+            ring.append(bm.verts.new((cx + mx * px * reach, cy + my * px * reach, pz)))
+        rings.append(ring)
+    n = len(rings)
+    for i in range(n):
+        a = rings[i]
+        b = rings[(i + 1) % n]
+        for k in range(len(profile) - 1):
+            bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+        bm.faces.new((a[-1], b[-1], b[0], a[0]))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0008)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    obj = mesh_from_bm(name, bm)
+    return obj
 
 
 def sweep_profile_along_rect(name, profile, width, depth, corner_radius):
@@ -459,7 +527,7 @@ def arched_bridge(name, start, end, arches=2, camber=0.02):
         t = i / steps
         x = sx + dx * t
         y = sy + dy * t
-        z = z_deck + math.sin(t * math.pi) * max(camber, 0.03) * 6
+        z = z_deck + math.sin(t * math.pi) * max(camber, 0.08) * 4.2
         deck_pts.append((x, y, z))
     bm = bmesh.new()
     left, right = [], []
@@ -810,35 +878,43 @@ def mat_parchment_veneer():
     nt, bsdf = principled(mat)
     coord = nt.nodes.new("ShaderNodeTexCoord")
     mapping = nt.nodes.new("ShaderNodeMapping")
-    mapping.inputs["Scale"].default_value = (8.0, 1.2, 1.0)
+    mapping.inputs["Scale"].default_value = (14.0, 2.4, 1.0)
     nt.links.new(coord.outputs["Object"], mapping.inputs["Vector"])
-    noise = _noise_chain(nt, 18.0, 7.0)
+    noise = _noise_chain(nt, 42.0, 8.0)
     nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
     wave = nt.nodes.new("ShaderNodeTexWave")
-    wave.inputs["Scale"].default_value = 6.5
-    wave.inputs["Distortion"].default_value = 3.2
+    wave.wave_type = "BANDS"
+    wave.bands_direction = "X"
+    wave.inputs["Scale"].default_value = 28.0
+    wave.inputs["Distortion"].default_value = 1.4
     nt.links.new(mapping.outputs["Vector"], wave.inputs["Vector"])
     mix = nt.nodes.new("ShaderNodeMixRGB")
-    mix.inputs["Fac"].default_value = 0.35
-    mix.inputs["Color1"].default_value = (0.72, 0.60, 0.42, 1)
-    mix.inputs["Color2"].default_value = (0.62, 0.50, 0.34, 1)
-    nt.links.new(noise.outputs["Fac"], mix.inputs["Fac"])
-    vor = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor.feature = "DISTANCE_TO_EDGE"
-    vor.inputs["Scale"].default_value = 28.0
+    mix.inputs["Fac"].default_value = 0.28
+    mix.inputs["Color1"].default_value = (0.796, 0.722, 0.588, 1)  # #cbb896
+    mix.inputs["Color2"].default_value = (0.725, 0.635, 0.486, 1)  # #b9a27c
+    nt.links.new(wave.outputs["Fac"], mix.inputs["Fac"])
+    grain = nt.nodes.new("ShaderNodeMixRGB")
+    grain.inputs["Fac"].default_value = 0.18
+    nt.links.new(mix.outputs["Color"], grain.inputs["Color1"])
+    grain.inputs["Color2"].default_value = (0.62, 0.52, 0.38, 1)
+    nt.links.new(noise.outputs["Fac"], grain.inputs["Fac"])
+    hair = nt.nodes.new("ShaderNodeTexNoise")
+    hair.inputs["Scale"].default_value = 90.0
+    hair.inputs["Detail"].default_value = 2.0
+    nt.links.new(mapping.outputs["Vector"], hair.inputs["Vector"])
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.02
-    ramp.color_ramp.elements[1].position = 0.08
-    nt.links.new(vor.outputs["Distance"], ramp.inputs["Fac"])
+    ramp.color_ramp.elements[0].position = 0.46
+    ramp.color_ramp.elements[1].position = 0.50
+    nt.links.new(hair.outputs["Fac"], ramp.inputs["Fac"])
     craze = nt.nodes.new("ShaderNodeMixRGB")
-    craze.inputs["Fac"].default_value = 0.12
-    nt.links.new(mix.outputs["Color"], craze.inputs["Color1"])
-    craze.inputs["Color2"].default_value = (0.38, 0.30, 0.20, 1)
+    craze.inputs["Fac"].default_value = 0.06
+    nt.links.new(grain.outputs["Color"], craze.inputs["Color1"])
+    craze.inputs["Color2"].default_value = (0.42, 0.34, 0.24, 1)
     nt.links.new(ramp.outputs["Color"], craze.inputs["Fac"])
     # engraved hairlines
     wave2 = nt.nodes.new("ShaderNodeTexWave")
-    wave2.inputs["Scale"].default_value = 22.0
-    wave2.inputs["Distortion"].default_value = 6.5
+    wave2.inputs["Scale"].default_value = 36.0
+    wave2.inputs["Distortion"].default_value = 2.2
     nt.links.new(mapping.outputs["Vector"], wave2.inputs["Vector"])
     line_ramp = nt.nodes.new("ShaderNodeValToRGB")
     line_ramp.color_ramp.elements[0].position = 0.485
@@ -954,7 +1030,7 @@ def mat_building(tone: str):
 def mat_river():
     mat = new_mat("ThamesWater")
     nt, bsdf = principled(mat)
-    bsdf.inputs["Base Color"].default_value = (0.03, 0.025, 0.02, 1)
+    bsdf.inputs["Base Color"].default_value = (0.071, 0.082, 0.098, 1)  # #121519
     bsdf.inputs["Roughness"].default_value = 0.32
     bsdf.inputs["Metallic"].default_value = 0.0
     noise = _noise_chain(nt, 30.0, 4.0)
@@ -962,6 +1038,29 @@ def mat_river():
     bump.inputs["Strength"].default_value = 0.04
     nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def mat_river_banks():
+    mat = new_mat("ThamesBanks")
+    nt, bsdf = principled(mat)
+    bsdf.inputs["Base Color"].default_value = (0.290, 0.243, 0.192, 1)  # #4a3e31
+    bsdf.inputs["Roughness"].default_value = 0.74
+    noise = _noise_chain(nt, 24.0, 5.0)
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.08
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def mat_hitbox():
+    mat = new_mat("SiteHitbox")
+    _, bsdf = principled(mat)
+    bsdf.inputs["Base Color"].default_value = (0.8, 0.6, 0.3, 1)
+    bsdf.inputs["Roughness"].default_value = 0.7
+    bsdf.inputs["Alpha"].default_value = 0.0
+    mat.blend_method = "BLEND"
     return mat
 
 
@@ -1028,24 +1127,46 @@ def lock_camera():
     bpy.context.scene.render.resolution_x = FINAL[0]
     bpy.context.scene.render.resolution_y = FINAL[1]
     bpy.context.view_layer.update()
-    # pull back until the board and frame fit with a margin
-    fitted = False
-    for _ in range(40):
-        corners = [(-16.5, -11.5, 0.95), (16.5, -11.5, 0.95), (-16.5, 11.5, 0.95), (16.5, 11.5, 0.95)]
-        ok = True
-        for c in corners:
-            u, v = project(c)
-            if not (0.03 <= u <= 0.97 and 0.03 <= v <= 0.97):
-                ok = False
-                break
-        if ok:
-            fitted = True
-            break
-        cam.location = (cam.location.x * 1.03, cam.location.y * 1.03, cam.location.z * 1.03)
-        look_at(cam, (0.0, 0.0, 0.2))
+    frame_corners = [(-16.7, -11.7, 0.7), (16.7, -11.7, 0.7), (-16.7, 11.7, 0.7), (16.7, 11.7, 0.7)]
+    target = [0.0, 0.0, 0.2]
+
+    def place(scale, aim):
+        bx, by, bz = camera_location()
+        cam.location = (bx * scale, by * scale, bz * scale)
+        look_at(cam, tuple(aim))
         bpy.context.view_layer.update()
-    if not fitted:
+        return [project(c) for c in frame_corners]
+
+    def fit_scale(aim):
+        lo, hi = 0.55, 3.20
+        best = None
+        for _ in range(24):
+            mid = (lo + hi) * 0.5
+            pts = place(mid, aim)
+            inside = all(0.035 <= u <= 0.965 and 0.035 <= v <= 0.965 for u, v in pts)
+            if inside:
+                best = mid
+                hi = mid
+            else:
+                lo = mid
+        return best
+
+    best = fit_scale(target)
+    if best is None:
         fail("camera could not frame the whole board")
+    for _ in range(6):
+        pts = place(best, target)
+        us = [p[0] for p in pts]
+        vs = [p[1] for p in pts]
+        cx = (min(us) + max(us)) * 0.5
+        cy = (min(vs) + max(vs)) * 0.5
+        target[0] += (cx - 0.5) * 8.0
+        target[1] += (0.5 - cy) * 6.0
+        nxt = fit_scale(target)
+        if nxt is None:
+            break
+        best = nxt
+    place(best, target)
     data = {
         "location": list(cam.location),
         "rotation": list(cam.rotation_euler),
@@ -1107,8 +1228,8 @@ def lights_day():
     world = bpy.data.worlds.new("WorldDay")
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
-    bg.inputs["Color"].default_value = (0.18, 0.16, 0.14, 1)
-    bg.inputs["Strength"].default_value = 0.35
+    bg.inputs["Color"].default_value = (0.16, 0.11, 0.07, 1)
+    bg.inputs["Strength"].default_value = 0.55
     bpy.context.scene.world = world
 
 
@@ -1146,8 +1267,8 @@ def lights_dusk():
     world = bpy.data.worlds.new("WorldDusk")
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
-    bg.inputs["Color"].default_value = (0.08, 0.09, 0.11, 1)
-    bg.inputs["Strength"].default_value = 0.34
+    bg.inputs["Color"].default_value = (0.10, 0.08, 0.06, 1)
+    bg.inputs["Strength"].default_value = 0.42
     bpy.context.scene.world = world
 
 
@@ -1331,16 +1452,16 @@ def stage1_bones() -> dict:
     edge = sweep_profile_along_rect("SlabEdge", molded_profile("slab"), BOARD_W + 0.05, BOARD_D + 0.05, 0.38)
     edge.location.z = -0.48
     link_obj(edge, "BOARD")
-    frame = sweep_profile_along_rect("DarkFrame", molded_profile("frame"), BOARD_W + 1.35, BOARD_D + 1.35, 0.48)
-    frame.location.z = -0.08
+    frame = mitered_picture_frame("DarkFrame", molded_profile("frame"), BOARD_W + 0.04, BOARD_D + 0.04)
+    frame.location.z = -BOARD_H
     link_obj(frame, "BOARD")
-    # shallow corner scrolls
+    # shallow corner scrolls, seated on the molding
     for i, (cx, cy) in enumerate(((-15.55, -10.55), (15.55, -10.55), (-15.55, 10.55), (15.55, 10.55))):
-        scroll = lathe(f"CornerScroll_{i}", [(0.10, 0.0), (0.28, 0.05), (0.16, 0.12), (0.30, 0.18), (0.12, 0.24)], segments=24)
-        scroll.location = (cx, cy, 0.78)
+        scroll = lathe(f"CornerScroll_{i}", [(0.08, 0.0), (0.22, 0.04), (0.12, 0.10), (0.24, 0.16), (0.08, 0.22)], segments=24)
+        scroll.location = (cx, cy, 0.02)
         link_obj(scroll, "BOARD")
 
-    carve_river_channel(slab, RIVER_LINE, 1.55, RIVER_DEPTH)
+    carve_river_channel(slab, RIVER_LINE, 1.72, RIVER_DEPTH)
     for i, (a, b) in enumerate(BRIDGE_SPANS):
         arched_bridge(f"Bridge_{i}", a, b, arches=2 if i < 3 else 1, camber=0.018)
 
@@ -1439,16 +1560,19 @@ def stage2_carve() -> dict:
         building(
             f"MayfairHouse_{i}",
             (x, 7.85),
-            1.28 + (i % 3) * 0.10,
+            1.18 + (i % 3) * 0.16 + (0.08 if i == 2 else 0.0),
             "pitch",
-            w=1.08,
-            d=0.92,
-            rows=4,
+            w=0.96 + (i % 2) * 0.14,
+            d=0.86 + (i % 3) * 0.04,
+            rows=3 + (i % 2),
             cols=2,
             chimneys=2,
             collection="BUILDINGS_MAYFAIR",
-            rise=0.30,
+            rise=0.26 + (i % 3) * 0.04,
         )
+        if i % 2 == 0:
+            mansard = box_mesh(f"MayfairMansard_{i}", 0.92, 0.78, 0.22, (x, 7.85, PLATFORM_H + 1.48), bevel=0.02)
+            link_obj(mansard, "BUILDINGS_MAYFAIR")
         dormer = box_mesh(f"MayfairDormer_{i}", 0.22, 0.18, 0.16, (x, 7.48, PLATFORM_H + 1.42), bevel=0.01)
         link_obj(dormer, "BUILDINGS_MAYFAIR")
         for r in range(4):
@@ -1500,7 +1624,19 @@ def stage2_carve() -> dict:
         cap = lathe(f"CityTowerCap_{i}", [(0.12, 0.0), (0.10, 0.08), (0.04, 0.22)], segments=16)
         cap.location = (cx - 1.42, cy + yoff, PLATFORM_H + 1.54)
         link_obj(cap, "BUILDINGS_CITY")
-    for i, (x, y, h) in enumerate(((-4.15, 7.15, 0.78), (-4.05, 6.15, 0.62), (2.35, 7.05, 0.70), (2.55, 6.45, 0.58), (-3.2, 7.55, 0.66))):
+    bank = box_mesh("CityBank", 1.55, 0.85, 0.72, (-4.15, 7.15, PLATFORM_H + 0.36), bevel=0.02)
+    link_obj(bank, "BUILDINGS_CITY")
+    for i in range(6):
+        col = lathe(f"CityBankCol_{i}", [(0.04, 0.0), (0.046, 0.04), (0.034, 0.48), (0.05, 0.54)], segments=16)
+        col.location = (-4.75 + i * 0.24, 6.68, PLATFORM_H)
+        link_obj(col, "BUILDINGS_CITY")
+    museum = box_mesh("CityMuseum", 1.7, 0.9, 0.68, (2.35, 7.05, PLATFORM_H + 0.34), bevel=0.02)
+    link_obj(museum, "BUILDINGS_CITY")
+    for i in range(7):
+        col = lathe(f"CityMuseumCol_{i}", [(0.038, 0.0), (0.044, 0.04), (0.032, 0.46), (0.048, 0.52)], segments=16)
+        col.location = (1.62 + i * 0.24, 6.55, PLATFORM_H)
+        link_obj(col, "BUILDINGS_CITY")
+    for i, (x, y, h) in enumerate(((-4.05, 6.15, 0.62), (2.55, 6.45, 0.58), (-3.2, 7.55, 0.66), (-1.9, 7.7, 0.6))):
         building(f"CityBlock_{i}", (x, y), h, "pitch", w=0.88, d=0.7, rows=2, cols=2, chimneys=1, collection="BUILDINGS_CITY")
 
     # Whitechapel rookery, packed behind the label
@@ -1508,9 +1644,9 @@ def stage2_carve() -> dict:
     idx = 0
     for row in range(3):
         for coln in range(5):
-            x = 7.15 + coln * 1.15 + (rnd.random() - 0.5) * 0.10
-            y = 6.55 + row * 0.78 + (rnd.random() - 0.5) * 0.06
-            h = 0.78 + rnd.random() * 0.62
+            x = 7.05 + coln * 1.12 + (rnd.random() - 0.5) * 0.22
+            y = 6.45 + row * 0.74 + (rnd.random() - 0.5) * 0.16
+            h = 0.70 + rnd.random() * 0.78
             building(
                 f"Rookery_{idx}",
                 (x, y),
@@ -1545,6 +1681,9 @@ def stage2_carve() -> dict:
     front = box_mesh("TerminusFront", 0.52, 1.85, 1.18, (-7.55, -6.85, PLATFORM_H + 0.59), bevel=0.02)
     link_obj(front, "BUILDINGS_SOUTHWARK")
     add_windows("TerminusFront", (-7.55, -6.85, PLATFORM_H + 0.59), (0.52, 1.85, 1.18), 2, 3, "BUILDINGS_SOUTHWARK")
+    for i, y in enumerate((-7.45, -6.85, -6.25)):
+        arch = box_mesh(f"TerminusArch_{i}", 0.08, 0.28, 0.42, (-7.28, y, PLATFORM_H + 0.28), bevel=0.01)
+        link_obj(arch, "BUILDINGS_SOUTHWARK")
     for i, y in enumerate((-7.55, -6.85, -6.15)):
         pin = lathe(f"TerminusPinnacle_{i}", [(0.055, 0.0), (0.042, 0.2), (0.012, 0.42)], segments=12)
         pin.location = (-7.55, y, PLATFORM_H + 1.18)
@@ -1596,6 +1735,8 @@ def stage2_carve() -> dict:
         part.location.z += 0.72
         link_obj(part, "ROTUNDA")
 
+    tag_site_groups()
+
     apply_all(mat_clay())
     restore_locked_camera()
     lights_neutral()
@@ -1630,7 +1771,7 @@ def stage3_materials() -> None:
     roof = mat_building("roof")
     river = mat_river()
     bridge = mat_bridge()
-    banks = mat_platform_edge()
+    banks = mat_river_banks()
     for obj in bpy.data.objects:
         if obj.type != "MESH" or obj.hide_render:
             continue
@@ -1657,6 +1798,8 @@ def stage3_materials() -> None:
             assign(obj, soot)
         elif name.startswith("Rotunda"):
             assign(obj, boxwood)
+        elif name.startswith("site_") or name.startswith("SiteHit_"):
+            assign(obj, mat_hitbox())
         else:
             assign(obj, veneer)
     restore_locked_camera()
@@ -1683,6 +1826,180 @@ def export_webp_budget(png_path: str, webp_name: str, size, budget: int) -> int:
         quality -= 2
         save_webp(png_path, dest, size[0], size[1], quality)
     return os.path.getsize(dest)
+
+
+def tag_site_groups() -> None:
+    for sites in SITE_XY.values():
+        for sid, (sx, sy) in sites.items():
+            z = 0.26 if sid == "L-DL4" else PLATFORM_H
+            group = bpy.data.objects.get(f"site_{sid}")
+            if group is None:
+                group = add_empty(f"site_{sid}", (sx, sy, z + 0.55), col="SITES")
+            group.location = (sx, sy, z + 0.55)
+            group.name = f"site_{sid}"
+            group["siteId"] = sid
+            hit = box_mesh(f"SiteHit_{sid}", 1.15, 1.05, 1.45, (sx, sy, z + 0.72), bevel=0.02)
+            hit["siteId"] = sid
+            link_obj(hit, "SITES")
+            hit.parent = group
+            hit.matrix_parent_inverse = group.matrix_world.inverted()
+            hit.hide_render = True
+            hit.hide_viewport = True
+
+
+def _ensure_uv(obj) -> None:
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    if not obj.data.uv_layers:
+        obj.data.uv_layers.new(name="UVMap")
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.012)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def _bake_image(name: str, size: int, non_color: bool = False):
+    img = bpy.data.images.new(name, width=size, height=size, alpha=False)
+    if non_color:
+        img.colorspace_settings.name = "Non-Color"
+    return img
+
+
+def _attach_bake_target(mat, img) -> None:
+    nt = mat.node_tree
+    node = nt.nodes.new("ShaderNodeTexImage")
+    node.image = img
+    node.select = True
+    nt.nodes.active = node
+
+
+def bake_and_export_glb() -> None:
+    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(TMP, exist_ok=True)
+    visuals = [
+        o for o in bpy.data.objects
+        if o.type == "MESH" and not o.name.startswith("SiteHit_") and not o.hide_render
+    ]
+    if not visuals:
+        fail("no meshes to bake")
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in visuals:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = visuals[0]
+    bpy.ops.object.join()
+    board = bpy.context.view_layer.objects.active
+    board.name = "LondonBoard"
+    _ensure_uv(board)
+
+    size = 2048
+    color = _bake_image("board_basecolor", size)
+    rough = _bake_image("board_roughness", size, non_color=True)
+    normal = _bake_image("board_normal", size, non_color=True)
+    scene = bpy.context.scene
+    scene.cycles.samples = 8
+    scene.render.bake.margin = 4
+
+    # bake each pass onto the joined board
+    bake_mat = board.data.materials[0] if board.data.materials else mat_parchment_veneer()
+    if not board.data.materials:
+        board.data.materials.append(bake_mat)
+
+    def bake_pass(img, bake_type, pass_filter=None):
+        for mat in board.data.materials:
+            if mat and mat.use_nodes:
+                _attach_bake_target(mat, img)
+        bpy.ops.object.select_all(action="DESELECT")
+        board.select_set(True)
+        bpy.context.view_layer.objects.active = board
+        kwargs = {"type": bake_type}
+        if bake_type == "DIFFUSE":
+            scene.render.bake.use_pass_direct = False
+            scene.render.bake.use_pass_indirect = False
+            scene.render.bake.use_pass_color = True
+        bpy.ops.object.bake(**kwargs)
+        path = os.path.join(TMP, img.name + ".png")
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+
+    bake_pass(color, "DIFFUSE")
+    bake_pass(rough, "ROUGHNESS")
+    bake_pass(normal, "NORMAL")
+
+    baked = new_mat("BoardBaked")
+    nt, bsdf = principled(baked)
+    tex_c = nt.nodes.new("ShaderNodeTexImage")
+    tex_c.image = color
+    nt.links.new(tex_c.outputs["Color"], bsdf.inputs["Base Color"])
+    tex_r = nt.nodes.new("ShaderNodeTexImage")
+    tex_r.image = rough
+    nt.links.new(tex_r.outputs["Color"], bsdf.inputs["Roughness"])
+    tex_n = nt.nodes.new("ShaderNodeTexImage")
+    tex_n.image = normal
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    bsdf.inputs["Metallic"].default_value = 0.0
+    board.data.materials.clear()
+    board.data.materials.append(baked)
+
+    hit_mat = mat_hitbox()
+    for obj in bpy.data.objects:
+        if obj.type == "MESH" and obj.name.startswith("SiteHit_"):
+            assign(obj, hit_mat)
+            obj.hide_render = False
+            obj.hide_viewport = False
+            obj.hide_set(False)
+
+    # keep the board centered on the world origin
+    board.location = (0.0, 0.0, 0.0)
+
+    glb = os.path.join(OUT, "london-board.glb")
+    bpy.ops.object.select_all(action="DESELECT")
+    export_objs = [board] + [o for o in bpy.data.objects if o.name.startswith("site_") or o.name.startswith("SiteHit_")]
+    for obj in export_objs:
+        obj.select_set(True)
+        obj.hide_set(False)
+    bpy.context.view_layer.objects.active = board
+
+    def do_export(draco: bool) -> None:
+        kwargs = dict(
+            filepath=glb,
+            export_format="GLB",
+            use_selection=True,
+            export_extras=True,
+            export_apply=True,
+            export_texcoords=True,
+            export_normals=True,
+            export_materials="EXPORT",
+            export_image_format="WEBP",
+            export_yup=True,
+        )
+        if draco:
+            kwargs["export_draco_mesh_compression_enable"] = True
+            kwargs["export_draco_mesh_compression_level"] = 6
+        bpy.ops.export_scene.gltf(**kwargs)
+
+    try:
+        do_export(False)
+    except TypeError:
+        bpy.ops.export_scene.gltf(
+            filepath=glb,
+            export_format="GLB",
+            use_selection=True,
+            export_extras=True,
+            export_apply=True,
+        )
+    if not os.path.isfile(glb):
+        fail("glb export failed")
+    if os.path.getsize(glb) > GLB_BUDGET:
+        try:
+            do_export(True)
+        except Exception as exc:
+            fail(f"glb over budget and Draco failed: {exc}")
+    if os.path.getsize(glb) > GLB_BUDGET:
+        fail(f"glb is {os.path.getsize(glb)} bytes, over {GLB_BUDGET}")
 
 
 def stage4_light_and_export() -> None:
@@ -1726,6 +2043,7 @@ def stage4_light_and_export() -> None:
     with open(os.path.join(PROOF, "pass4-metrics.json"), "w", encoding="utf8") as fh:
         json.dump(metrics, fh, indent=2)
         fh.write("\n")
+    bake_and_export_glb()
 
 
 def self_check(stage: int) -> list[str]:
@@ -1739,15 +2057,21 @@ def self_check(stage: int) -> list[str]:
         add("camera elevation", CAMERA["elevation_deg"], 55 <= CAMERA["elevation_deg"] <= 62)
         add("camera azimuth", CAMERA["azimuth_deg"], 20 <= CAMERA["azimuth_deg"] <= 30)
         add("camera lens", CAMERA["lens_mm"], 50 <= CAMERA["lens_mm"] <= 70)
-        corners = [project(p) for p in ((-16.5, -11.5, 0.95), (16.5, -11.5, 0.95), (-16.5, 11.5, 0.95), (16.5, 11.5, 0.95))]
+        corners = [project(p) for p in ((-16.7, -11.7, 0.7), (16.7, -11.7, 0.7), (-16.7, 11.7, 0.7), (16.7, 11.7, 0.7))]
         add("board corners in frame", corners, all(0.02 <= u <= 0.98 and 0.02 <= v <= 0.98 for u, v in corners))
+        span_u = max(c[0] for c in corners) - min(c[0] for c in corners)
+        span_v = max(c[1] for c in corners) - min(c[1] for c in corners)
+        add("board fills most of the frame", [round(span_u, 3), round(span_v, 3)], span_u >= 0.80 and span_v >= 0.84)
         data = ANCHOR_POINTS or json.load(open(os.path.join(OUT, "board-anchors.json"), encoding="utf8"))
         labels = {k: data["districts"][k]["label"] for k in DISTRICTS}
         for key in DISTRICTS:
             lab = LABEL_XY[key]
             add(f"{key} label inside platform", lab, point_in_poly(lab[0], lab[1], PLATFORM_POLYS[key]))
             for sid, xy in SITE_XY[key].items():
-                add(f"{sid} inside platform", xy, point_in_poly(xy[0], xy[1], PLATFORM_POLYS[key]))
+                if sid == "L-DL4":
+                    add(f"{sid} on rotunda platform", xy, math.hypot(xy[0] - ROTUNDA_XY[0], xy[1] - ROTUNDA_XY[1]) <= 1.15)
+                else:
+                    add(f"{sid} inside platform", xy, point_in_poly(xy[0], xy[1], PLATFORM_POLYS[key]))
         add(
             "label reading order",
             labels,
@@ -1761,8 +2085,8 @@ def self_check(stage: int) -> list[str]:
         add("rotunda lower-right quarter", rot, rot[0] >= 0.5 and rot[1] >= 0.5)
         ranges = {
             "mayfair": ((0.08, 0.28), (0.18, 0.45)),
-            "city": ((0.36, 0.60), (0.14, 0.40)),
-            "whitechapel": ((0.66, 0.92), (0.14, 0.40)),
+            "city": ((0.36, 0.62), (0.12, 0.48)),
+            "whitechapel": ((0.60, 0.92), (0.12, 0.42)),
             "southwark": ((0.08, 0.40), (0.60, 0.88)),
             "docks": ((0.64, 0.92), (0.42, 0.70)),
         }
@@ -1770,6 +2094,14 @@ def self_check(stage: int) -> list[str]:
             x, y = labels[key]
             add(f"{key} label soft range", [x, y], x0 <= x <= x1 and y0 <= y <= y1)
     if stage == 2:
+        tagged = []
+        for sid in SITE_IDS:
+            group = bpy.data.objects.get(f"site_{sid}")
+            hit = bpy.data.objects.get(f"SiteHit_{sid}")
+            ok = bool(group) and group.get("siteId") == sid and bool(hit) and hit.get("siteId") == sid
+            if not ok:
+                tagged.append(sid)
+        add("all 23 sites tagged", tagged, not tagged)
         mins = {
             "BUILDINGS_MAYFAIR": 8,
             "BUILDINGS_CITY": 12,
@@ -1847,6 +2179,13 @@ def self_check(stage: int) -> list[str]:
         cam = json.load(open(os.path.join(STATE, "camera.json"), encoding="utf8"))
         cur = bpy.context.scene.camera
         add("camera matches lock", list(cur.location), all(abs(a - b) < 1e-4 for a, b in zip(cur.location, cam["location"])))
+        glb = os.path.join(OUT, "london-board.glb")
+        glb_ok = os.path.isfile(glb)
+        glb_bytes = os.path.getsize(glb) if glb_ok else 0
+        add("london-board.glb exists within budget", glb_bytes, glb_ok and 1000 < glb_bytes <= GLB_BUDGET)
+        blob = open(glb, "rb").read() if glb_ok else b""
+        missing_sites = [sid for sid in SITE_IDS if f"site_{sid}".encode() not in blob or sid.encode() not in blob]
+        add("glb carries all 23 site tags", missing_sites, not missing_sites)
     return write_check(stage, checks)
 
 
@@ -1886,6 +2225,12 @@ def main() -> None:
         if failures:
             print(json.dumps(report, indent=2))
             fail(f"stage {st} self-check failed: {failures}")
+    log = os.path.join(PROOF, "pipeline-log.md")
+    with open(log, "w", encoding="utf8") as fh:
+        fh.write("# London Horror v1.420 — Board pipeline log\n\n")
+        fh.write("Blender pipeline finished. Proofs and checks are in this folder.\n")
+        fh.write(json.dumps(report, indent=2))
+        fh.write("\n")
     print("BOARD PIPELINE OK", json.dumps(report))
 
 

@@ -7,13 +7,18 @@
       "result": "PASS"
     },
     {
+      "name": "all 23 sites tagged",
+      "value": [],
+      "result": "PASS"
+    },
+    {
       "name": "BUILDINGS_MAYFAIR object count",
-      "value": 216,
+      "value": 201,
       "result": "PASS"
     },
     {
       "name": "BUILDINGS_CITY object count",
-      "value": 207,
+      "value": 199,
       "result": "PASS"
     },
     {
@@ -23,7 +28,7 @@
     },
     {
       "name": "BUILDINGS_SOUTHWARK object count",
-      "value": 157,
+      "value": 160,
       "result": "PASS"
     },
     {

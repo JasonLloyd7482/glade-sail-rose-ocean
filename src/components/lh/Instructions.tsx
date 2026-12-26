@@ -318,8 +318,8 @@ export const MANUAL_PAGES: ManualPage[] = [
   },
   {
     id: 10,
-    title: "A London That Remembers, Mastery & Preparation — Edition v1.419",
-    note: "The new London board, Evidence exchange, and clearer roll cards in Edition v1.419.",
+    title: "A London That Remembers, Mastery & Preparation — Edition v1.420",
+    note: "The interactive 3D London board, hover-only building cards, and Dusk/mobile polish in Edition v1.420.",
     rules: [
       "A Familiar Face remembers how you treated them. Settle a debt, break a hold, or find them Steadfast, and they remember your kindness. Press them or expose them, and they remember how you pressed. The Face's card says which. Their next favour to you gives one more of its main reward for kindness, or one less for a remembered slight.",
       "From Day 2, at Dawn, the unease of a Desperate district can spread to one neighbouring district, which grows one step worse. The Morning Chronicle prints one line when this happens.",
@@ -599,8 +599,8 @@ export const MANUAL_PAGES: ManualPage[] = [
   }),
   taught({
     id: 21,
-    title: "The Roll Card & A Living London — Edition v1.419",
-    note: "The new London board, Evidence exchange, and clearer roll cards in Edition v1.419.",
+    title: "The Roll Card & A Living London — Edition v1.420",
+    note: "The interactive 3D London board, hover-only building cards, and Dusk/mobile polish in Edition v1.420.",
     sections: [
       {
         heading: "The Morning Chronicle",
@@ -628,7 +628,7 @@ export const MANUAL_PAGES: ManualPage[] = [
       },
       {
         heading: "The London Board",
-        text: "The London board is drawn as an antique wooden board with the Thames winding through it and each district raised on its own platform. District names and sites work as before.",
+        text: "The London board is a carved wooden model of the city. Drag to rotate and pan it, and scroll or pinch to zoom in close on the buildings. Reset View recenters the board. Hover a building, or tap it on a phone, to read its card without covering the board.",
       },
       {
         heading: "Exchange Evidence",

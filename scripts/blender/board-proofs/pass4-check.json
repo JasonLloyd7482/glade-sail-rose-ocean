@@ -13,7 +13,7 @@
           1800,
           1200
         ],
-        "bytes": 60470
+        "bytes": 39922
       },
       "result": "PASS"
     },
@@ -24,7 +24,7 @@
           1800,
           1200
         ],
-        "bytes": 60174
+        "bytes": 42768
       },
       "result": "PASS"
     },
@@ -35,7 +35,7 @@
           900,
           600
         ],
-        "bytes": 22194
+        "bytes": 15782
       },
       "result": "PASS"
     },
@@ -46,27 +46,37 @@
           900,
           600
         ],
-        "bytes": 21770
+        "bytes": 16192
       },
       "result": "PASS"
     },
     {
       "name": "anchors unchanged from stage 1",
-      "value": "ecc8e305dc6ad18831aee346706681f33600c6c9dba6c7865163408ae160828b",
+      "value": "b8d0b058f0551b3d59fa4f3e8136443d90cdbe125cf4c9c4519a72a22bc45c20",
       "result": "PASS"
     },
     {
       "name": "day dusk luminance difference",
-      "value": 0.2067,
+      "value": 0.2013,
       "result": "PASS"
     },
     {
       "name": "camera matches lock",
       "value": [
-        -17.166767120361328,
-        -42.489234924316406,
-        67.94001770019531
+        -16.618375778198242,
+        -41.13192367553711,
+        65.7696762084961
       ],
+      "result": "PASS"
+    },
+    {
+      "name": "london-board.glb exists within budget",
+      "value": 1390152,
+      "result": "PASS"
+    },
+    {
+      "name": "glb carries all 23 site tags",
+      "value": [],
       "result": "PASS"
     }
   ]

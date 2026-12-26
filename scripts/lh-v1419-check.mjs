@@ -62,11 +62,13 @@ const blender = fs.existsSync(path.join(root, "scripts/blender/render_board_rede
   ? read("scripts/blender/render_board_redesign.py")
   : "";
 
-check('VER = "1.419"', gameApp.includes('VER = "1.419"'));
-check('displayVersion: "1.419" in fresh()', engine.includes('displayVersion: "1.419"'));
-check('APP_NAME = "London Horror v1.419"', rootTsx.includes('APP_NAME = "London Horror v1.419"'));
-check("SeatDebug.tsx contains v1.419 Helpers", seatDebug.includes("v1.419 Helpers"));
+check('VER = "1.420"', gameApp.includes('VER = "1.420"'));
+check('displayVersion: "1.420" in fresh()', engine.includes('displayVersion: "1.420"'));
+check('APP_NAME = "London Horror v1.420"', rootTsx.includes('APP_NAME = "London Horror v1.420"'));
+check("SeatDebug.tsx contains v1.420 Helpers", seatDebug.includes("v1.420 Helpers"));
+check('loadableVersion contains "1." + "419"', gameApp.includes('v === "1." + "419"'));
 check('loadableVersion contains "1." + "418"', gameApp.includes('v === "1." + "418"'));
+check('boot script lists "1."+"420"', rootTsx.includes('g.displayVersion==="1."+"420"'));
 check('boot script lists "1."+"419"', rootTsx.includes('g.displayVersion==="1."+"419"'));
 check('boot script lists "1."+"418"', rootTsx.includes('g.displayVersion==="1."+"418"'));
 check("types.ts still has version: 1", /version:\s*1;/.test(types));
@@ -179,7 +181,11 @@ check("LondonMap references the small board WebPs", london.includes("london-boar
 check("LondonMap imports board-anchors", london.includes("board-anchors"));
 check("LondonMap falls back on image error", london.includes("onError") && london.includes("boardFailed") && london.includes("data-london-map"));
 check("map keeps required data attributes", ["data-london-map", "data-district", "data-area", "data-site", "data-map-card", "data-thames", "data-dusk", "data-dread"].every((k) => london.includes(k)));
-check("src has no three import", !walk(path.join(root, "src")).some((f) => /\.(ts|tsx|js|jsx)$/.test(f) && /from ["']three["']/.test(fs.readFileSync(f, "utf8"))));
+check(
+  "src loads three only with a dynamic client import",
+  !walk(path.join(root, "src")).some((f) => /\.(ts|tsx|js|jsx)$/.test(f) && /(?:^|\n)\s*import\s+[^;]*from\s+["']three/.test(fs.readFileSync(f, "utf8"))) &&
+    walk(path.join(root, "src")).some((f) => fs.readFileSync(f, "utf8").includes('import("three")')),
+);
 check("map adds no rotateX or perspective(", !london.includes("rotateX") && !london.includes("perspective(") && !styles.includes("rotateX") && !/\.lh-board[\s\S]{0,200}perspective\(/.test(styles));
 
 check("engine has Exchange Evidence", engine.includes("Exchange Evidence"));
@@ -249,7 +255,8 @@ function bootAllows(displayVersion) {
   return !!(
     solid &&
     g.version === 1 &&
-    (g.displayVersion === "1." + "419" ||
+    (g.displayVersion === "1." + "420" ||
+      g.displayVersion === "1." + "419" ||
       g.displayVersion === "1." + "418" ||
       g.displayVersion === "1." + "417") &&
     Array.isArray(g.players) &&
@@ -340,7 +347,7 @@ async function simulate() {
   const seaAfter = E.confirmExchange(sea, "T", "F");
   if (JSON.stringify(seaAfter.players[seaAfter.active].evidence) !== seaBefore) throw new Error("at-sea confirm changed evidence");
 
-  if (!bootAllows("1.419") || !bootAllows("1.418")) throw new Error("boot displayVersion check rejected a current save");
+  if (!bootAllows("1.420") || !bootAllows("1.419") || !bootAllows("1.418")) throw new Error("boot displayVersion check rejected a current save");
 
   let saved = startRun(E, 1424);
   saved = E.debugMove(saved, "L-MB1");

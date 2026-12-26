@@ -42,10 +42,10 @@ const seatDebug = read("src/components/lh/SeatDebug.tsx");
 const articles = read("src/game/chronicleArticles.ts");
 const slotSeat = read("src/game/slotSeat.ts");
 
-check('VER = "1.419"', gameApp.includes('VER = "1.419"'));
-check('displayVersion: "1.419"', engine.includes('displayVersion: "1.419"'));
-check('APP_NAME = "London Horror v1.419"', rootTsx.includes('APP_NAME = "London Horror v1.419"'));
-check("SeatDebug.tsx contains v1.419 Helpers", seatDebug.includes("v1.419 Helpers"));
+check('VER = "1.420"', gameApp.includes('VER = "1.420"'));
+check('displayVersion: "1.420"', engine.includes('displayVersion: "1.420"'));
+check('APP_NAME = "London Horror v1.420"', rootTsx.includes('APP_NAME = "London Horror v1.420"'));
+check("SeatDebug.tsx contains v1.420 Helpers", seatDebug.includes("v1.420 Helpers"));
 check('loadableVersion contains "1." + "417"', gameApp.includes('v === "1." + "417"'));
 check('loadableVersion contains "1." + "416"', gameApp.includes('v === "1." + "416"'));
 check('loadableVersion contains "1." + "415"', gameApp.includes('v === "1." + "415"'));
@@ -57,10 +57,10 @@ check("types.ts still has version: 1", /version:\s*1;/.test(types));
 check("Instructions.tsx has id: 21,", instr.includes("id: 21,"));
 const pageCount = (instr.match(/^\s+id: \d+,/gm) || []).length;
 check("MANUAL_PAGES has 21 pages", pageCount === 21);
-check("Page 10 title contains Edition v1.419", /id: 10,[\s\S]*?title: "[^"]*Edition v1\.419"/.test(instr));
-check("Page 21 title contains Edition v1.419", /id: 21,[\s\S]*?title: "[^"]*Edition v1\.419"/.test(instr));
-check("Page 10 note is the v1.419 note", instr.includes("The new London board, Evidence exchange, and clearer roll cards in Edition v1.419."));
-check("Page 21 note ends in Edition v1.419.", instr.includes("The new London board, Evidence exchange, and clearer roll cards in Edition v1.419."));
+check("Page 10 title contains Edition v1.420", /id: 10,[\s\S]*?title: "[^"]*Edition v1\.420"/.test(instr));
+check("Page 21 title contains Edition v1.420", /id: 21,[\s\S]*?title: "[^"]*Edition v1\.420"/.test(instr));
+check("Page 10 note is the v1.420 note", instr.includes("The interactive 3D London board, hover-only building cards, and Dusk/mobile polish in Edition v1.420."));
+check("Page 21 note ends in Edition v1.420.", instr.includes("The interactive 3D London board, hover-only building cards, and Dusk/mobile polish in Edition v1.420."));
 check("Page 10 no longer says New depth added in Edition v1.415.", !instr.includes("New depth added in Edition v1.415."));
 check(
   "Page 10 Prepare text includes the Cold Clarity reroll sentence",

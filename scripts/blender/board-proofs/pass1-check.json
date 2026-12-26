@@ -25,21 +25,29 @@
       "name": "board corners in frame",
       "value": [
         [
-          0.2531,
-          0.9559
+          0.232,
+          0.965
         ],
         [
-          0.9016,
-          0.6011
+          0.9063,
+          0.5789
         ],
         [
-          0.1225,
-          0.3807
+          0.0907,
+          0.3611
         ],
         [
-          0.6954,
-          0.1167
+          0.6856,
+          0.076
         ]
+      ],
+      "result": "PASS"
+    },
+    {
+      "name": "board fills most of the frame",
+      "value": [
+        0.816,
+        0.889
       ],
       "result": "PASS"
     },
@@ -54,32 +62,32 @@
     {
       "name": "L-MB1 inside platform",
       "value": [
-        -12.6,
-        4.2
+        -12.55,
+        7.85
       ],
       "result": "PASS"
     },
     {
       "name": "L-MB2 inside platform",
       "value": [
-        -10.6,
-        4.15
+        -10.15,
+        7.85
       ],
       "result": "PASS"
     },
     {
       "name": "L-MB3 inside platform",
       "value": [
-        -8.5,
-        4.2
+        -7.85,
+        7.85
       ],
       "result": "PASS"
     },
     {
       "name": "L-MBH inside platform",
       "value": [
-        -11.5,
-        5.35
+        -11.35,
+        6.55
       ],
       "result": "PASS"
     },
@@ -94,40 +102,40 @@
     {
       "name": "L-TC1 inside platform",
       "value": [
-        -4.6,
-        3.5
+        -4.15,
+        7.15
       ],
       "result": "PASS"
     },
     {
       "name": "L-TC2 inside platform",
       "value": [
-        -2.5,
-        3.4
+        -0.55,
+        6.55
       ],
       "result": "PASS"
     },
     {
       "name": "L-TC3 inside platform",
       "value": [
-        -0.3,
-        3.45
+        -3.15,
+        6.15
       ],
       "result": "PASS"
     },
     {
       "name": "L-TC4 inside platform",
       "value": [
-        1.8,
-        3.6
+        2.35,
+        7.05
       ],
       "result": "PASS"
     },
     {
       "name": "L-TCH inside platform",
       "value": [
-        2.4,
-        5.0
+        2.55,
+        5.55
       ],
       "result": "PASS"
     },
@@ -142,32 +150,32 @@
     {
       "name": "L-WC1 inside platform",
       "value": [
-        7.4,
-        4.4
+        8.35,
+        7.25
       ],
       "result": "PASS"
     },
     {
       "name": "L-WC2 inside platform",
       "value": [
-        9.5,
-        4.35
+        10.55,
+        7.15
       ],
       "result": "PASS"
     },
     {
       "name": "L-WC3 inside platform",
       "value": [
-        11.6,
-        4.4
+        12.85,
+        7.85
       ],
       "result": "PASS"
     },
     {
       "name": "L-WCH inside platform",
       "value": [
-        12.6,
-        5.7
+        7.35,
+        6.35
       ],
       "result": "PASS"
     },
@@ -182,40 +190,40 @@
     {
       "name": "L-SB1 inside platform",
       "value": [
-        -12.3,
-        -3.45
+        -9.55,
+        -6.85
       ],
       "result": "PASS"
     },
     {
       "name": "L-SB2 inside platform",
       "value": [
-        -9.9,
-        -3.5
+        -12.35,
+        -7.25
       ],
       "result": "PASS"
     },
     {
       "name": "L-SB3 inside platform",
       "value": [
-        -7.5,
-        -3.45
+        -11.25,
+        -7.45
       ],
       "result": "PASS"
     },
     {
       "name": "L-SB4 inside platform",
       "value": [
-        -5.1,
-        -3.4
+        -4.25,
+        -7.15
       ],
       "result": "PASS"
     },
     {
       "name": "L-SBH inside platform",
       "value": [
-        -11.2,
-        -5.0
+        -3.15,
+        -6.85
       ],
       "result": "PASS"
     },
@@ -230,32 +238,32 @@
     {
       "name": "L-DL1 inside platform",
       "value": [
-        8.3,
-        -3.35
+        8.15,
+        -4.55
       ],
       "result": "PASS"
     },
     {
       "name": "L-DL2 inside platform",
       "value": [
-        10.1,
-        -3.85
+        9.7,
+        -5.15
       ],
       "result": "PASS"
     },
     {
       "name": "L-DL3 inside platform",
       "value": [
-        12.0,
-        -4.55
+        11.55,
+        -5.05
       ],
       "result": "PASS"
     },
     {
-      "name": "L-DL4 inside platform",
+      "name": "L-DL4 on rotunda platform",
       "value": [
-        10.4,
-        -6.85
+        11.3,
+        -7.15
       ],
       "result": "PASS"
     },
@@ -263,7 +271,7 @@
       "name": "L-DLH inside platform",
       "value": [
         12.7,
-        -6.15
+        -4.35
       ],
       "result": "PASS"
     },
@@ -271,24 +279,24 @@
       "name": "label reading order",
       "value": {
         "mayfair": [
-          0.2665,
-          0.4426
+          0.2443,
+          0.4205
         ],
         "city": [
-          0.4555,
-          0.3975
+          0.4395,
+          0.3704
         ],
         "whitechapel": [
-          0.6622,
-          0.2938
+          0.6518,
+          0.2595
         ],
         "southwark": [
-          0.3683,
-          0.6673
+          0.3515,
+          0.6511
         ],
         "docks": [
-          0.7207,
-          0.472
+          0.7138,
+          0.4422
         ]
       },
       "result": "PASS"
@@ -296,48 +304,48 @@
     {
       "name": "rotunda lower-right quarter",
       "value": [
-        0.7637,
-        0.5583
+        0.759,
+        0.5304
       ],
       "result": "PASS"
     },
     {
       "name": "mayfair label soft range",
       "value": [
-        0.2665,
-        0.4426
+        0.2443,
+        0.4205
       ],
       "result": "PASS"
     },
     {
       "name": "city label soft range",
       "value": [
-        0.4555,
-        0.3975
+        0.4395,
+        0.3704
       ],
       "result": "PASS"
     },
     {
       "name": "whitechapel label soft range",
       "value": [
-        0.6622,
-        0.2938
+        0.6518,
+        0.2595
       ],
       "result": "PASS"
     },
     {
       "name": "southwark label soft range",
       "value": [
-        0.3683,
-        0.6673
+        0.3515,
+        0.6511
       ],
       "result": "PASS"
     },
     {
       "name": "docks label soft range",
       "value": [
-        0.7207,
-        0.472
+        0.7138,
+        0.4422
       ],
       "result": "PASS"
     }
